@@ -28,15 +28,16 @@ export interface Tier {
 
 /**
  * The difficulty steps, one per ten levels: more Relays, drained from closer, less moss to
- * live on, a faster beam that drains harder, and more Moths hatching from lit moss.
+ * live on, a faster beam that drains harder, and more Moths hatching from lit moss. From
+ * Crags on, some Relays carry a lamp of their own.
  * Tuned with the playtest bot (npm run playtest).
  */
 export const TIERS: readonly Tier[] = [
   { name: 'Foothills', options: { relays: 3, relayReach: 10, mossDensity: 0.08, beamScale: 1, drainScale: 1, hatchScale: 1 } },
   { name: 'Uplands', options: { relays: 4, relayReach: 9, mossDensity: 0.065, beamScale: 1.15, drainScale: 1.25, hatchScale: 1.5 } },
   { name: 'Ridges', options: { relays: 5, relayReach: 8, mossDensity: 0.05, beamScale: 1.3, drainScale: 1.5, hatchScale: 2 } },
-  { name: 'Crags', options: { relays: 5, relayReach: 7, mossDensity: 0.04, beamScale: 1.45, drainScale: 1.8, hatchScale: 2.75 } },
-  { name: 'Peaks', options: { relays: 6, relayReach: 6, mossDensity: 0.035, beamScale: 1.55, drainScale: 1.95, hatchScale: 3.1 } },
+  { name: 'Crags', options: { relays: 5, relayReach: 7, mossDensity: 0.04, beamScale: 1.45, drainScale: 1.8, hatchScale: 2.75, relayLamps: 1 } },
+  { name: 'Peaks', options: { relays: 6, relayReach: 6, mossDensity: 0.035, beamScale: 1.55, drainScale: 1.95, hatchScale: 3.1, relayLamps: 1 } },
 ];
 
 /** Tier index of a campaign level index. */

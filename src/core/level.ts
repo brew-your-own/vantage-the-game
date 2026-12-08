@@ -30,12 +30,51 @@ export function lampPosition(terrain: Terrain, keeperCell: number): { x: number;
 
 /** Would the lamp see neither the head nor the feet of a Wisp standing on bare `cell`? */
 export function hiddenFromLamp(terrain: Terrain, keeperCell: number, cell: number): boolean {
-  const lamp = lampPosition(terrain, keeperCell);
+  return hiddenFrom(terrain, lampPosition(terrain, keeperCell), cell);
+}
+
+/** Would a light at `from` see neither the head nor the feet of a Wisp on bare `cell`? */
+function hiddenFrom(terrain: Terrain, from: { x: number; y: number; z: number }, cell: number): boolean {
   const t = cellTop(terrain, cell);
   return (
-    !segmentClear(terrain, lamp, { x: t.x, y: t.y + EYE_HEIGHT, z: t.z }) &&
-    !segmentClear(terrain, lamp, { x: t.x, y: t.y + 0.3, z: t.z })
+    !segmentClear(terrain, from, { x: t.x, y: t.y + EYE_HEIGHT, z: t.z }) &&
+    !segmentClear(terrain, from, { x: t.x, y: t.y + 0.3, z: t.z })
   );
+}
+
+/**
+ * Which Relays carry a lamp of their own (indices into `relayCells`, at most `count`): never
+ * one whose lamp would see the Wisp at its start, and of the rest those whose lamps take the
+ * least cover from the Keeper (fewest tiles hidden from the Keeper they see), so the land
+ * keeps places to hide. Judged on the bare terrain (objects only ever add shadow).
+ */
+export function pickLampRelays(
+  terrain: Terrain,
+  keeperCell: number,
+  relayCells: readonly number[],
+  startCell: number,
+  count: number,
+  lamp: { height: number; rangeTiles: number },
+): number[] {
+  const { grid } = terrain;
+  if (count <= 0) return [];
+  const keeper = lampPosition(terrain, keeperCell);
+  const cover: number[] = [];
+  for (let i = 0; i < grid.count; i++) if (i !== keeperCell && hiddenFrom(terrain, keeper, i)) cover.push(i);
+  const options: { index: number; taken: number }[] = [];
+  relayCells.forEach((cell, index) => {
+    const top = cellTop(terrain, cell);
+    const from = { x: top.x, y: top.y + lamp.height, z: top.z };
+    const inReach = (i: number) => i !== cell && hexDistance(grid.cells[i], grid.cells[cell]) <= lamp.rangeTiles;
+    if (inReach(startCell) && !hiddenFrom(terrain, from, startCell)) return;
+    const taken = cover.filter((i) => inReach(i) && !hiddenFrom(terrain, from, i)).length;
+    options.push({ index, taken });
+  });
+  options.sort((a, b) => a.taken - b.taken || a.index - b.index);
+  return options
+    .slice(0, count)
+    .map((o) => o.index)
+    .sort((a, b) => a - b);
 }
 
 /**

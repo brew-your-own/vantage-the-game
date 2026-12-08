@@ -42,6 +42,7 @@ describe('the campaign', () => {
       expect(b.beamScale!).toBeGreaterThan(a.beamScale!);
       expect(b.drainScale!).toBeGreaterThan(a.drainScale!);
       expect(b.hatchScale!).toBeGreaterThan(a.hatchScale!);
+      expect(b.relayLamps ?? 0).toBeGreaterThanOrEqual(a.relayLamps ?? 0);
     }
   });
 

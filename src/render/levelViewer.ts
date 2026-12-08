@@ -8,9 +8,10 @@ import type { LevelSpec } from '../core/levels';
 import { cellTop } from '../core/surface';
 import { DEFAULT_TERRAIN, generateTerrain } from '../core/terrain';
 import { visibleCells } from '../core/visibility';
-import { type World, beamParams, createWorld, keeperLamp, playerEye } from '../core/world';
+import { type World, createWorld, lampParams, playerEye } from '../core/world';
 import { EntityView } from './entityMeshes';
 import { KeeperView } from './keeperView';
+import { RelayLampView } from './lampView';
 import { VisibilityOverlay, createWispMarker } from './overlays';
 import { paletteFor } from './palettes';
 import { RelayView } from './relayView';
@@ -33,6 +34,7 @@ export class LevelViewer {
   private terrain: THREE.Mesh | null = null;
   private readonly material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
   private readonly keeper = new KeeperView();
+  private readonly relayLamps = new RelayLampView();
   private readonly relays = new RelayView();
   private readonly entities = new EntityView();
   private readonly marker = createWispMarker();
@@ -80,6 +82,7 @@ export class LevelViewer {
     view.setIsland(bounds.center, bounds.radius);
     this.keeper.build(world, view.scene);
     this.keeper.setLampVisibility(lampVisibleTiles(world));
+    this.relayLamps.build(world);
     this.relays.rebuild(world);
     this.entities.rebuild(world);
     const eye = playerEye(world);
@@ -102,7 +105,7 @@ export class LevelViewer {
 
   private createScene(): void {
     const view = new GameScene(this.stage);
-    view.scene.add(this.relays.group, this.entities.group, this.keeper.group, this.marker);
+    view.scene.add(this.relays.group, this.entities.group, this.keeper.group, this.relayLamps.group, this.marker);
     for (const o of Object.values(this.overlays)) view.scene.add(o.mesh);
     this.orbit = new OrbitControls(view.camera, view.renderer.domElement);
     this.orbit.enableDamping = true;
@@ -187,9 +190,10 @@ export class LevelViewer {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const w = this.world!;
-    if (this.spin) keeperLamp(w).yaw += beamParams(w).speed * dt;
+    if (this.spin) for (const lamp of w.lamps) lamp.yaw += lampParams(w, lamp).speed * dt;
     const t = now / 1000;
     this.keeper.update(w, t);
+    this.relayLamps.update(w, t);
     this.relays.animate(t);
     this.entities.animate(t);
     this.orbit!.update();

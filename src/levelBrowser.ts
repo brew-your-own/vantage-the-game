@@ -20,7 +20,8 @@ export const tierLabel = (t: number) => `${ROMAN[t] ?? t + 1} · ${TIERS[t].name
 /** What a tier asks of the player, in a few words. */
 export function tierSummary(t: number): string {
   const o = TIERS[t].options;
-  return `${o.relays} Relays · reach ${o.relayReach} · beam ×${o.beamScale} · drain ×${o.drainScale} · Moths ×${o.hatchScale}`;
+  const lamps = o.relayLamps ? ` · ${o.relayLamps} Relay beam${o.relayLamps > 1 ? 's' : ''}` : '';
+  return `${o.relays} Relays${lamps} · reach ${o.relayReach} · beam ×${o.beamScale} · drain ×${o.drainScale} · Moths ×${o.hatchScale}`;
 }
 
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);

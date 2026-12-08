@@ -9,7 +9,7 @@
 import { type Intent, applyIntent, canAct } from '../src/core/actions';
 import { SPIRE_MAX_LEVEL } from '../src/core/constants';
 import { hexDistance } from '../src/core/hex';
-import { beamEta, keeperSeesBodyAt, playerLit } from '../src/core/keeper';
+import { lampEta, lampSeesBodyAt, playerLit } from '../src/core/keeper';
 import { step } from '../src/core/sim';
 import { DEFAULT_TERRAIN, generateTerrain } from '../src/core/terrain';
 import {
@@ -116,6 +116,9 @@ function drainAny(w: World, out: Intent[]): boolean {
   return any;
 }
 
+/** Would the Keeper's own lamp see a Wisp on `cell`? (Relay lamps aside.) */
+const keeperSees = (w: World, cell: number) => lampSeesBodyAt(w, keeperLamp(w), cell);
+
 /**
  * How good a position is: Relays it can drain now, then nearness to the closest Relay
  * still out of reach, then height.
@@ -132,8 +135,9 @@ function score(w: World): number {
   }
   if (nearest < Infinity) s -= 0.5 * Math.max(0, nearest - (w.relayReach ?? 99));
   if (keeperDark(w) && canAct(w, w.keeper.cell, 'surface')) s += 100;
-  // Standing where the Keeper can see means being caught on its next sweep.
-  else if (!keeperDark(w) && keeperSeesBodyAt(w, w.player.cell)) s -= EXPOSED_PENALTY;
+  // Standing where the Keeper can see means being caught on its next sweep. (A Relay's beam
+  // only brushes past: the bot takes that, like a player would.)
+  else if (!keeperDark(w) && keeperSees(w, w.player.cell)) s -= EXPOSED_PENALTY;
   return s;
 }
 
@@ -234,7 +238,7 @@ function escapePlan(w: World, allowScatter = true): Intent[] {
   const near = (a: number, b: number) => hexDistance(cells[a], here) - hexDistance(cells[b], here);
   const hidden: number[] = [];
   for (let i = 0; i < cells.length; i++) {
-    if (i !== w.player.cell && !isStructure(w, i) && !keeperSeesBodyAt(w, i)) hidden.push(i);
+    if (i !== w.player.cell && !isStructure(w, i) && !keeperSees(w, i)) hidden.push(i);
   }
   hidden.sort(near);
   for (const i of hidden) {
@@ -311,8 +315,9 @@ export function playLevel(
       queue = solveFrom(cloneWorld(w)).intents;
       continue;
     }
-    // The beam is about to sweep over: get into cover first, if there is any to be had.
-    const eta = beamEta(w);
+    // The Keeper's beam is about to sweep over: get into cover first, if there is any to be
+    // had. (Relay beams aren't worth dodging: they pass, taking a unit or two.)
+    const eta = lampEta(w, keeperLamp(w));
     if (eta !== null && eta > 0 && eta < pace + 1) {
       const plan = escapePlan(w, false);
       if (plan.length > 0) {

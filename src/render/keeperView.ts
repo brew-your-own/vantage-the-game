@@ -44,7 +44,7 @@ export class KeeperView {
     this.head.position.y = KEEPER_HEIGHT;
 
     this.beam = new THREE.Mesh(
-      beamGeometry(),
+      beamGeometry(BEAM_LENGTH, new THREE.Color(0.2, 0.16, 0.07)),
       new THREE.MeshBasicMaterial({
         vertexColors: true,
         transparent: true,
@@ -126,17 +126,17 @@ export class KeeperView {
 }
 
 /**
- * A wedge of light along +X: apex at the lamp, widening to ±15°, sloping down onto the land,
- * and fading quadratically with distance so it doesn't read as a solid slab.
+ * A wedge of light along +X: apex at the lamp, widening to ±15° (scale z to narrow it),
+ * sloping down onto the land, and fading quadratically to nothing at `length`, so it doesn't
+ * read as a solid slab. `near` is its additive colour at the lamp.
  */
-function beamGeometry(): THREE.BufferGeometry {
+export function beamGeometry(length: number, near: THREE.Color): THREE.BufferGeometry {
   const positions: number[] = [];
   const colors: number[] = [];
-  const near = new THREE.Color(0.2, 0.16, 0.07);
   const half = (15 * Math.PI) / 180;
   const arcSegments = 8;
   const rings = 8;
-  const L = BEAM_LENGTH;
+  const L = length;
   const point = (r: number, a: number, side: 'top' | 'bottom'): number[] => [
     r * Math.cos(a),
     side === 'top' ? 0.05 * r : -0.2 * r,

@@ -67,5 +67,20 @@ export const ECOLOGY = {
 export const RELAY_HEIGHT = 1.6;
 /** Energy each Relay holds. */
 export const RELAY_ENERGY = 6;
+/**
+ * A Relay's own lamp (later tiers): a short, slow, weak beam that sweeps past instead of
+ * holding, and doesn't hatch Moths. It goes out when its Relay is drained.
+ */
+export const RELAY_LAMP = {
+  /** How far its light reaches, in tiles (hex steps). */
+  rangeTiles: 6,
+  /** Height of the light above the Relay's tile (at its glowing core). */
+  height: RELAY_HEIGHT + 0.25,
+  /** Multipliers on the Keeper's full beam. */
+  widthScale: 0.6,
+  speedScale: 0.6,
+  drainScale: 0.5,
+};
+
 /** Height of the plinth the Keeper's tower sinks to once its lamp goes dark. */
 export const PLINTH_HEIGHT = 0.6;

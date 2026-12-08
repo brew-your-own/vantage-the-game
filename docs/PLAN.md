@@ -66,7 +66,16 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
   holds what it finds, whether its light hatches Moths, and what powers it (the Keeper, or
   one Relay, which puts it out when drained). Each lamp turns, holds and drains on its own
   clock; the world-level checks (lit, beam ETA, the Keeper's sight) combine all of them.
-  Today only the Keeper's lamp exists; Relay lamps are the next step.
+- **Relay lamps** (tiers IV–V, `relayLamps` in the tier options: 1 in Crags and in Peaks): a
+  teal beam on some Relays (RELAY_LAMP in constants.ts): reach 6 tiles, 60% of the
+  Keeper's width and speed, half its drain, never holds, never hatches Moths, and goes out
+  with its Relay. Which Relays carry one (level.ts, pickLampRelays): never one that would
+  see the Wisp's start, then those that take the least cover from the Keeper, so every
+  campaign level stays fair. They start facing away from the Wisp. The HUD names which
+  beam is on you or coming; the K overlay and the hiding map count a Relay's lamp only
+  while its Relay stands. The playtest bot dodges and avoids only the Keeper's beam (it
+  takes a Relay's passes, as a player would). Bot real-time wins with 2 lamps in Crags /
+  3 in Peaks were 9/10 and 2/10; 1 / 2 gave 10/10 and 5/10; 1 / 1 gives 10/10 and 9/10.
 - Standing in the light drains energy **gradually** (1 per second, about 3 per pass), which
   gives you time to react. Each drained unit falls back onto a random empty tile as
   **moss**, so energy is still conserved. If you're lit with no energy left, you lose.

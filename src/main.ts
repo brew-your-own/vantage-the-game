@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type ActionResult, type Intent, SCATTER_COST, applyIntent, inRelayReach, occludersOf } from './core/actions';
 import { cellTop } from './core/surface';
 import { DEFAULT_TERRAIN, generateTerrain } from './core/terrain';
-import { beamEta, keeperSightTiles, lampVisibleTiles, playerLit } from './core/keeper';
+import { beamEta, keeperSightTiles, lampEta, lampVisibleTiles, playerLit, playerLitBy } from './core/keeper';
 import {
   CAMPAIGN,
   ENERGY_STAR,
@@ -25,7 +25,7 @@ import { RELAY_ENERGY, SPIRE_FEED_COST } from './core/constants';
 import {
   ENERGY,
   type World,
-  beamParams,
+  lampParams,
   createWorld,
   entityEnergy,
   keeperDark,
@@ -40,6 +40,7 @@ import { LookControls } from './input/controls';
 import { EntityView } from './render/entityMeshes';
 import { MothView } from './render/mothView';
 import { KeeperView } from './render/keeperView';
+import { RelayLampView } from './render/lampView';
 import { RelayView } from './render/relayView';
 import { type LevelPalette, PALETTES, paletteFor } from './render/palettes';
 import { titleLand } from './core/title';
@@ -147,6 +148,7 @@ function applyAccess(): void {
 applyAccess();
 const mothView = new MothView();
 const relayView = new RelayView();
+const relayLamps = new RelayLampView();
 view.scene.add(
   highlight.group,
   overlay.mesh,
@@ -156,6 +158,7 @@ view.scene.add(
   keeperView.group,
   mothView.group,
   relayView.group,
+  relayLamps.group,
 );
 
 /** Simulation rate (Hz); rendering interpolates nothing yet, the beam is smooth enough. */
@@ -258,6 +261,7 @@ function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number)
   const bounds = terrainMesh.geometry.boundingSphere!;
   view.setIsland(bounds.center, bounds.radius);
   keeperView.build(world, view.scene);
+  relayLamps.build(world);
   simClock = 0;
 }
 
@@ -412,6 +416,7 @@ function refresh(sight = true): void {
     visible = visibleCells(world.terrain, eye, occludersOf(world), world.player.cell);
     overlay.update(world.terrain, visible);
     keeperView.setLampVisibility(lampVisibleTiles(world));
+    relayLamps.setVisibility(world);
     updateKeeperOverlay();
   }
   entities.rebuild(world);
@@ -708,19 +713,30 @@ function updateBeamUi(): void {
   }
   const lit = playerLit(world);
   litEl.style.opacity = lit ? String(0.6 + wobble(0.2 * Math.sin(world.time * 8))) : '0';
-  const eta = lit ? 0 : beamEta(world);
-  const sweep = (2 * Math.PI) / beamParams(world).speed;
-  if (lit) {
+  // The beam that will reach the Wisp first (the Keeper's, or a Relay's), and when.
+  let next = keeperLamp(world);
+  let eta: number | null = null;
+  for (const lamp of world.lamps) {
+    const e = lampEta(world, lamp);
+    if (e !== null && (eta === null || e < eta)) [next, eta] = [lamp, e];
+  }
+  const relayBeam = next.source.kind === 'relay';
+  const sweep = (2 * Math.PI) / lampParams(world, next).speed;
+  if (lit && playerLitBy(world, keeperLamp(world))) {
     beamEl.textContent = `THE BEAM HOLDS YOU · get out of it: transfer past its edge or into cover, or ${K('scatter')} to scatter`;
     beamEl.className = 'lit';
+  } else if (lit) {
+    beamEl.textContent = 'A RELAY’S BEAM IS ON YOU · it drains as it sweeps past: get out of its reach or into cover';
+    beamEl.className = 'lit';
   } else if (eta !== null && eta < 8) {
-    beamEl.textContent = `beam in ${eta.toFixed(1)}s`;
+    beamEl.textContent = `${relayBeam ? 'Relay beam' : 'beam'} in ${eta.toFixed(1)}s`;
     beamEl.className = 'warn';
   } else if (eta === null) {
-    beamEl.textContent = 'hidden from the Keeper';
+    beamEl.textContent = world.lamps.length > 1 ? 'hidden from every beam' : 'hidden from the Keeper';
     beamEl.className = 'safe';
   } else {
-    beamEl.textContent = `in the Keeper's sight · beam in ${Math.round(eta)}s / ${Math.round(sweep)}s`;
+    const whose = relayBeam ? 'a Relay’s sight · its beam' : 'the Keeper’s sight · beam';
+    beamEl.textContent = `in ${whose} in ${Math.round(eta)}s / ${Math.round(sweep)}s`;
     beamEl.className = '';
   }
 }
@@ -1109,6 +1125,7 @@ view.renderer.setAnimationLoop(() => {
   entities.animate(clock.elapsedTime);
   mothView.update(world, clock.elapsedTime);
   relayView.animate(clock.elapsedTime);
+  relayLamps.update(world, clock.elapsedTime);
   if (!title) updateBeamUi();
   updateMusic(dt);
   if (tauntTimer > 0) {

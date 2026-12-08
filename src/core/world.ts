@@ -1,15 +1,17 @@
 import {
   BEAM,
   EYE_HEIGHT,
+  HEX_SIZE,
   HUSK_HEIGHT,
   KEEPER_HEIGHT,
   PLINTH_HEIGHT,
   RELAY_ENERGY,
   RELAY_HEIGHT,
+  RELAY_LAMP,
   SHARD_HEIGHT,
   SPIRE_STEP,
 } from './constants';
-import { hiddenFromLamp, pickKeeperCell, pickRelayCells, pickStartCell } from './level';
+import { hiddenFromLamp, pickKeeperCell, pickLampRelays, pickRelayCells, pickStartCell } from './level';
 import { Rng } from './rng';
 import { cellTop } from './surface';
 import type { Terrain } from './terrain';
@@ -135,6 +137,25 @@ export interface Lamp {
   drainClock: number;
 }
 
+/**
+ * A Relay's lamp (RELAY_LAMP), pointing `yaw`. `relay` is the Relay's index in world.relays.
+ */
+export function relayLampAt(relay: number, cell: number, yaw: number): Lamp {
+  return {
+    source: { kind: 'relay', relay },
+    cell,
+    height: RELAY_LAMP.height,
+    range: RELAY_LAMP.rangeTiles * HEX_SIZE * Math.sqrt(3),
+    widthScale: RELAY_LAMP.widthScale,
+    speedScale: RELAY_LAMP.speedScale,
+    drainScale: RELAY_LAMP.drainScale,
+    holds: false,
+    hatches: false,
+    yaw,
+    drainClock: 0,
+  };
+}
+
 /** The Keeper's own lamp, on top of its tower, at full strength. */
 export function keeperLampAt(cell: number, yaw: number): Lamp {
   return {
@@ -177,6 +198,8 @@ export interface WorldOptions {
   startEnergy?: number;
   /** Where the Keeper stands (the title screen places it). Default: picked from the terrain. */
   keeperCell?: number;
+  /** How many Relays carry a lamp of their own (RELAY_LAMP). Default 0. */
+  relayLamps?: number;
 }
 
 export const DEFAULT_OPTIONS: WorldOptions = { relays: 4 };
@@ -246,6 +269,13 @@ export function createWorld(terrain: Terrain, seed: number, options: WorldOption
     hatchScale: options.hatchScale,
     drainScale: options.drainScale,
   };
+  // Relay lamps start facing away from the Wisp, so the first moments are its own.
+  const start = cellTop(terrain, startCell);
+  const cells = world.relays.map((r) => r.cell);
+  for (const i of pickLampRelays(terrain, keeperCell, cells, startCell, options.relayLamps ?? 0, RELAY_LAMP)) {
+    const c = cellTop(terrain, cells[i]);
+    world.lamps.push(relayLampAt(i, cells[i], Math.atan2(start.z - c.z, start.x - c.x) + Math.PI));
+  }
   spawn(world, world.player.cell, 'husk');
 
   for (let i = 0; i < terrain.grid.count; i++) {
