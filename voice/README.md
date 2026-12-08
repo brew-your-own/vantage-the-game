@@ -24,6 +24,18 @@ title screen and menu, and in the Keeper's lines panel, whenever a recording is 
 repository README credits it too. If the game ever earns money (sales, ads, donations tied to
 it), these lines must be regenerated on a paid plan.
 
+## Recording in ElevenLabs
+
+The recordings are made by hand in the ElevenLabs web app (Text to Speech), because its
+free plan doesn't offer this voice through the API. Settings, as for the first recordings:
+
+- voice **Victor**, model **Eleven v4**, stability **50**, similarity **75**
+- sound effect **Robot**
+
+For each line, paste its *read as* text below (the words plus delivery cues in brackets,
+which the subtitle leaves out), generate, download, and save it here as `<id>.mp3`.
+Listen in the Keeper's lines panel and redo the ones that miss.
+
 Keep the files as ElevenLabs delivers them. Each carries a signed C2PA manifest ("Content
 Credentials") naming Eleven Labs Inc. as author and marking the audio as AI-generated;
 re-encoding or retagging the file would break or strip it.
@@ -36,10 +48,10 @@ When a level starts.
 
 | File | Line |
 | --- | --- |
-| `start-another-little-light.mp3` | Another little light. Climb, if you can. |
-| `start-thousand-turns.mp3` | I have watched this land for a thousand turns. Come. |
-| `start-small-and-patient.mp3` | You are small, and I am patient. |
-| `start-every-light.mp3` | Every light ends up in my lamp. |
+| `start-another-little-light.mp3` | Another little light. Climb, if you can.<br>*read as:* [weary] Another little light. [chuckles] Climb, if you can. |
+| `start-thousand-turns.mp3` | I have watched this land for a thousand turns. Come.<br>*read as:* [slowly] I have watched this land for a thousand turns. [whispers] Come. |
+| `start-small-and-patient.mp3` | You are small, and I am patient.<br>*read as:* [calm] You are small... and I am patient. |
+| `start-every-light.mp3` | Every light ends up in my lamp.<br>*read as:* [menacing] Every light ends up in my lamp. |
 
 ## firstSight
 
@@ -47,7 +59,7 @@ When the beam finds the Wisp for the first time in a level (only once).
 
 | File | Line |
 | --- | --- |
-| `first-sight.mp3` | I see you now… you are going to die! |
+| `first-sight.mp3` | I see you now… you are going to die!<br>*read as:* I see you now [sad laugh] you are going to die! |
 
 ## spotted
 
@@ -55,11 +67,11 @@ When the beam finds the Wisp again.
 
 | File | Line |
 | --- | --- |
-| `spotted-there-you-are.mp3` | There you are. |
-| `spotted-i-see-you.mp3` | I see you. |
-| `spotted-found-you.mp3` | Found you. |
-| `spotted-stand-still.mp3` | Stand still. Let me look at you. |
-| `spotted-light-finds-everyone.mp3` | The light finds everyone. |
+| `spotted-there-you-are.mp3` | There you are.<br>*read as:* [pleased] There you are. |
+| `spotted-i-see-you.mp3` | I see you.<br>*read as:* [whispers] I see you. |
+| `spotted-found-you.mp3` | Found you.<br>*read as:* [chuckles] Found you. |
+| `spotted-stand-still.mp3` | Stand still. Let me look at you.<br>*read as:* [softly] Stand still. [menacing] Let me look at you. |
+| `spotted-light-finds-everyone.mp3` | The light finds everyone.<br>*read as:* [calm] The light finds everyone. |
 
 ## burn
 
@@ -67,10 +79,10 @@ When the beam drains the Wisp.
 
 | File | Line |
 | --- | --- |
-| `burn-your-warmth.mp3` | Your warmth is mine. |
-| `burn-a-little-longer.mp3` | Burn a little longer. |
-| `burn-give-it-to-me.mp3` | Give it to me. |
-| `burn-feel-that.mp3` | Feel that? That is me. |
+| `burn-your-warmth.mp3` | Your warmth is mine.<br>*read as:* [hungrily] Your warmth is mine. |
+| `burn-a-little-longer.mp3` | Burn a little longer.<br>*read as:* [whispers] Burn... a little longer. |
+| `burn-give-it-to-me.mp3` | Give it to me.<br>*read as:* [demanding] Give it to me. |
+| `burn-feel-that.mp3` | Feel that? That is me.<br>*read as:* Feel that? [laughs softly] That is me. |
 
 ## leeched
 
@@ -78,9 +90,9 @@ When a Moth feeds on the Wisp.
 
 | File | Line |
 | --- | --- |
-| `leeched-moths-hungry.mp3` | My moths are hungry. |
-| `leeched-feed-them.mp3` | Feed them. |
-| `leeched-even-the-moths.mp3` | Even the moths want you. |
+| `leeched-moths-hungry.mp3` | My moths are hungry.<br>*read as:* [amused] My moths are hungry. |
+| `leeched-feed-them.mp3` | Feed them.<br>*read as:* [whispers] Feed them. |
+| `leeched-even-the-moths.mp3` | Even the moths want you.<br>*read as:* [mocking] Even the moths want you. |
 
 ## lowEnergy
 
@@ -88,10 +100,10 @@ When the Wisp loses energy while low.
 
 | File | Line |
 | --- | --- |
-| `low-energy-fading.mp3` | You are fading. |
-| `low-energy-so-dim.mp3` | So dim now. |
-| `low-energy-almost-out.mp3` | Almost out, little light. |
-| `low-energy-barely-see-you.mp3` | I can barely see you. Soon, not at all. |
+| `low-energy-fading.mp3` | You are fading.<br>*read as:* [softly] You are fading. |
+| `low-energy-so-dim.mp3` | So dim now.<br>*read as:* [sighs] So dim now. |
+| `low-energy-almost-out.mp3` | Almost out, little light.<br>*read as:* [mockingly tender] Almost out, little light. |
+| `low-energy-barely-see-you.mp3` | I can barely see you. Soon, not at all.<br>*read as:* I can barely see you. [whispers] Soon, not at all. |
 
 ## relay
 
@@ -99,11 +111,11 @@ When the Wisp drains a Relay (not the last).
 
 | File | Line |
 | --- | --- |
-| `relay-leave-them-alone.mp3` | Leave my Relays alone. |
-| `relay-you-take.mp3` | You take what is mine. |
-| `relay-one-less.mp3` | One less. It changes nothing. |
-| `relay-thief.mp3` | Thief. |
-| `relay-i-felt-that.mp3` | I felt that. |
+| `relay-leave-them-alone.mp3` | Leave my Relays alone.<br>*read as:* [angry] Leave my Relays alone. |
+| `relay-you-take.mp3` | You take what is mine.<br>*read as:* [growls] You take what is mine. |
+| `relay-one-less.mp3` | One less. It changes nothing.<br>*read as:* [scoffs] One less. It changes nothing. |
+| `relay-thief.mp3` | Thief.<br>*read as:* [hisses] Thief. |
+| `relay-i-felt-that.mp3` | I felt that.<br>*read as:* [pained] I felt that. |
 
 ## dark
 
@@ -111,9 +123,9 @@ When the last Relay is drained: the lamp goes out.
 
 | File | Line |
 | --- | --- |
-| `dark-still-here.mp3` | Dark. But I am still here. |
-| `dark-face-me.mp3` | You put out my lamp. Now come and face me. |
-| `dark-blind.mp3` | Blind. Not beaten. |
+| `dark-still-here.mp3` | Dark. But I am still here.<br>*read as:* [shaken] Dark. [menacing] But I am still here. |
+| `dark-face-me.mp3` | You put out my lamp. Now come and face me.<br>*read as:* [angry] You put out my lamp. [low, menacing] Now come and face me. |
+| `dark-blind.mp3` | Blind. Not beaten.<br>*read as:* [defiant] Blind. Not beaten. |
 
 ## scatter
 
@@ -121,9 +133,9 @@ When the Wisp scatters.
 
 | File | Line |
 | --- | --- |
-| `scatter-run.mp3` | Run, little light. |
-| `scatter-all-you-like.mp3` | Scatter all you like. |
-| `scatter-wastes-you.mp3` | Running only wastes you. |
+| `scatter-run.mp3` | Run, little light.<br>*read as:* [laughs] Run, little light. |
+| `scatter-all-you-like.mp3` | Scatter all you like.<br>*read as:* [mocking] Scatter all you like. |
+| `scatter-wastes-you.mp3` | Running only wastes you.<br>*read as:* [sighs] Running only wastes you. |
 
 ## swat
 
@@ -131,8 +143,8 @@ When the Wisp harvests a Moth.
 
 | File | Line |
 | --- | --- |
-| `swat-that-moth.mp3` | That moth was mine. |
-| `swat-cruel.mp3` | Cruel little light. |
+| `swat-that-moth.mp3` | That moth was mine.<br>*read as:* [annoyed] That moth was mine. |
+| `swat-cruel.mp3` | Cruel little light.<br>*read as:* [sad] Cruel little light. |
 
 ## transfer
 
@@ -140,10 +152,10 @@ When the Wisp transfers into a Husk.
 
 | File | Line |
 | --- | --- |
-| `transfer-new-shell.mp3` | A new shell. The same light. |
-| `transfer-higher.mp3` | Higher and higher. |
-| `transfer-i-see-where.mp3` | I see where you went. |
-| `transfer-climbing.mp3` | Climbing, are we? |
+| `transfer-new-shell.mp3` | A new shell. The same light.<br>*read as:* [dry] A new shell. The same light. |
+| `transfer-higher.mp3` | Higher and higher.<br>*read as:* [mocking] Higher and higher. |
+| `transfer-i-see-where.mp3` | I see where you went.<br>*read as:* [whispers] I see where you went. |
+| `transfer-climbing.mp3` | Climbing, are we?<br>*read as:* [amused] Climbing, are we? |
 
 ## lost
 
@@ -151,9 +163,9 @@ When the level is lost.
 
 | File | Line |
 | --- | --- |
-| `lost-your-light.mp3` | Your light is mine. |
-| `lost-gone.mp3` | Gone. As they all go. |
-| `lost-rest-now.mp3` | Rest now, in my lamp. |
+| `lost-your-light.mp3` | Your light is mine.<br>*read as:* [satisfied] Your light is mine. |
+| `lost-gone.mp3` | Gone. As they all go.<br>*read as:* [sighs] Gone. As they all go. |
+| `lost-rest-now.mp3` | Rest now, in my lamp.<br>*read as:* [whispers] Rest now, in my lamp. |
 
 ## won
 
@@ -161,6 +173,6 @@ When the level is won.
 
 | File | Line |
 | --- | --- |
-| `won-take-it.mp3` | The summit. Take it, then. |
-| `won-you-climbed.mp3` | So. You climbed. |
-| `won-your-turn.mp3` | Watch well. It is your turn. |
+| `won-take-it.mp3` | The summit. Take it, then.<br>*read as:* [bitter] The summit. Take it, then. |
+| `won-you-climbed.mp3` | So. You climbed.<br>*read as:* [exhales] So. You climbed. |
+| `won-your-turn.mp3` | Watch well. It is your turn.<br>*read as:* [weary] Watch well. [whispers] It is your turn. |

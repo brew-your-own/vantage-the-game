@@ -6,7 +6,7 @@ export const VOICE_DIR = 'voice';
 /** voice/README.md: every line the Keeper says, with the file name its recording takes. */
 export function voiceReadme(): string {
   const sections = (Object.keys(TAUNTS) as TauntTrigger[]).map((t) => {
-    const rows = TAUNTS[t].map((l) => `| \`${l.id}.mp3\` | ${l.text} |`).join('\n');
+    const rows = TAUNTS[t].map((l) => `| \`${l.id}.mp3\` | ${l.text}${l.say ? `<br>*read as:* ${l.say}` : ''} |`).join('\n');
     return `## ${t}\n\nWhen ${TRIGGER_NOTES[t]}.\n\n| File | Line |\n| --- | --- |\n${rows}\n`;
   });
   const count = Object.values(TAUNTS).reduce((n, lines) => n + lines.length, 0);
@@ -35,6 +35,18 @@ the free plan stays non-commercial even after an upgrade. The game shows the cre
 title screen and menu, and in the Keeper's lines panel, whenever a recording is present; the
 repository README credits it too. If the game ever earns money (sales, ads, donations tied to
 it), these lines must be regenerated on a paid plan.
+
+## Recording in ElevenLabs
+
+The recordings are made by hand in the ElevenLabs web app (Text to Speech), because its
+free plan doesn't offer this voice through the API. Settings, as for the first recordings:
+
+- voice **Victor**, model **Eleven v4**, stability **50**, similarity **75**
+- sound effect **Robot**
+
+For each line, paste its *read as* text below (the words plus delivery cues in brackets,
+which the subtitle leaves out), generate, download, and save it here as \`<id>.mp3\`.
+Listen in the Keeper's lines panel and redo the ones that miss.
 
 Keep the files as ElevenLabs delivers them. Each carries a signed C2PA manifest ("Content
 Credentials") naming Eleven Labs Inc. as author and marking the audio as AI-generated;
