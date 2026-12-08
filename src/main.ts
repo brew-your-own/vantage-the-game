@@ -7,12 +7,16 @@ import { beamEta, keeperSightTiles, lampVisibleTiles, playerLit } from './core/k
 import {
   CAMPAIGN,
   ENERGY_STAR,
+  LEVELS_PER_TIER,
   type LevelSpec,
+  TIERS,
   TUTORIAL,
   campaignIndex,
   specFor,
   starsFor,
+  tierOf,
 } from './core/levels';
+import { LevelBrowser, tierLabel, tierSummary } from './levelBrowser';
 import { isFairCode, randomFairCode } from './core/fair';
 import { STEPS, type TutorialSignal, advance, hatchTutorialMoth, tutorialHatchScale } from './tutorial';
 import { type LossCause, step } from './core/sim';
@@ -185,10 +189,13 @@ let messageTimer = 0;
 /** A random level code that passes the fairness checks (the Keeper can't see everything). */
 const randomCode = () => randomFairCode(specFor(0).options, Math.random);
 
-function loadLevel(code: number, asTutorial = false): void {
+/** `played` overrides the code's own spec (the dev level explorer plays any code at any tier). */
+function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
   seed = code;
   tutorial = asTutorial;
-  spec = asTutorial ? TUTORIAL : specFor(code);
+  spec = asTutorial ? TUTORIAL : (played ?? specFor(code));
+  levelBrowser.hide();
+  menuTier = null;
   const terrain = generateTerrain({ ...DEFAULT_TERRAIN, seed });
   setTitle(false);
   showWorld(createWorld(terrain, seed, spec.options), paletteFor(code));
@@ -215,6 +222,12 @@ function loadLevel(code: number, asTutorial = false): void {
   if (!asTutorial && campaignIndex(code) < 0 && !isFairCode(code, spec.options)) {
     flash('a harsh level: the Keeper sees most of this land', true);
     messageTimer = 4;
+  }
+  // The first level of each tier announces the step up.
+  const ci = asTutorial ? -1 : campaignIndex(code);
+  if (ci > 0 && ci % LEVELS_PER_TIER === 0) {
+    flash(`tier ${tierLabel(tierOf(ci))}: ${tierSummary(tierOf(ci))}`);
+    messageTimer = 5;
   }
 
   const url = new URL(window.location.href);
@@ -757,21 +770,34 @@ function openMenu(): void {
   hideTaunt();
   menuOpen = true;
   const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
-  const tiles = CAMPAIGN.map((s, i) => {
-    const open = unlocked(i);
-    const label = open ? `<b>${i + 1}</b><span>${stars(bestStars(s.code))}</span>` : `<b>${i + 1}</b><span>locked</span>`;
-    return `<button data-code="${s.code}" ${open ? '' : 'disabled'} class="${s.code === seed ? 'current' : ''}">${label}</button>`;
-  }).join('');
+  const tier = menuTier ?? defaultTier();
+  const first = tier * LEVELS_PER_TIER;
+  const tiles = CAMPAIGN.slice(first, first + LEVELS_PER_TIER)
+    .map((s, j) => {
+      const i = first + j;
+      const open = unlocked(i);
+      const label = open ? `<b>${i + 1}</b><span>${stars(bestStars(s.code))}</span>` : `<b>${i + 1}</b><span>locked</span>`;
+      return `<button data-code="${s.code}" ${open ? '' : 'disabled'} class="${s.code === seed ? 'current' : ''}">${label}</button>`;
+    })
+    .join('');
+  const tierTabs = TIERS.map(
+    (_, t) =>
+      `<button data-tier="${t}" class="${t === tier ? 'on' : ''}" ${unlocked(t * LEVELS_PER_TIER) ? '' : 'disabled'} ` +
+      `title="${tierSummary(t)}">${tierLabel(t)}</button>`,
+  ).join('');
   menuEl.innerHTML =
     (title ? '' : '<h1>VANTAGE</h1>') +
     '<p class="lead">Drain the Keeper’s Relays from above and close by. When its lamp goes dark, take its summit.</p>' +
     (tutorialDone()
       ? '<p><button id="start-tutorial">replay the tutorial</button></p>'
       : '<p><button id="start-tutorial" class="primary">▶ new here? play the tutorial</button></p>') +
+    `<div class="tiers">${tierTabs}</div>` +
+    `<p class="tier-note">${tierSummary(tier)}</p>` +
     `<div class="levels">${tiles}</div>` +
     `<p>${totalStars()} / ${CAMPAIGN.length * 3} stars · each level: win, keep ${ENERGY_STAR}+ energy, beat par</p>` +
     '<form id="code-form"><label>level code <input id="code-input" inputmode="numeric" autocomplete="off" size="8"></label>' +
-    ' <button type="submit">play</button> <button type="button" id="random-level">random</button></form>' +
+    ' <button type="submit">play</button> <button type="button" id="random-level">random</button>' +
+    ' · <button type="button" id="browse-levels">browse levels</button></form>' +
     controlsHtml() +
     (title
       ? ''
@@ -817,6 +843,13 @@ function openMenu(): void {
     if (Number.isInteger(code) && code > 0) loadLevel(code);
   });
   menuEl.querySelector('#random-level')!.addEventListener('click', () => loadLevel(randomCode()));
+  menuEl.querySelector('#browse-levels')!.addEventListener('click', () => levelBrowser.show());
+  menuEl.querySelectorAll<HTMLButtonElement>('button[data-tier]').forEach((b) =>
+    b.addEventListener('click', () => {
+      menuTier = Number(b.dataset.tier);
+      openMenu();
+    }),
+  );
   menuEl.querySelector('#start-tutorial')!.addEventListener('click', () => loadLevel(TUTORIAL.code, true));
   menuEl.querySelector('#to-title')?.addEventListener('click', () => showTitle());
 }
@@ -834,6 +867,22 @@ function creditsHtml(): string {
     '</div>'
   );
 }
+
+/** The tier the menu's level grid shows; null follows defaultTier(). */
+let menuTier: number | null = null;
+
+/** The tier of the level being played, else of the furthest unlocked level. */
+function defaultTier(): number {
+  const i = campaignIndex(seed);
+  if (i >= 0 && !tutorial) return tierOf(i);
+  let last = 0;
+  CAMPAIGN.forEach((_, j) => {
+    if (unlocked(j)) last = j;
+  });
+  return tierOf(last);
+}
+
+const levelBrowser = new LevelBrowser(document.getElementById('browser')!, (s) => loadLevel(s.code, false, s), () => seed);
 
 function closeMenu(): void {
   menuOpen = false;
@@ -944,6 +993,10 @@ window.addEventListener('keydown', (e) => {
     if (key === 'escape') linesPanel.hide();
     return;
   }
+  if (levelBrowser.open) {
+    if (key === 'escape') levelBrowser.escape();
+    return;
+  }
   if (menuOpen) {
     if (title && skipIntro()) return;
     // The title screen has no game behind its menu to go back to.
@@ -957,11 +1010,11 @@ window.addEventListener('keydown', (e) => {
   if (action === 'music') return toggleMusic();
   if (world.status === 'won') {
     if (key === 'enter') loadLevel(tutorial ? CAMPAIGN[0].code : nextCode());
-    else if (key === 'r') loadLevel(seed, tutorial);
+    else if (key === 'r') loadLevel(seed, tutorial, spec);
     return;
   }
   if (world.status === 'lost') {
-    if (key === 'enter') loadLevel(seed, tutorial);
+    if (key === 'enter') loadLevel(seed, tutorial, spec);
     return;
   }
   if (paused) {

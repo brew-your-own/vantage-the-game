@@ -1,54 +1,81 @@
 /**
- * Picks the campaign levels: codes whose terrain offers enough hiding places, with a hidden
- * start and room for five Relays, spread over the range of cover. Then the playtest bot
- * plays each one at mid-campaign difficulty, and they are ordered by how long that takes,
- * quickest first. Writes src/core/campaignData.ts.
+ * Picks the campaign levels, LEVELS_PER_TIER per tier. Published levels are kept where they
+ * are (players' stars and unlocks follow the codes), and only the missing ones are picked:
+ * codes whose land is fair at their tier (every Relay placed, a hidden start, 20+ hiding
+ * tiles) and that the playtest bot wins at that tier's difficulty, both with time frozen and
+ * in real time. Each new tier is ordered by how long the bot takes, quickest first.
+ * Writes src/core/campaignData.ts.
  *
- *   npm run curate
+ *   npm run curate              # keep the published levels, fill up to LEVELS
+ *   npm run curate -- fresh     # pick every level again
  */
 import { writeFileSync } from 'node:fs';
+import { CAMPAIGN_CODES } from '../src/core/campaignData';
 import { hiddenTiles, isFairWorld } from '../src/core/fair';
-import { difficulty, relaysForIndex } from '../src/core/levels';
-import { playLevel } from './solver';
+import { LEVELS_PER_TIER, TIERS, TUTORIAL, tierOf } from '../src/core/levels';
 import { DEFAULT_TERRAIN, generateTerrain } from '../src/core/terrain';
 import { createWorld } from '../src/core/world';
+import { playLevel, solveLevel } from './solver';
 
-const SCAN = 400;
-const COUNT = 20;
+const LEVELS = TIERS.length * LEVELS_PER_TIER;
+/** Highest code tried. */
+const SCAN = 3000;
+/** Seconds per action for the real-time bot. */
+const PACE = 3;
 
-interface Candidate {
+interface Pick {
   code: number;
   hidden: number;
-  /** Seconds the bot takes at mid difficulty (Infinity if it can't win). */
-  seconds?: number;
+  /** Seconds the bot took in real time at the level's tier. */
+  seconds: number;
+  kept: boolean;
 }
 
-const candidates: Candidate[] = [];
-for (let code = 1; code <= SCAN; code++) {
-  const terrain = generateTerrain({ ...DEFAULT_TERRAIN, seed: code });
-  const world = createWorld(terrain, code, { relays: 5 });
-  if (isFairWorld(world, 5)) candidates.push({ code, hidden: hiddenTiles(world) });
-}
-if (candidates.length < COUNT) throw new Error(`only ${candidates.length} candidates`);
+const fresh = process.argv.includes('fresh');
+const kept = fresh ? [] : CAMPAIGN_CODES.slice(0, LEVELS);
+const used = new Set<number>([...kept, TUTORIAL.code]);
+const picks: Pick[] = [];
 
-// Spread the picks over the range of cover; skip any the bot cannot win.
-candidates.sort((a, b) => b.hidden - a.hidden);
-const picks: Candidate[] = [];
-while (picks.length < COUNT) {
-  const at = Math.round((picks.length * (candidates.length - 1)) / (COUNT - 1));
-  const c = candidates.find((x, j) => j >= at && x.seconds === undefined);
-  if (!c) throw new Error('ran out of winnable candidates');
-  const play = playLevel(c.code, difficulty(0.5, 4), 5);
-  c.seconds = play.won ? play.seconds : Infinity;
-  if (play.won) picks.push(c);
+const worldAt = (code: number, tier: number) =>
+  createWorld(generateTerrain({ ...DEFAULT_TERRAIN, seed: code }), code, TIERS[tier].options);
+
+for (const [i, code] of kept.entries()) {
+  const tier = tierOf(i);
+  const plan = solveLevel(code, TIERS[tier].options);
+  if (!plan.won) console.warn(`kept level ${i + 1} (code ${code}) can't be won at tier ${tier + 1}: ${plan.stuck}`);
+  const run = playLevel(code, TIERS[tier].options, PACE);
+  picks.push({ code, hidden: hiddenTiles(worldAt(code, tier)), seconds: run.won ? run.seconds : Infinity, kept: true });
+  console.log(`kept ${i + 1}: ${code}`);
 }
-picks.sort((a, b) => a.seconds! - b.seconds!);
+
+let next = 1;
+for (let tier = tierOf(picks.length); picks.length < LEVELS; tier++) {
+  const want = Math.min(LEVELS, (tier + 1) * LEVELS_PER_TIER) - picks.length;
+  const found: Pick[] = [];
+  while (found.length < want) {
+    if (next > SCAN) throw new Error(`tier ${tier + 1}: only ${found.length} of ${want} levels found below code ${SCAN}`);
+    const code = next++;
+    if (used.has(code)) continue;
+    const options = TIERS[tier].options;
+    const world = worldAt(code, tier);
+    if (!isFairWorld(world, options.relays)) continue;
+    if (!solveLevel(code, options).won) continue;
+    const run = playLevel(code, options, PACE);
+    if (!run.won) continue;
+    used.add(code);
+    found.push({ code, hidden: hiddenTiles(world), seconds: run.seconds, kept: false });
+    console.log(`tier ${tier + 1}: ${found.length}/${want} code ${code} (${run.seconds}s, ${run.energyLeft} left)`);
+  }
+  found.sort((a, b) => a.seconds - b.seconds);
+  picks.push(...found);
+}
 
 const lines = picks.map(
-  (p, i) => `  ${p.code}, // ${i + 1}: ${p.hidden} hidden tiles, bot ${p.seconds}s, ${relaysForIndex(i)} Relays`,
+  (p, i) =>
+    `  ${p.code}, // ${i + 1}: tier ${tierOf(i) + 1}, ${p.hidden} hidden tiles, bot ${p.seconds === Infinity ? 'lost' : `${p.seconds}s`}`,
 );
 writeFileSync(
   'src/core/campaignData.ts',
   `// Generated by scripts/curate.ts (npm run curate). Do not edit by hand.\nexport const CAMPAIGN_CODES: readonly number[] = [\n${lines.join('\n')}\n];\n`,
 );
-console.log(`${candidates.length} candidates; wrote ${COUNT} levels`);
+console.log(`wrote ${picks.length} levels (${kept.length} kept)`);

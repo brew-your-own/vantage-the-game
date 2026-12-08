@@ -10,7 +10,7 @@
       html, body { margin: 0; height: 100%; background: #000; color: #ddd; font-family: monospace; overflow: hidden; }
       #app { width: 100%; height: 100%; }
       /* Text size setting (--text, set from the menu): scales every text panel, offsets included. */
-      #energy, #beam, #relays, #hud, #message, #taunt, #tutorial, #end, #pause, #menu > *, #lines .box { zoom: var(--text, 1); }
+      #energy, #beam, #relays, #hud, #message, #taunt, #tutorial, #end, #pause, #menu > *, #lines .box, #browser .box { zoom: var(--text, 1); }
       body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::after { transition: none !important; animation: none !important; }
       #crosshair { position: fixed; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; pointer-events: none; }
       #crosshair::before, #crosshair::after { content: ''; position: absolute; background: #e8ecff; box-shadow: 0 0 2px #000; }
@@ -81,6 +81,51 @@
       #lines .rec { color: #9ce8a8; } #lines .tts { color: #7f88b0; }
       #lines button { font-family: monospace; background: #151a33; color: #e8ecff; border: 1px solid #3a4270; border-radius: 4px; cursor: pointer; padding: 3px 8px; }
       #lines button:hover { border-color: #ffd36a; }
+      #browser { position: fixed; inset: 0; display: none; justify-content: center; align-items: flex-start; overflow-y: auto;
+                 background: rgba(5,6,15,0.96); color: #e8ecff; padding: 20px 16px; box-sizing: border-box; }
+      #browser .box { max-width: 1180px; width: 100%; }
+      #browser h2 { color: #ffd36a; font-size: 18px; display: flex; gap: 12px; align-items: center; margin: 0 0 6px; }
+      #browser h2 #browser-close { margin-left: auto; }
+      #browser h3 { color: #c8d0ff; font-size: 14px; margin: 18px 0 6px; }
+      #browser h3 span, #browser .note { color: #7f88b0; font-weight: normal; font-size: 12px; }
+      #browser .legend { color: #9aa4d0; font-size: 12px; margin: 0; display: flex; gap: 6px; align-items: center; }
+      #browser .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-left: 8px; }
+      #browser .legend .k { background: #ff5040; } #browser .legend .r { background: #ffd36a; }
+      #browser .legend .w { background: #fff; } #browser .legend .m { background: #9ce870; }
+      #browser .legend label { margin-left: 16px; }
+      #browser button, #browser select, #browser input { font-family: monospace; background: #151a33; color: #e8ecff; border: 1px solid #3a4270; border-radius: 4px; padding: 3px 8px; }
+      #browser button { cursor: pointer; }
+      #browser button:hover:not(:disabled) { border-color: #ffd36a; }
+      #browser .tabs button.on { border-color: #ffd36a; color: #ffd36a; }
+      #browser .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 8px; }
+      #browser .card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; }
+      #browser .card canvas { border-radius: 4px; }
+      #browser .card .cap { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; font-size: 12px; }
+      #browser .card .cap b { font-size: 15px; }
+      #browser .card .stars { color: #ffd36a; }
+      #browser .card.current { border-color: #7fa0c8; }
+      #browser .card.locked { opacity: 0.45; cursor: default; }
+      #browser .card.locked .stars { color: #7f88b0; }
+      #browser .card small { width: 100%; color: #9aa4d0; font-size: 11px; line-height: 1.4; }
+      #browser .ok { color: #9ce8a8; } #browser .bad { color: #ff9a9a; }
+      #browser .bot { width: 100%; font-size: 11px; }
+      #browser .excard { display: flex; flex-direction: column; gap: 4px; }
+      #browser .excard > div { text-align: center; }
+      #browser .explore { margin: 10px 0 4px; }
+      #viewer3d { position: fixed; inset: 0; display: none; flex-direction: column; background: #000; color: #e8ecff; z-index: 5; }
+      #viewer3d .bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 12px; font-size: 12px;
+                       background: rgba(10,12,24,0.95); border-bottom: 1px solid #3a4270; }
+      #viewer3d .bar b { color: #ffd36a; font-size: 14px; }
+      #viewer3d .bar .stats { color: #9aa4d0; }
+      #viewer3d .bar .cams { display: flex; gap: 4px; margin-left: auto; }
+      #viewer3d button { font-family: monospace; background: #151a33; color: #e8ecff; border: 1px solid #3a4270; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+      #viewer3d button:hover { border-color: #ffd36a; }
+      #viewer3d .stage { flex: 1; min-height: 0; position: relative; }
+      #viewer3d .stage canvas { position: absolute; inset: 0; }
+      #menu .tiers { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
+      #menu .tiers button { padding: 4px 10px; font-size: 12px; }
+      #menu .tiers button.on { border-color: #ffd36a; color: #ffd36a; }
+      #menu .tier-note { color: #7f88b0; font-size: 12px; margin: 4px; }
       #hud { position: fixed; left: 12px; bottom: 10px; font-size: 13px; color: #9fb0ff; pointer-events: none; text-shadow: 0 0 4px #000; }
       /* Title screen: the land spells the name; the menu sits low and see-through in front of it. */
       body.title #hud, body.title #crosshair, body.title #energy, body.title #beam, body.title #relays,
@@ -116,6 +161,8 @@
     <div id="pause"></div>
     <div id="menu"></div>
     <div id="lines"></div>
+    <div id="browser"></div>
+    <div id="viewer3d"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

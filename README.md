@@ -19,8 +19,13 @@ get out of it: transfer past its edge or into cover, or scatter. It also stops o
 Husk you left in its path and drains it into moss, so an old Husk makes a decoy. Harvest energy from the land, build
 Shards to gain height, and transfer into Husks to move. Drain every Relay (from higher than
 its top, and close enough: 10 tiles on the first levels, 7 on the last) to put the Keeper's
-lamp out, then transfer onto the Keeper's plinth to win. Later levels have less moss, a
-faster, harsher beam and more Moths.
+lamp out, then transfer onto the Keeper's plinth to win.
+
+The campaign has 50 levels in five tiers of ten (Foothills, Uplands, Ridges, Crags, Peaks).
+Each tier is a step harder than the last: more Relays to drain from closer, less moss, a
+faster, harsher beam and more Moths. **Browse levels**, in the menu, shows every level as a
+map from above (the Keeper, its Relays, your start, moss, and optionally the Keeper's
+sight), with your stars; click one you've unlocked to play it.
 
 | Key | Action |
 | --- | --- |
@@ -35,7 +40,7 @@ faster, harsher beam and more Moths.
 | P | pause |
 | U / J | all sound / music on or off |
 | N | random new level (always a fair one) |
-| M | menu: levels, level code, settings, key remapping |
+| M | menu: levels by tier, level browser, level code, settings, key remapping |
 
 All game keys can be remapped in the menu. Progress and settings are saved in the browser.
 Under controls & settings there are also a colour-blind mode, reduced motion (on by default

@@ -89,10 +89,15 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
 - **Score**: 1 star for winning, +1 for 10+ energy left, +1 for finishing within par
   (120 s + 60 s per Relay). Winning a campaign level unlocks the next. Best stars are saved
   in localStorage (the game still works when storage is blocked).
-- **Campaign**: 20 levels picked by `npm run curate` (scripts/curate.ts): codes with a hidden
-  start and at least 20 tiles hidden from the Keeper, ordered from most cover to least.
-  3 Relays for levels 1–7, 4 for 8–14, 5 for 15–20. Any other level code is a free level
-  with 4 Relays. The menu (M) shows the level grid, stars, and a level code box.
+- **Campaign**: 50 levels in five tiers of ten (`TIERS` in src/core/levels.ts), one
+  difficulty per tier, stepping up every ten levels: Relays 3, 4, 5, 5, 6; reach 10 down to
+  6; less moss, a faster and harsher beam and more Moths each tier. `npm run curate`
+  (scripts/curate.ts) keeps the published levels in place (stars follow the codes) and
+  fills the rest with codes that are fair at their tier and that the playtest bot wins
+  there, ordered within a tier by the bot's time. Any other level code is a free level at
+  tier II. The menu (M) shows the levels by tier, stars, a level code box, and the level
+  browser: every level as a map from above, with a dev-only explorer that flips through any
+  codes with their fairness numbers and runs the bot on demand.
 - **Balance**: `npm run balance` runs an idle Wisp on every campaign level for two minutes.
   With hatchRate 0.05 it loses about 3 energy to Moths, and no idle Wisp dies in that time.
 

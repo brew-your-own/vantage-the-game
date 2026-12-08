@@ -38,6 +38,7 @@ export function recordStars(code: number, stars: number): boolean {
  * been won itself (so a reordered campaign never locks a level you already beat).
  */
 export function unlocked(index: number): boolean {
+  if (index >= CAMPAIGN.length) return false;
   return index === 0 || bestStars(CAMPAIGN[index - 1].code) > 0 || bestStars(CAMPAIGN[index].code) > 0;
 }
 
