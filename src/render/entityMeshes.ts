@@ -47,7 +47,7 @@ const GLOW_TEXTURE = (() => {
   g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 })();
-const glowMaterial = { map: GLOW_TEXTURE, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
+const glowMaterial = { map: GLOW_TEXTURE, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false };
 const MOTE_GEOMETRY = new THREE.OctahedronGeometry(1);
 const MOTE_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xe8ff9a });
 const MOTE_HALO = new THREE.SpriteMaterial({ ...glowMaterial, color: 0xd0ff70, opacity: 0.55 });

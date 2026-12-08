@@ -76,6 +76,8 @@ export class LevelViewer {
     }
     this.terrain = new THREE.Mesh(buildTerrainGeometry(world.terrain, palette), this.material);
     view.scene.add(this.terrain);
+    const bounds = this.terrain.geometry.boundingSphere!;
+    view.setIsland(bounds.center, bounds.radius);
     this.keeper.build(world, view.scene);
     this.keeper.setLampVisibility(lampVisibleTiles(world));
     this.relays.rebuild(world);

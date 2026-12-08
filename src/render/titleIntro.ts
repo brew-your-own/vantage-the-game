@@ -91,6 +91,7 @@ export class TitleIntroView {
         opacity: 0,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
+        fog: false,
         side: THREE.DoubleSide,
       }),
     );

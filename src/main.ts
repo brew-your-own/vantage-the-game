@@ -136,6 +136,7 @@ const keeperOverlay = new VisibilityOverlay(0xff3020, 0.4);
 function applyAccess(): void {
   access.colorBlind = settings.colorBlind;
   access.reducedMotion = settings.reducedMotion;
+  view.effects = settings.effects;
   // Colour-blind: magenta stripes, which read on every palette and without colour at all.
   if (settings.colorBlind) keeperOverlay.setStyle(0xff3ce0, 0.6, true);
   else keeperOverlay.setStyle(0xff3020, 0.4, false);
@@ -253,6 +254,8 @@ function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number)
   }
   terrainMesh = new THREE.Mesh(buildTerrainGeometry(world.terrain, palette, topColor), terrainMaterial);
   view.scene.add(terrainMesh);
+  const bounds = terrainMesh.geometry.boundingSphere!;
+  view.setIsland(bounds.center, bounds.radius);
   keeperView.build(world, view.scene);
   simClock = 0;
 }
@@ -271,6 +274,7 @@ const TITLE_KEEPER_SCALE = 2.2;
 
 function setTitle(on: boolean): void {
   title = on;
+  view.haze = !on;
   document.body.classList.toggle('title', on);
   keeperView.group.scale.setScalar(on ? TITLE_KEEPER_SCALE : 1);
   intro?.dispose();
@@ -826,6 +830,7 @@ function openMenu(): void {
     });
   accessToggle('#toggle-cb', () => (settings.colorBlind = !settings.colorBlind));
   accessToggle('#toggle-motion', () => (settings.reducedMotion = !settings.reducedMotion));
+  accessToggle('#toggle-effects', () => (settings.effects = !settings.effects));
   accessToggle('#text-size', () => {
     settings.textSize = TEXT_SIZES[(TEXT_SIZES.indexOf(settings.textSize) + 1) % TEXT_SIZES.length];
   });
@@ -905,7 +910,8 @@ function controlsHtml(): string {
     '<button id="reset-keys">reset keys</button></p>' +
     `<p><button id="toggle-cb">colour-blind mode: ${settings.colorBlind ? 'on' : 'off'}</button> ` +
     `<button id="toggle-motion">reduced motion: ${settings.reducedMotion ? 'on' : 'off'}</button> ` +
-    `<button id="text-size">text size: ${Math.round(settings.textSize * 100)}%</button></p>` +
+    `<button id="text-size">text size: ${Math.round(settings.textSize * 100)}%</button> ` +
+    `<button id="toggle-effects">glow &amp; mist: ${settings.effects ? 'on' : 'off'}</button></p>` +
     `<table class="controls">${rows}</table>` +
     '<p class="keys">click a key, then press the new one · M, Esc and Enter are fixed · mouse: look, click harvests</p>' +
     '</details>'
@@ -1124,6 +1130,8 @@ view.renderer.setAnimationLoop(() => {
 if (import.meta.env.DEV) {
   (window as unknown as Record<string, unknown>).__vantage = {
     look,
+    view,
+    orbit,
     world: () => world,
     target: () => target,
     act,

@@ -105,6 +105,15 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
 - Low-poly, flat-shaded geometry at native resolution. A retro post-process (low resolution,
   ordered dither, palette snapping, scanlines) was tried in M7 and dropped: it hurt more
   than it added.
+- Night atmosphere (src/render/atmosphere.ts, scene.ts): a bloom pass makes the brightest
+  things glow (the lamp, lit tiles, moss motes, Relay cores, Moths' eyes); a haze thickens
+  toward the island's far edge and mist pools in the valleys, both patched into three.js's
+  fog chunks (additive glows opt out with `fog: false`); a sky dome glows at the horizon in
+  the haze's colour. Blending happens in linear light before one final sRGB encode, so
+  additive colours are tuned for that. The title screen has no haze. "Glow & mist" in the
+  settings turns it all off.
+- Moths are drawn as swarms: a churning cloud of dark motes with glowing red eyes and a faint
+  aura, denser and wider the more energy the Moth holds.
 - Each level code picks one of 8 palettes (meadow, dune, tundra, ember, lichen, violet,
   reef, slate) for land, sky, stars and light.
 - Sound effects are synthesized at runtime with WebAudio: a beam hum that swells as the beam

@@ -15,6 +15,8 @@ export interface Settings {
   reducedMotion: boolean;
   /** Scale of all on-screen text. */
   textSize: number;
+  /** Glow and mist (bloom, haze, valley mist). Off is lighter on slow machines. */
+  effects: boolean;
 }
 
 /** Text sizes the menu cycles through. */
@@ -45,6 +47,7 @@ export function loadSettings(): Settings {
     colorBlind: raw.colorBlind === true,
     reducedMotion: typeof raw.reducedMotion === 'boolean' ? raw.reducedMotion : systemReducedMotion(),
     textSize: TEXT_SIZES.includes(raw.textSize as number) ? (raw.textSize as number) : 1,
+    effects: raw.effects !== false,
   };
 }
 

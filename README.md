@@ -44,7 +44,7 @@ sight), with your stars; click one you've unlocked to play it.
 
 All game keys can be remapped in the menu. Progress and settings are saved in the browser.
 Under controls & settings there are also a colour-blind mode, reduced motion (on by default
-when your system asks for it) and a text size.
+when your system asks for it), a text size, and glow & mist (turn it off on a slow machine).
 
 The Keeper taunts you aloud, with subtitles. It speaks only with voices installed on your
 computer (never the browser's online voices), so nothing leaves your machine; with no local

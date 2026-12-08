@@ -7,7 +7,8 @@ import { wobble } from './access';
 import { MOSAIC_GOLD, MOSAIC_HOOD, mosaicPrism, trim } from './mosaic';
 
 const BEAM_LENGTH = 34;
-const LIT_COLOR = new THREE.Color(0.42, 0.32, 0.09);
+// Additive, in linear light (the scene is blended before its final sRGB encode).
+const LIT_COLOR = new THREE.Color(0.62, 0.47, 0.12);
 const DARK = new THREE.Color(0, 0, 0);
 
 /** The Keeper's tower, its rotating lamp, the visible beam and the lit-tile overlay. */
@@ -49,6 +50,7 @@ export class KeeperView {
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
+        fog: false,
         side: THREE.DoubleSide,
       }),
     );
@@ -74,7 +76,7 @@ export class KeeperView {
     const count = world.terrain.grid.count;
     this.tiles = new THREE.InstancedMesh(
       disc,
-      new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
       count,
     );
     const m = new THREE.Matrix4();
@@ -130,7 +132,7 @@ export class KeeperView {
 function beamGeometry(): THREE.BufferGeometry {
   const positions: number[] = [];
   const colors: number[] = [];
-  const near = new THREE.Color(0.11, 0.09, 0.04);
+  const near = new THREE.Color(0.2, 0.16, 0.07);
   const half = (15 * Math.PI) / 180;
   const arcSegments = 8;
   const rings = 8;
