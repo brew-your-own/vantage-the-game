@@ -12,7 +12,8 @@
     "curate": "tsx scripts/curate.ts",
     "balance": "tsx scripts/balance.ts",
     "playtest": "tsx scripts/playtest.ts",
-    "pick-tutorial": "tsx scripts/pickTutorial.ts"
+    "pick-tutorial": "tsx scripts/pickTutorial.ts",
+    "voice-lines": "tsx scripts/voiceLines.ts"
   },
   "dependencies": {
     "three": "^0.187.0"

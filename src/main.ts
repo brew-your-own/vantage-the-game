@@ -46,7 +46,8 @@ import { Music } from './audio/music/music';
 import { type Mood, NEUTRAL_MOOD, moodOf, smoothMood } from './audio/music/mood';
 import { MoodPanel } from './audio/music/moodPanel';
 import { TauntDirector, type TauntTrigger } from './audio/taunts';
-import { KeeperVoice } from './audio/voice';
+import { KeeperVoice, VOICE_CREDIT, anyRecording } from './audio/voice';
+import { LinesPanel } from './audio/linesPanel';
 import { ACTIONS, ACTION_LABELS, DEFAULT_KEYS, type GameAction, actionFor, keyLabel, rebind } from './input/keymap';
 import { TEXT_SIZES, loadSettings, saveSettings } from './settings';
 import { TargetHighlight, VisibilityOverlay, createWispMarker } from './render/overlays';
@@ -83,6 +84,10 @@ const voice = new KeeperVoice();
 voice.enabled = settings.voice;
 voice.muted = settings.muted;
 let taunts = new TauntDirector(0);
+/** Settings panel to browse and play the Keeper's lines. */
+const linesPanel = new LinesPanel(document.getElementById('lines')!, voice);
+/** The Keeper has seen the Wisp this level: the first sighting has its own line, said once. */
+let sighted = false;
 /** Seconds left showing the current taunt subtitle. */
 let tauntTimer = 0;
 /** Speech needs a user gesture first; until then the Keeper keeps quiet. */
@@ -195,6 +200,7 @@ function loadLevel(code: number, asTutorial = false): void {
   music.start(code);
   taunts = new TauntDirector(code);
   wasLit = false;
+  sighted = false;
   voice.stop();
   hideTaunt();
   refresh();
@@ -622,7 +628,10 @@ function simulate(dt: number): void {
     }
   }
   const lit = world.status === 'playing' && playerLit(world);
-  if (lit && !wasLit) taunt('spotted');
+  if (lit && !wasLit) {
+    taunt(sighted ? 'spotted' : 'firstSight');
+    sighted = true;
+  }
   wasLit = lit;
   // Moss and Moths don't block sight; only a growing Spire changes what can be seen.
   if (sightChanged) refresh(true);
@@ -781,6 +790,7 @@ function openMenu(): void {
   menuEl.querySelector('#toggle-sound')!.addEventListener('click', () => toggleMute());
   menuEl.querySelector('#toggle-music')!.addEventListener('click', () => toggleMusic());
   menuEl.querySelector('#toggle-voice')!.addEventListener('click', () => toggleVoice());
+  menuEl.querySelector('#keeper-lines')!.addEventListener('click', () => linesPanel.show());
   const accessToggle = (id: string, change: () => void) =>
     menuEl.querySelector(id)!.addEventListener('click', () => {
       change();
@@ -818,6 +828,7 @@ const GITHUB_MARK =
 function creditsHtml(): string {
   return (
     '<div class="credits">' +
+    (anyRecording ? `<a href="https://elevenlabs.io" target="_blank" rel="noopener">${VOICE_CREDIT}</a>` : '') +
     `<a href="${REPO_URL}" target="_blank" rel="noopener">${GITHUB_MARK}<span>source on GitHub</span></a>` +
     `<a class="version" href="${versionUrl()}" target="_blank" rel="noopener" title="this build">${VERSION}</a>` +
     '</div>'
@@ -839,8 +850,9 @@ function controlsHtml(): string {
     `<details ${controlsOpen ? 'open' : ''}><summary>controls &amp; settings</summary>` +
     `<p><button id="toggle-sound">sound: ${sfx.muted ? 'off' : 'on'}</button> ` +
     `<button id="toggle-music">music: ${music.enabled ? 'on' : 'off'}</button> ` +
-    `<button id="toggle-voice" title="${voice.voiceName ? `local voice: ${voice.voiceName}` : 'no local voice found: subtitles only'}">` +
-    `Keeper voice: ${settings.voice ? 'on' : 'off'}${voice.voiceName ? '' : ' (subtitles)'}</button> ` +
+    `<button id="toggle-voice" title="${voice.voiceName ? `local voice: ${voice.voiceName}` : 'no local voice found: recorded lines only, the others as subtitles'}">` +
+    `Keeper voice: ${settings.voice ? 'on' : 'off'}</button> ` +
+    '<button id="keeper-lines">Keeper’s lines</button> ' +
     '<button id="reset-keys">reset keys</button></p>' +
     `<p><button id="toggle-cb">colour-blind mode: ${settings.colorBlind ? 'on' : 'off'}</button> ` +
     `<button id="toggle-motion">reduced motion: ${settings.reducedMotion ? 'on' : 'off'}</button> ` +
@@ -880,10 +892,10 @@ function taunt(trigger: TauntTrigger): void {
   if (!line) return;
   // Don't talk over a line still being spoken (story beats interrupt).
   if (voice.speaking && !line.interrupt) return;
-  voice.say(line.text, line.interrupt);
-  tauntEl.textContent = `“${line.text}”`;
+  voice.say(line.line, line.interrupt);
+  tauntEl.textContent = `“${line.line.text}”`;
   tauntEl.style.opacity = '1';
-  tauntTimer = subtitleTime(line.text);
+  tauntTimer = subtitleTime(line.line.text);
 }
 
 function hideTaunt(): void {
@@ -927,6 +939,10 @@ window.addEventListener('keydown', (e) => {
   if (key === '`' && moodPanel) {
     document.exitPointerLock();
     return moodPanel.toggle();
+  }
+  if (linesPanel.open) {
+    if (key === 'escape') linesPanel.hide();
+    return;
   }
   if (menuOpen) {
     if (title && skipIntro()) return;

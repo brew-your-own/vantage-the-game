@@ -44,6 +44,15 @@ when your system asks for it) and a text size.
 The Keeper taunts you aloud, with subtitles. It speaks only with voices installed on your
 computer (never the browser's online voices), so nothing leaves your machine; with no local
 English voice you get subtitles only. Turn it off in the menu under controls & settings.
+Lines can also be recorded: an mp3 in [`voice/`](voice/README.md), named after the line,
+plays instead of the synthetic voice. **Keeper's lines**, under controls & settings, lists
+every line, shows which ones are recorded and plays them.
+
+## Credits
+
+The Keeper's recorded lines were generated with [ElevenLabs](https://elevenlabs.io)
+(elevenlabs.io) on its free plan, voice "Victor". Lines without a recording use your
+browser's local speech synthesis. See [voice/README.md](voice/README.md) for the terms.
 
 ## Development
 
@@ -56,6 +65,7 @@ npm run curate   # re-pick and order the campaign levels (writes src/core/campai
 npm run playtest # a bot plays every campaign level: climbs, energy, beam and Moth losses
 npm run balance  # Moth pressure on an idle Wisp, per campaign level
 npm run pick-tutorial  # list level codes whose tutorial route works
+npm run voice-lines    # rewrite voice/README.md after changing the Keeper's lines
 ```
 
 In dev builds, the backquote key opens a panel for auditioning the adaptive music.
