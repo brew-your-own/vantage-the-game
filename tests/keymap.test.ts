@@ -17,6 +17,8 @@ describe('key remapping', () => {
 
   it('refuses reserved keys and restores stored maps safely', () => {
     expect(rebind(DEFAULT_KEYS, 'harvest', 'Escape')).toBe(DEFAULT_KEYS);
+    // A dead key (` or an accent on many European layouts) can't be bound.
+    expect(rebind(DEFAULT_KEYS, 'musicPanel', 'Dead')).toBe(DEFAULT_KEYS);
     expect(parseKeyMap(null)).toEqual(DEFAULT_KEYS);
     expect(parseKeyMap({ harvest: 'e', transfer: 42 })).toMatchObject({ harvest: 'e', transfer: 'r' });
     const m = parseKeyMap({ harvest: 'r' });

@@ -102,7 +102,7 @@ let audioUnlocked = false;
 let wasLit = false;
 /** Smoothed mood the music follows. */
 let mood: Mood = NEUTRAL_MOOD;
-/** Dev-only sliders for the music mood (backquote key). */
+/** Dev-only sliders for the music mood (the musicPanel key, B by default). */
 const moodPanel = import.meta.env.DEV ? new MoodPanel((s) => music.stinger(s)) : null;
 
 /** Starts audio on a user gesture; the music joins once the context exists. */
@@ -914,7 +914,8 @@ function closeMenu(): void {
 }
 
 function controlsHtml(): string {
-  const rows = ACTIONS.map(
+  // The music panel exists only in dev builds.
+  const rows = ACTIONS.filter((a) => a !== 'musicPanel' || import.meta.env.DEV).map(
     (a) => `<tr><td>${ACTION_LABELS[a]}</td><td><button data-action="${a}">${K(a)}</button></td></tr>`,
   ).join('');
   return (
@@ -1008,7 +1009,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.repeat || e.target instanceof HTMLInputElement) return;
   const key = e.key.toLowerCase();
-  if (key === '`' && moodPanel) {
+  if (moodPanel && actionFor(settings.keys, e.key) === 'musicPanel') {
     document.exitPointerLock();
     return moodPanel.toggle();
   }

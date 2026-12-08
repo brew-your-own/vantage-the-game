@@ -14,6 +14,8 @@ export const ACTIONS = [
   'mute',
   'music',
   'newLevel',
+  /** Dev builds only: the music mood panel. */
+  'musicPanel',
 ] as const;
 export type GameAction = (typeof ACTIONS)[number];
 
@@ -34,6 +36,7 @@ export const ACTION_LABELS: Record<GameAction, string> = {
   mute: 'all sound on/off',
   music: 'music on/off',
   newLevel: 'random new level',
+  musicPanel: 'music panel (dev)',
 };
 
 export const DEFAULT_KEYS: KeyMap = {
@@ -51,10 +54,17 @@ export const DEFAULT_KEYS: KeyMap = {
   mute: 'u',
   music: 'j',
   newLevel: 'n',
+  musicPanel: 'b',
 };
 
 /** Keys that stay fixed: menu, confirm, back. */
 export const RESERVED_KEYS = new Set(['m', 'escape', 'enter']);
+
+/**
+ * Keys that can't be bound: dead keys (accents, and ` on many European layouts) report
+ * 'Dead' rather than a character, and some keys report nothing usable.
+ */
+const UNBINDABLE_KEYS = new Set(['dead', 'unidentified', 'process']);
 
 /** Normalises a KeyboardEvent.key: letters lower-case, space named. */
 export const normaliseKey = (key: string) => (key === ' ' ? 'space' : key.length === 1 ? key.toLowerCase() : key.toLowerCase());
@@ -67,11 +77,11 @@ export function actionFor(map: KeyMap, key: string): GameAction | null {
 
 /**
  * Binds `key` to `action`. If another action had that key, the two swap, so every action
- * keeps exactly one key. Reserved keys are refused (returns the map unchanged).
+ * keeps exactly one key. Reserved and dead keys are refused (returns the map unchanged).
  */
 export function rebind(map: KeyMap, action: GameAction, key: string): KeyMap {
   const k = normaliseKey(key);
-  if (RESERVED_KEYS.has(k)) return map;
+  if (RESERVED_KEYS.has(k) || UNBINDABLE_KEYS.has(k)) return map;
   const next = { ...map };
   const other = actionFor(map, k);
   if (other && other !== action) next[other] = map[action];

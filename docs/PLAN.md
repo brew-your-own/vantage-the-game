@@ -182,7 +182,7 @@ chord progression, a 4–6 note motif), `mood.ts` (signals and asymmetric smooth
 `composer.ts` (pure bar and stinger composition), `instruments.ts` (saw pad, triangle bass,
 square pluck, FM bell, noise drums and riser, generated reverb), `music.ts` (look-ahead
 scheduler, layer buses, continuous filter/reverb/level changes). J toggles the music, U all
-sound. In dev builds the backquote key opens a panel with a slider per signal and a button
+sound. In dev builds the music panel key (B by default, remappable) opens a panel with a slider per signal and a button
 per stinger, to audition the music.
 
 **Musical rules.** Changes to harmony and layers only happen on beat or bar boundaries,

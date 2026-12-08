@@ -75,7 +75,8 @@ npm run pick-tutorial  # list level codes whose tutorial route works
 npm run voice-lines    # rewrite voice/README.md after changing the Keeper's lines
 ```
 
-In dev builds, the backquote key opens a panel for auditioning the adaptive music.
+In dev builds, B opens a panel for auditioning the adaptive music (remappable in the menu,
+where it is listed only in dev builds).
 
 ## Deployment
 

@@ -5,7 +5,7 @@ const SIGNALS: (keyof Mood)[] = ['exposure', 'lowEnergy', 'threat', 'progress', 
 const STINGERS: Stinger[] = ['relay', 'dark', 'transfer', 'scatter', 'swat', 'win', 'lose'];
 
 /**
- * Dev-only panel (backquote key): sliders that override each mood signal, and buttons for
+ * Dev-only panel (the musicPanel key, B by default): sliders that override each mood signal, and buttons for
  * the stingers, to audition the music without playing into each situation.
  */
 export class MoodPanel {
