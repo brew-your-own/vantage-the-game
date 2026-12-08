@@ -24,6 +24,7 @@ import {
   playerEye,
   relayAt,
   topOf,
+  keeperLamp,
 } from '../src/core/world';
 
 /** Copies the mutable parts of a world (the terrain is shared). */
@@ -286,7 +287,7 @@ export function playLevel(
       // A player notices a Moth on them after a moment, then swats it.
       mothTime = mothsOn(w, w.player.cell).length > 0 ? mothTime + 0.05 : 0;
       if (mothTime >= REACTION) applyIntent(w, { type: 'harvest', cell: w.player.cell });
-      heldTime = w.keeper.locked && playerLit(w) ? heldTime + 0.05 : 0;
+      heldTime = keeperLamp(w).locked && playerLit(w) ? heldTime + 0.05 : 0;
       if (held()) return;
     }
   };

@@ -14,6 +14,7 @@ import {
   supportY,
   topOf,
   totalEnergy,
+  keeperLamp,
 } from '../src/core/world';
 import { arena, at, flatWorld } from './helpers/worlds';
 
@@ -39,7 +40,7 @@ afterEach(() => {
 /** Flat world whose Keeper beam points away from everything we test. */
 function calmWorld(energy = 10): World {
   const w = flatWorld(energy);
-  w.keeper.yaw = Math.PI; // keeper sits at the (5,-5) corner; the beam points off the map
+  keeperLamp(w).yaw = Math.PI; // keeper sits at the (5,-5) corner; the beam points off the map
   return w;
 }
 

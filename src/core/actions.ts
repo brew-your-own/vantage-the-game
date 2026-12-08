@@ -219,9 +219,11 @@ function scatter(world: World): ActionResult {
   world.player.energy -= SCATTER_COST;
   spawn(world, to, 'husk');
   world.player.cell = to;
-  // The Keeper loses you: the beam sweeps on from where it held you.
-  world.keeper.locked = false;
-  world.keeper.husk = undefined;
+  // The beams lose you: they sweep on from where they held you.
+  for (const lamp of world.lamps) {
+    lamp.locked = false;
+    lamp.husk = undefined;
+  }
   return {
     ok: true,
     events: [

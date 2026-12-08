@@ -5,7 +5,7 @@ import { hexDistance } from '../src/core/hex';
 import { beamEta, playerLit } from '../src/core/keeper';
 import { step } from '../src/core/sim';
 import { DEFAULT_TERRAIN, generateTerrain } from '../src/core/terrain';
-import { type World, beamParams, createWorld, keeperDark, spawn, totalEnergy } from '../src/core/world';
+import { type World, beamParams, createWorld, keeperDark, keeperLamp, spawn, totalEnergy } from '../src/core/world';
 import { arena, at, flatWorld } from './helpers/worlds';
 
 const run = (w: World, seconds: number, dt = 0.05) => {
@@ -115,7 +115,7 @@ describe('a weakening Keeper', () => {
     } finally {
       ECOLOGY.hatchRate = rate;
     }
-    expect(w.keeper.yaw).toBe(0);
+    expect(keeperLamp(w).yaw).toBe(0);
     expect(w.player.energy).toBe(5);
     expect(w.moths).toHaveLength(0);
   });

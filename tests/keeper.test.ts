@@ -14,7 +14,7 @@ import {
 import { step } from '../src/core/sim';
 import { hiddenFromLamp, pickKeeperCell, pickStartCell } from '../src/core/level';
 import { DEFAULT_TERRAIN, generateTerrain } from '../src/core/terrain';
-import { type World, createWorld, spawn, totalEnergy } from '../src/core/world';
+import { type World, createWorld, keeperLamp, spawn, totalEnergy } from '../src/core/world';
 import { arena } from './helpers/worlds';
 
 /** Long simulations: slow CI runners need more than Vitest's 5 s default. */
@@ -141,7 +141,7 @@ describe('the beam', () => {
     }
     // The beam reaches the Wisp within a few seconds, then never lets go.
     const reach = (0.5 - BEAM.halfAngle) / BEAM.speed;
-    expect(w.keeper.locked).toBe(true);
+    expect(keeperLamp(w).locked).toBe(true);
     expect(50 - w.player.energy).toBeGreaterThanOrEqual(Math.floor(36 - reach) - 1);
     expect(playerLit(w)).toBe(true);
   });
@@ -149,19 +149,19 @@ describe('the beam', () => {
   it('lets go when the lamp loses sight of the Wisp, and sweeps on', () => {
     const w = arena(50, -0.5);
     run(w, 5);
-    expect(w.keeper.locked).toBe(true);
+    expect(keeperLamp(w).locked).toBe(true);
     // A wall between the Keeper (0,0) and the Wisp (3,0).
     for (let i = 0; i < 8; i++) spawn(w, w.terrain.grid.indexOf(2, 0), 'shard');
-    const yaw = w.keeper.yaw;
+    const yaw = keeperLamp(w).yaw;
     run(w, 1);
-    expect(w.keeper.locked).toBe(false);
-    expect(w.keeper.yaw).toBeCloseTo(yaw + BEAM.speed, 1);
+    expect(keeperLamp(w).locked).toBe(false);
+    expect(keeperLamp(w).yaw).toBeCloseTo(yaw + BEAM.speed, 1);
   });
 
   it('lets go as soon as the Wisp transfers out of the beam, even in open ground', () => {
     const w = arena(50, -0.5);
     run(w, 5);
-    expect(w.keeper.locked).toBe(true);
+    expect(keeperLamp(w).locked).toBe(true);
     // Move the body to the far side of the Keeper: still in the lamp's sight, but not in the beam.
     const body = w.stacks[w.player.cell].pop()!;
     const away = w.terrain.grid.indexOf(-3, 0);
@@ -169,10 +169,10 @@ describe('the beam', () => {
     w.player.cell = away;
     expect(playerInLampSight(w)).toBe(true);
     expect(playerLit(w)).toBe(false);
-    const yaw = w.keeper.yaw;
+    const yaw = keeperLamp(w).yaw;
     run(w, 1);
-    expect(w.keeper.locked).toBe(false);
-    expect(w.keeper.yaw).toBeCloseTo(yaw + BEAM.speed, 1);
+    expect(keeperLamp(w).locked).toBe(false);
+    expect(keeperLamp(w).yaw).toBeCloseTo(yaw + BEAM.speed, 1);
   });
 
   it('holds an empty Husk it finds, drains it into moss, then sweeps on', () => {
@@ -185,18 +185,18 @@ describe('the beam', () => {
     ECOLOGY.hatchRate = 0;
     try {
       run(w, 1.5);
-      expect(w.keeper.husk).toBe(husk);
-      expect(w.keeper.yaw).toBeCloseTo(Math.PI, 1);
+      expect(keeperLamp(w).husk).toBe(husk);
+      expect(keeperLamp(w).yaw).toBeCloseTo(Math.PI, 1);
       expect(w.stacks[husk][0].drained).toBe(1);
       run(w, 1.6);
       expect(w.stacks[husk]).toHaveLength(0);
       expect(moss()).toBe(3);
       expect(totalEnergy(w)).toBe(total);
       expect(w.player.energy).toBe(5);
-      const yaw = w.keeper.yaw;
+      const yaw = keeperLamp(w).yaw;
       run(w, 1);
-      expect(w.keeper.husk).toBeUndefined();
-      expect(w.keeper.yaw).toBeCloseTo(yaw + BEAM.speed, 1);
+      expect(keeperLamp(w).husk).toBeUndefined();
+      expect(keeperLamp(w).yaw).toBeCloseTo(yaw + BEAM.speed, 1);
     } finally {
       ECOLOGY.hatchRate = rate;
     }
@@ -205,18 +205,18 @@ describe('the beam', () => {
   it('a Husk left behind in the beam is a decoy: the beam drains it instead of following', () => {
     const w = arena(50, -0.5);
     run(w, 5);
-    expect(w.keeper.locked).toBe(true);
+    expect(keeperLamp(w).locked).toBe(true);
     const old = w.player.cell;
     // Transfer to a new Husk on the far side, leaving the old one in the beam.
     const away = w.terrain.grid.indexOf(-3, 0);
     spawn(w, away, 'husk');
     w.player.cell = away;
     run(w, 0.5);
-    expect(w.keeper.locked).toBe(false);
-    expect(w.keeper.husk).toBe(old);
+    expect(keeperLamp(w).locked).toBe(false);
+    expect(keeperLamp(w).husk).toBe(old);
     run(w, 3);
     expect(w.stacks[old]).toHaveLength(0);
-    expect(w.keeper.husk).toBeUndefined();
+    expect(keeperLamp(w).husk).toBeUndefined();
   });
 
   it('leaves a Husk for the Wisp', () => {
@@ -224,8 +224,8 @@ describe('the beam', () => {
     const husk = w.terrain.grid.indexOf(3, -1); // just beside the Wisp at (3,0)
     spawn(w, husk, 'husk');
     run(w, 0.5);
-    expect(w.keeper.locked).toBe(true);
-    expect(w.keeper.husk).toBeUndefined();
+    expect(keeperLamp(w).locked).toBe(true);
+    expect(keeperLamp(w).husk).toBeUndefined();
   });
 
   it('lamp visibility of tiles respects shadows', () => {
@@ -243,7 +243,7 @@ describe('the beam', () => {
       const terrain = generateTerrain({ ...DEFAULT_TERRAIN, seed: 9 });
       const w = createWorld(terrain, 9);
       run(w, 60);
-      return [w.keeper.yaw, w.player.energy, w.rngState];
+      return [keeperLamp(w).yaw, w.player.energy, w.rngState];
     };
     expect(play()).toEqual(play());
   }, SLOW);

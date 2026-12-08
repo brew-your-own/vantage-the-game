@@ -33,6 +33,7 @@ import {
   playerEye,
   relayAt,
   topOf,
+  keeperLamp,
 } from './core/world';
 import { bestStars, markTutorialDone, recordStars, totalStars, tutorialDone, unlocked } from './progress';
 import { LookControls } from './input/controls';
@@ -302,7 +303,7 @@ function showTitle(): void {
   // Bare land: no moss, and no body for the Wisp.
   w.stacks.forEach((s) => (s.length = 0));
   // The lamp first faces away from us, so its light doesn't flood the view as the word rises.
-  w.keeper.yaw = -Math.PI / 2;
+  keeperLamp(w).yaw = -Math.PI / 2;
   tutorial = false;
   setTitle(true);
   highlight.hide();
@@ -1085,7 +1086,7 @@ view.renderer.setAnimationLoop(() => {
     }
     updateTitleCamera(clock.elapsedTime);
     const spin = intro ? beamSpin(intro.plan, introT) : 1;
-    world.keeper.yaw = (world.keeper.yaw + TITLE_BEAM_SPEED * spin * dt) % (Math.PI * 2);
+    keeperLamp(world).yaw = (keeperLamp(world).yaw + TITLE_BEAM_SPEED * spin * dt) % (Math.PI * 2);
   } else if (mode === 'first-person') {
     look.update(dt);
     const eye = playerEye(world);

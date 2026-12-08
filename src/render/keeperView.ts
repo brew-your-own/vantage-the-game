@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { HEX_SIZE, KEEPER_HEIGHT, PLINTH_HEIGHT, TOP_INSET } from '../core/constants';
 import { tileLit } from '../core/keeper';
 import { cellTop } from '../core/surface';
-import { type World, beamParams, keeperDark } from '../core/world';
+import { type World, beamParams, keeperDark, keeperLamp } from '../core/world';
 import { wobble } from './access';
 import { MOSAIC_GOLD, MOSAIC_HOOD, mosaicPrism, trim } from './mosaic';
 
@@ -109,8 +109,8 @@ export class KeeperView {
     const dark = keeperDark(world);
     this.tower.visible = !dark;
     this.plinth.visible = dark;
-    this.head.rotation.y = -world.keeper.yaw;
-    this.beam.rotation.y = -world.keeper.yaw;
+    this.head.rotation.y = -keeperLamp(world).yaw;
+    this.beam.rotation.y = -keeperLamp(world).yaw;
     const scale = Math.tan(beamParams(world).halfAngle) / Math.tan((15 * Math.PI) / 180);
     this.beam.scale.set(1, 1, scale);
     (this.beam.material as THREE.MeshBasicMaterial).opacity = (0.85 + wobble(0.15 * Math.sin(time * 3))) * this.beamFade;
@@ -119,7 +119,7 @@ export class KeeperView {
     if (!this.tiles) return;
     const lit = this.litColor.copy(LIT_COLOR).multiplyScalar(this.beamFade);
     for (let i = 0; i < this.lampVisible.length; i++) {
-      this.tiles.setColorAt(i, tileLit(world, i, this.lampVisible[i] === 1) ? lit : DARK);
+      this.tiles.setColorAt(i, tileLit(world, keeperLamp(world), i, this.lampVisible[i] === 1) ? lit : DARK);
     }
     this.tiles.instanceColor!.needsUpdate = true;
   }

@@ -61,6 +61,12 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
   beam sweeps land in every direction. Terrain and objects **cast real shadows**, so you
   can hide behind a ridge or a Shard stack. You're lit when you're inside the wedge and
   the lamp has a clear line to your head or your feet.
+- **Lamps** (as built): every beam is a lamp in `world.lamps`, the Keeper's first. A lamp
+  has its own tile and height, an optional range, width/speed/drain multipliers, whether it
+  holds what it finds, whether its light hatches Moths, and what powers it (the Keeper, or
+  one Relay, which puts it out when drained). Each lamp turns, holds and drains on its own
+  clock; the world-level checks (lit, beam ETA, the Keeper's sight) combine all of them.
+  Today only the Keeper's lamp exists; Relay lamps are the next step.
 - Standing in the light drains energy **gradually** (1 per second, about 3 per pass), which
   gives you time to react. Each drained unit falls back onto a random empty tile as
   **moss**, so energy is still conserved. If you're lit with no energy left, you lose.
@@ -206,7 +212,7 @@ src/
     terrain.ts          # height-field generation: noise → terraces → smoothing, flat-tile mask
     level.ts            # level code ↔ params; placement of Keeper, Relays, moss, player start
     visibility.ts       # line of sight: ray-march eye → tile base over the height field + objects
-    lighting.ts         # beam cone + shadow test (same ray-march from the lamp)
+    keeper.ts           # lamps: beam wedge, range and shadow test (same ray-march from each lamp)
     entities.ts         # entity types, stacks per tile, energy values
     actions.ts          # harvest / place / feed / transfer / scatter, with validation
     sim.ts              # fixed-step tick (20 Hz): beam rotation, drain, moss growth, moths, spires

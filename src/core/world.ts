@@ -96,6 +96,29 @@ export interface Player {
 export interface Keeper {
   /** The tile the tower stands on. Nothing else can be placed there. */
   readonly cell: number;
+}
+
+/**
+ * A lamp: a source of a sweeping beam. The Keeper's lamp is always `world.lamps[0]`; other
+ * lamps (on Relays, in later tiers) follow the same rules with their own settings.
+ */
+export interface Lamp {
+  /** What powers it: the Keeper (dark once every Relay is drained), or one Relay (by index). */
+  readonly source: { kind: 'keeper' } | { kind: 'relay'; relay: number };
+  /** The tile it stands on; its own column never shadows its light. */
+  readonly cell: number;
+  /** Height of the lamp above its tile's top. */
+  readonly height: number;
+  /** How far its light reaches, horizontally in world units. Absent: no limit. */
+  readonly range?: number;
+  /** Multipliers on BEAM's width, turning speed and drain rate. */
+  readonly widthScale: number;
+  readonly speedScale: number;
+  readonly drainScale: number;
+  /** Stops and holds the Wisp (and empty Husks) it finds, instead of sweeping past. */
+  readonly holds: boolean;
+  /** Moss in its light can hatch into Moths. */
+  readonly hatches: boolean;
   /** Horizontal direction of the beam's centre, radians (bearing = atan2(dz, dx)). */
   yaw: number;
   /**
@@ -108,6 +131,24 @@ export interface Keeper {
    * The Wisp comes first: the beam leaves a Husk to hold a Wisp it finds.
    */
   husk?: number;
+  /** Seconds spent draining since this lamp last took a unit of energy. */
+  drainClock: number;
+}
+
+/** The Keeper's own lamp, on top of its tower, at full strength. */
+export function keeperLampAt(cell: number, yaw: number): Lamp {
+  return {
+    source: { kind: 'keeper' },
+    cell,
+    height: KEEPER_HEIGHT,
+    widthScale: 1,
+    speedScale: 1,
+    drainScale: 1,
+    holds: true,
+    hatches: true,
+    yaw,
+    drainClock: 0,
+  };
 }
 
 export type GameStatus = 'playing' | 'lost' | 'won';
@@ -149,13 +190,13 @@ export interface World {
   readonly stacks: Entity[][];
   readonly player: Player;
   readonly keeper: Keeper;
+  /** Every beam on the land; the Keeper's lamp first (see keeperLamp). */
+  readonly lamps: Lamp[];
   readonly moths: Moth[];
   readonly relays: Relay[];
   status: GameStatus;
   /** Simulated seconds since the level started. */
   time: number;
-  /** Seconds spent in the beam since the last unit of energy was drained. */
-  drainClock: number;
   /** RNG state for gameplay randomness (Scatter, drain moss, later moths). */
   rngState: number;
   nextId: number;
@@ -189,7 +230,8 @@ export function createWorld(terrain: Terrain, seed: number, options: WorldOption
     terrain,
     stacks,
     player: { cell: startCell, energy: options.startEnergy ?? START_ENERGY },
-    keeper: { cell: keeperCell, yaw },
+    keeper: { cell: keeperCell },
+    lamps: [keeperLampAt(keeperCell, yaw)],
     moths: [],
     relays: pickRelayCells(terrain, seed, keeperCell, startCell, options.relays).map((cell) => ({
       cell,
@@ -197,7 +239,6 @@ export function createWorld(terrain: Terrain, seed: number, options: WorldOption
     })),
     status: 'playing',
     time: 0,
-    drainClock: 0,
     rngState: (seed ^ 0x9e3779b9) >>> 0,
     nextId: 1,
     beamScale: options.beamScale ?? 1,
@@ -228,15 +269,41 @@ export function keeperDark(world: World): boolean {
   return world.relays.length > 0 && world.relays.every((r) => r.drained);
 }
 
-/** The beam weakens as Relays are drained: narrower and slower. */
-export function beamParams(world: World): { halfAngle: number; speed: number } {
-  const total = world.relays.length;
-  const left = world.relays.filter((r) => !r.drained).length;
-  const f = total === 0 ? 1 : left / total;
+/** The Keeper's lamp. */
+export function keeperLamp(world: World): Lamp {
+  return world.lamps[0];
+}
+
+/** Is a lamp burning? The Keeper's goes dark with the last Relay; a Relay's with its Relay. */
+export function lampOn(world: World, lamp: Lamp): boolean {
+  return lamp.source.kind === 'keeper' ? !keeperDark(world) : !world.relays[lamp.source.relay].drained;
+}
+
+/**
+ * A lamp's beam right now: half-width (radians), turning speed (radians per second) and
+ * drain rate multiplier. The Keeper's weakens as Relays are drained: narrower and slower.
+ */
+export function lampParams(world: World, lamp: Lamp): { halfAngle: number; speed: number; drainScale: number } {
+  let width = 1;
+  let speed = 1;
+  if (lamp.source.kind === 'keeper') {
+    const total = world.relays.length;
+    const left = world.relays.filter((r) => !r.drained).length;
+    const f = total === 0 ? 1 : left / total;
+    width = 0.4 + 0.6 * f;
+    speed = 0.5 + 0.5 * f;
+  }
   return {
-    halfAngle: BEAM.halfAngle * (0.4 + 0.6 * f),
-    speed: BEAM.speed * (0.5 + 0.5 * f) * (world.beamScale ?? 1),
+    halfAngle: BEAM.halfAngle * width * lamp.widthScale,
+    speed: BEAM.speed * speed * lamp.speedScale * (world.beamScale ?? 1),
+    drainScale: lamp.drainScale * (world.drainScale ?? 1),
   };
+}
+
+/** The Keeper's beam right now (see lampParams). */
+export function beamParams(world: World): { halfAngle: number; speed: number } {
+  const { halfAngle, speed } = lampParams(world, keeperLamp(world));
+  return { halfAngle, speed };
 }
 
 export function spawn(world: World, cell: number, kind: EntityKind): Entity {

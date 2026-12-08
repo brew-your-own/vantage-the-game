@@ -8,7 +8,7 @@ import type { LevelSpec } from '../core/levels';
 import { cellTop } from '../core/surface';
 import { DEFAULT_TERRAIN, generateTerrain } from '../core/terrain';
 import { visibleCells } from '../core/visibility';
-import { type World, beamParams, createWorld, playerEye } from '../core/world';
+import { type World, beamParams, createWorld, keeperLamp, playerEye } from '../core/world';
 import { EntityView } from './entityMeshes';
 import { KeeperView } from './keeperView';
 import { VisibilityOverlay, createWispMarker } from './overlays';
@@ -187,7 +187,7 @@ export class LevelViewer {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const w = this.world!;
-    if (this.spin) w.keeper.yaw += beamParams(w).speed * dt;
+    if (this.spin) keeperLamp(w).yaw += beamParams(w).speed * dt;
     const t = now / 1000;
     this.keeper.update(w, t);
     this.relays.animate(t);

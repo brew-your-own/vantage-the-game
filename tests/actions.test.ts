@@ -13,6 +13,7 @@ import {
   supportY,
   topOf,
   totalEnergy,
+  keeperLamp,
 } from '../src/core/world';
 import { at, flatWorld } from './helpers/worlds';
 
@@ -131,9 +132,9 @@ describe('scatter', () => {
     w.stacks[highest].length = 0;
     w.player.cell = highest;
     spawn(w, highest, 'husk');
-    w.keeper.locked = true;
+    keeperLamp(w).locked = true;
     expect(applyIntent(w, { type: 'scatter' }).ok).toBe(true);
-    expect(w.keeper.locked).toBe(false);
+    expect(keeperLamp(w).locked).toBe(false);
   });
 
   it('lands on a lower empty tile and conserves energy', () => {

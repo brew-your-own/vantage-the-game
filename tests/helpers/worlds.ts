@@ -1,6 +1,6 @@
 import { HexGrid } from '../../src/core/hex';
 import type { Terrain } from '../../src/core/terrain';
-import { type World, spawn } from '../../src/core/world';
+import { type World, keeperLampAt, spawn } from '../../src/core/world';
 
 export function flatTerrain(radius = 5, height = 1): Terrain {
   const grid = new HexGrid(radius);
@@ -18,12 +18,12 @@ export function flatWorld(energy = 10, terrain = flatTerrain()): World {
     terrain,
     stacks: grid.cells.map(() => []),
     player: { cell: grid.indexOf(0, 0), energy },
-    keeper: { cell: grid.indexOf(terrain.grid.radius, -terrain.grid.radius), yaw: 0 },
+    keeper: { cell: grid.indexOf(terrain.grid.radius, -terrain.grid.radius) },
+    lamps: [keeperLampAt(grid.indexOf(terrain.grid.radius, -terrain.grid.radius), 0)],
     moths: [],
     relays: [],
     status: 'playing',
     time: 0,
-    drainClock: 0,
     rngState: 1234,
     nextId: 1,
   };
@@ -45,12 +45,12 @@ export function arena(energy = 5, yaw = 0): World {
     terrain,
     stacks: grid.cells.map(() => []),
     player: { cell: grid.indexOf(3, 0), energy },
-    keeper: { cell: grid.indexOf(0, 0), yaw },
+    keeper: { cell: grid.indexOf(0, 0) },
+    lamps: [keeperLampAt(grid.indexOf(0, 0), yaw)],
     moths: [],
     relays: [],
     status: 'playing',
     time: 0,
-    drainClock: 0,
     rngState: 99,
     nextId: 1,
   };
