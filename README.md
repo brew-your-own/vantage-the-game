@@ -7,7 +7,7 @@ Inspired by Geoff Crammond's [*The Sentinel*](https://en.wikipedia.org/wiki/The_
 
 **Play it: https://brew-your-own.github.io/vantage-the-game/**
 
-![Orbit view of a level: a hex landscape with the Keeper's beam sweeping from its tower, Relays standing on the hills and Moths over the moss](docs/screenshot.jpg)
+![Orbit view of a level at night: a floating hex island over the clouds, the Keeper's beam sweeping from its tower through dusty air, gold arcs joining it to the Relays, glowing crystal moss, and swarms of red, green and blue Moths](docs/screenshot.jpg)
 
 ## How to play
 
