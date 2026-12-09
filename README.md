@@ -80,13 +80,15 @@ where it is listed only in dev builds).
 
 ## Deployment
 
-Every push to `main` runs `.github/workflows/deploy.yml`: tests, build, then publish `dist/`
-to GitHub Pages (repo Settings → Pages → Source: GitHub Actions).
+Pushing a version tag runs `.github/workflows/deploy.yml`: tests, build, then publish `dist/`
+to GitHub Pages (repo Settings → Pages → Source: GitHub Actions). Pushes to `main` don't
+deploy; the workflow can also be run by hand from the Actions tab. Every push to any branch
+runs `.github/workflows/test.yml` (tests and build, no deploy).
 
 The title screen shows which build is live, from `git describe --tags`: a tag such as
 `v1.0.0` when the deployed commit is tagged, `v1.0.0-3-gabc1234` for commits after a tag,
 or just the short commit hash before the first tag. It links to the release or the commit.
-To release, tag and push the tag (`git tag v1.0.0 && git push origin v1.0.0`): tag pushes
-deploy too.
+To release, tag and push the tag (`git tag -a v1.0.0 && git push origin v1.0.0`): that
+deploys it.
 
 See [docs/PLAN.md](docs/PLAN.md) for the design and implementation plan.

@@ -453,7 +453,8 @@ Husk, so a Husk left behind when you transfer away is a decoy that buys a few se
 
 **As built (M9).** `.github/workflows/deploy.yml` (Node 24, `npm ci`, tests, build, then
 `configure-pages` → `upload-pages-artifact` → `deploy-pages`; also runnable by hand via
-`workflow_dispatch`). Live at https://brew-your-own.github.io/vantage-the-game/. The README
+`workflow_dispatch`). Only version tag pushes (`v*`) deploy, not pushes to `main`;
+`.github/workflows/test.yml` runs the tests and build on every branch push. Live at https://brew-your-own.github.io/vantage-the-game/. The README
 has the play link, a short how-to-play and the default controls.
 
 ---
