@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Rng } from '../core/rng';
 import { access } from './access';
@@ -32,6 +33,9 @@ export class GameScene {
   effects = true;
   /** Haze and valley mist (the title's flat land would drown in it). */
   haze = true;
+  /** Heat shimmer at the screen's edges, 0 to 1 (the beam burning the Wisp). */
+  heat = 0;
+  private readonly shimmer = new ShaderPass(SHIMMER);
 
   constructor(private readonly container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -54,6 +58,7 @@ export class GameScene {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
     this.composer.addPass(this.bloom);
+    this.composer.addPass(this.shimmer);
     this.composer.addPass(new OutputPass());
 
     window.addEventListener('resize', () => this.resize());
@@ -100,12 +105,38 @@ export class GameScene {
     this.bloom.enabled = this.effects;
     if (hazy) fitFog(this.fog, this.camera, this.island.center, this.island.radius);
     const time = performance.now() / 1000;
+    const heat = access.reducedMotion ? 0 : this.heat;
+    this.shimmer.enabled = heat > 0.001;
+    this.shimmer.uniforms.heat.value = heat;
+    this.shimmer.uniforms.time.value = time;
     if (!access.reducedMotion) this.sky.uniforms.time.value = time;
     this.dressing.group.visible = hazy;
     if (hazy) this.dressing.update(time, !access.reducedMotion);
     this.composer.render();
   }
 }
+
+/** Heat haze: the picture wavers toward the edges of the screen, as much as `heat`. */
+const SHIMMER = {
+  uniforms: { tDiffuse: { value: null }, heat: { value: 0 }, time: { value: 0 } },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float heat;
+    uniform float time;
+    varying vec2 vUv;
+    void main() {
+      float edge = smoothstep( 0.2, 0.75, length( vUv - 0.5 ) * 1.3 );
+      vec2 wave = vec2( sin( vUv.y * 38.0 + time * 7.0 + sin( vUv.x * 9.0 + time * 2.0 ) ),
+                        cos( vUv.x * 31.0 + time * 6.0 ) );
+      gl_FragColor = texture2D( tDiffuse, vUv + wave * 0.0045 * heat * edge );
+    }`,
+};
 
 function createStarfield(rng: Rng, count = 1500, radius = 300): THREE.Points {
   const positions = new Float32Array(count * 3);

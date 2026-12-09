@@ -30,26 +30,19 @@ const MOTE_MATERIAL = new THREE.PointsMaterial({
   map: dotTexture(false),
   alphaTest: 0.5,
 });
-/** Eyes: a pair of red points that glow (bright enough to bloom). */
-const EYE_MATERIAL = new THREE.PointsMaterial({
-  color: 0xff4050,
-  size: 0.13,
-  map: dotTexture(true),
-  transparent: true,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-  fog: false,
-});
-/** A sickly aura under the swarm, so it reads at night against dark land. */
-const AURA_MATERIAL = new THREE.SpriteMaterial({
-  color: 0x5a0c3c,
-  map: dotTexture(true),
-  transparent: true,
-  opacity: 0.35,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-  fog: false,
-});
+/** Swarm tints (one per swarm, from its id): eyes, glow among the motes, aura beneath. */
+const TINTS = [
+  { eye: 0xff4050, glow: 0xff2a48, aura: 0x7a0c30 },
+  { eye: 0x5aa8ff, glow: 0x2a6aff, aura: 0x0c2a7a },
+  { eye: 0x6aff7a, glow: 0x2aff5a, aura: 0x0c6a24 },
+] as const;
+const SOFT_DOT = dotTexture(true);
+
+/** A swarm's glow colour, from its Moth's id. */
+export function mothTint(id: number): number {
+  return TINTS[Math.floor(hash2(id, 0, 61) * TINTS.length)].glow;
+}
+const additive = { map: SOFT_DOT, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false } as const;
 const EYE_GEOMETRY = (() => {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([-0.05, 0.03, 0.12, 0.05, 0.03, 0.12], 3));
@@ -67,12 +60,17 @@ interface Orbit {
 interface SwarmObject {
   root: THREE.Group;
   motes: THREE.Points;
+  /** The same motes again, as tinted glow behind the dark ones. */
+  glow: THREE.Points;
   positions: Float32Array;
   orbits: Orbit[];
   eyes: THREE.Points;
   aura: THREE.Sprite;
   /** Seconds between blinks, from the Moth's id. */
   blinkEvery: number;
+  /** Its own materials (tinted, pulsing), disposed with it. */
+  materials: THREE.Material[];
+  pulseRate: number;
 }
 
 function createSwarm(id: number): SwarmObject {
@@ -90,15 +88,27 @@ function createSwarm(id: number): SwarmObject {
     tilt: (hash2(id, i, 47) - 0.5) * 2.2,
     bob: hash2(id, i, 53) * Math.PI * 2,
   }));
-  const eyes = new THREE.Points(EYE_GEOMETRY, EYE_MATERIAL);
-  const aura = new THREE.Sprite(AURA_MATERIAL);
-  root.add(aura, motes, eyes);
-  return { root, motes, positions, orbits, eyes, aura, blinkEvery: 3 + 3 * hash2(id, 0, 59) };
+  const tint = TINTS.find((t) => t.glow === mothTint(id))!;
+  const eyeMat = new THREE.PointsMaterial({ ...additive, color: tint.eye, size: 0.13 });
+  const glowMat = new THREE.PointsMaterial({ ...additive, color: tint.glow, size: 0.12, opacity: 0.5 });
+  const auraMat = new THREE.SpriteMaterial({ ...additive, color: tint.aura, opacity: 0.4 });
+  const glow = new THREE.Points(geometry, glowMat);
+  glow.frustumCulled = false;
+  const eyes = new THREE.Points(EYE_GEOMETRY, eyeMat);
+  const aura = new THREE.Sprite(auraMat);
+  root.add(aura, glow, motes, eyes);
+  return {
+    root, motes, glow, positions, orbits, eyes, aura,
+    blinkEvery: 3 + 3 * hash2(id, 0, 59),
+    materials: [eyeMat, glowMat, auraMat],
+    pulseRate: 1.8 + 1.2 * hash2(id, 0, 67),
+  };
 }
 
 /**
- * Moths, drawn as swarms: a churning cloud of dark motes with a pair of red eyes. The cloud
- * grows denser and wider with the Moth's energy, so a fat one looks like the threat it is.
+ * Moths, drawn as swarms: a churning cloud of dark motes glowing red, blue or green, with a
+ * pair of eyes in the same tint and a pulsing aura. The cloud grows denser and wider with the
+ * Moth's energy, so a fat one looks like the threat it is.
  */
 export class MothView {
   readonly group = new THREE.Group();
@@ -120,6 +130,7 @@ export class MothView {
       if (!alive.has(id)) {
         this.group.remove(obj.root);
         obj.motes.geometry.dispose();
+        for (const m of obj.materials) m.dispose();
         this.objects.delete(id);
       }
     }
@@ -165,6 +176,10 @@ export class MothView {
 
     obj.eyes.position.z = size * 0.4;
     obj.eyes.visible = (time + obj.blinkEvery * 0.5) % obj.blinkEvery > 0.14;
-    obj.aura.scale.setScalar(size * 3.2);
+    // A slow glowing pulse, each swarm at its own rate (steady with reduced motion).
+    const pulse = access.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(time * obj.pulseRate + moth.id);
+    obj.aura.scale.setScalar(size * (3.2 + 0.8 * pulse));
+    (obj.aura.material as THREE.SpriteMaterial).opacity = 0.3 + 0.4 * pulse;
+    (obj.glow.material as THREE.PointsMaterial).opacity = 0.3 + 0.5 * pulse;
   }
 }

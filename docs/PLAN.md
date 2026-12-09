@@ -127,8 +127,19 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
   the haze's colour. Blending happens in linear light before one final sRGB encode, so
   additive colours are tuned for that. The title screen has no haze. "Glow & mist" in the
   settings turns it all off.
-- Moths are drawn as swarms: a churning cloud of dark motes with glowing red eyes and a faint
-  aura, denser and wider the more energy the Moth holds.
+- Moths are drawn as swarms: a churning cloud of dark motes glowing red, blue or green (one
+  tint per swarm, from its id), with eyes in the same tint and a pulsing aura, denser and wider
+  the more energy the Moth holds.
+- Shards are blocks of clear blue crystal with a faint core inside; same footprint and height
+  as before, since they stack and block sight.
+- Feedback for actions (src/render/actionFx.ts): harvested energy flies into the Wisp as motes
+  in the colour of what it came from, and the HUD counts it in as each unit lands; a transfer
+  or scatter sends a streak of light from the old body to the new one, with a brief flash;
+  draining a Relay implodes its core, its energy runs along its arc to the Keeper, whose lamp
+  flares, then settles dimmer (it dims with every Relay drained), and the arc snaps; the last
+  one makes the lamp gutter and the tower shatter into falling glass; winning pours light from
+  the summit before the scores. While the beam burns the Wisp, the warm vignette and a heat
+  shimmer at the screen's edges grow as its energy falls (no shimmer with reduced motion).
 - Moss is a small crystal tree (src/render/crystalMoss.ts), one of five designs picked from
   the entity id, lit from inside over a pool of glow, always shorter than a Shard.
 - Beams are lit air (src/render/beamVolume.ts): soft-sided, fading with distance, with dust
@@ -147,7 +158,9 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
 - Each level code picks one of 8 palettes (meadow, dune, tundra, ember, lichen, violet,
   reef, slate) for land, sky, stars and light.
 - Sound effects are synthesized at runtime with WebAudio: a beam hum that swells as the beam
-  approaches, blips for harvesting, thuds for placing, a whoosh for transfer, chimes for
+  approaches, a swoosh for harvesting that rises with the motes and chimes as each unit lands,
+  a crackle from each Relay's arc heard from its nearest point (placed in space), a snap when
+  one breaks, thuds for placing, a whoosh for transfer, chimes for
   Relays, a cadence for the win, a falling tone for the loss. There are no audio asset
   files. U mutes.
 - Pause with P (also automatic when the tab is hidden). The menu (M) has a controls &

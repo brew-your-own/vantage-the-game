@@ -21,7 +21,7 @@ import { isFairCode, randomFairCode } from './core/fair';
 import { STEPS, type TutorialSignal, advance, hatchTutorialMoth, tutorialHatchScale } from './tutorial';
 import { type LossCause, step } from './core/sim';
 import { castRay, visibleCells } from './core/visibility';
-import { RELAY_ENERGY, SPIRE_FEED_COST } from './core/constants';
+import { RELAY_ENERGY, RELAY_HEIGHT, SPIRE_FEED_COST } from './core/constants';
 import {
   ENERGY,
   type World,
@@ -30,6 +30,7 @@ import {
   entityEnergy,
   keeperDark,
   mothsOn,
+  columnTop,
   playerEye,
   relayAt,
   topOf,
@@ -38,7 +39,8 @@ import {
 import { bestStars, markTutorialDone, recordStars, totalStars, tutorialDone, unlocked } from './progress';
 import { LookControls } from './input/controls';
 import { EntityView } from './render/entityMeshes';
-import { MothView } from './render/mothView';
+import { MothView, mothTint } from './render/mothView';
+import { ActionFx, MOTE_FLIGHT, MOTE_STAGGER } from './render/actionFx';
 import { KeeperView } from './render/keeperView';
 import { RelayLampView } from './render/lampView';
 import { RelayView } from './render/relayView';
@@ -152,6 +154,15 @@ const mothView = new MothView();
 const relayView = new RelayView();
 const relayLamps = new RelayLampView();
 const relayArcs = new RelayArcs();
+const fx = new ActionFx();
+// A drained Relay's energy reaching the Keeper: the lamp flares and the arc snaps.
+relayArcs.onSnap = () => {
+  keeperView.flare();
+  sfx.play('snap');
+};
+/** Harvested energy still flying in as motes: the HUD counts it as it arrives. */
+let pendingEnergy = 0;
+const flashEl = document.getElementById('flashfx')!;
 view.scene.add(
   highlight.group,
   overlay.mesh,
@@ -163,6 +174,7 @@ view.scene.add(
   relayView.group,
   relayLamps.group,
   relayArcs.group,
+  fx.group,
 );
 
 /** Simulation rate (Hz); rendering interpolates nothing yet, the beam is smooth enough. */
@@ -267,6 +279,8 @@ function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number)
   keeperView.build(world, view.scene);
   relayLamps.build(world);
   relayArcs.build(world);
+  fx.clear();
+  pendingEnergy = 0;
   view.dressing.setTerrain(world.terrain);
   simClock = 0;
 }
@@ -286,6 +300,7 @@ const TITLE_KEEPER_SCALE = 2.2;
 function setTitle(on: boolean): void {
   title = on;
   view.haze = !on;
+  view.heat = 0;
   document.body.classList.toggle('title', on);
   keeperView.group.scale.setScalar(on ? TITLE_KEEPER_SCALE : 1);
   intro?.dispose();
@@ -455,8 +470,54 @@ function setMode(next: typeof mode): void {
   }
 }
 
+/** Colour of the energy that flies out of each kind of thing harvested. */
+const HARVEST_COLOR = { moss: 0xd0ff70, shard: 0x8fe4f4, husk: 0xc8b0ff, seed: 0xffa040 } as const;
+
+/** Where harvested energy flies to: just below the view in first person, else the Wisp's eye. */
+function motesTarget(): THREE.Vector3 {
+  if (mode === 'first-person' && !title) {
+    const cam = view.camera;
+    const fwd = cam.getWorldDirection(new THREE.Vector3());
+    return cam.position.clone().addScaledVector(fwd, 0.6).add(new THREE.Vector3(0, -0.22, 0));
+  }
+  const eye = playerEye(world);
+  return new THREE.Vector3(eye.x, eye.y, eye.z);
+}
+
+/** Energy flying into the Wisp as motes, with its sound; the HUD counts it in as it lands. */
+function energyIn(from: { x: number; y: number; z: number }, energy: number, color: number): void {
+  const units = Math.max(1, Math.min(energy, 8));
+  let left = energy;
+  pendingEnergy += energy;
+  updateEnergy();
+  let landed = 0;
+  fx.harvest(from, units, color, motesTarget, () => {
+    landed++;
+    const part = landed === units ? left : Math.floor(energy / units);
+    left -= part;
+    pendingEnergy = Math.max(0, pendingEnergy - part);
+    updateEnergy();
+    energyEl.classList.remove('gain');
+    void energyEl.offsetWidth;
+    energyEl.classList.add('gain');
+  });
+  sfx.harvest(units, MOTE_FLIGHT, MOTE_STAGGER);
+}
+
+/** A brief flash of light over the view (arriving in a new body). */
+function flashScreen(): void {
+  flashEl.style.transition = 'none';
+  flashEl.style.opacity = '0.45';
+  void flashEl.offsetWidth;
+  flashEl.style.transition = 'opacity 0.5s ease-out';
+  flashEl.style.opacity = '0';
+}
+
 function act(intent: Intent): ActionResult {
   const from = world.player.cell;
+  const eyeBefore = playerEye(world);
+  // A swarm about to be swatted: its motes fly in its own tint.
+  const swatted = intent.type === 'harvest' ? mothsOn(world, intent.cell)[0] : undefined;
   const result = applyIntent(world, intent);
   if (!result.ok) {
     flash(result.reason, true);
@@ -464,7 +525,27 @@ function act(intent: Intent): ActionResult {
     return result;
   }
   for (const ev of result.events) {
-    if (ev.type === 'harvested') sfx.play(ev.kind === 'moth' ? 'swat' : 'harvest');
+    if (ev.type === 'harvested') {
+      if (ev.kind === 'moth') sfx.play('swat');
+      const top = cellTop(world.terrain, ev.cell);
+      const y = ev.kind === 'moth' ? top.y + 0.8 : columnTop(world, ev.cell) + 0.3;
+      const color = ev.kind === 'moth' ? (swatted ? mothTint(swatted.id) : 0xff4050) : HARVEST_COLOR[ev.kind];
+      energyIn({ x: top.x, y, z: top.z }, ev.energy, color);
+    }
+    if (ev.type === 'relayDrained') {
+      const top = cellTop(world.terrain, ev.cell);
+      const core = { x: top.x, y: top.y + RELAY_HEIGHT + 0.25, z: top.z };
+      fx.implode(core, 0xffd36a);
+      energyIn(core, ev.energy, 0xffe27a);
+    }
+    if (ev.type === 'transferred' || ev.type === 'scattered') {
+      fx.transfer(eyeBefore, motesTarget);
+      flashScreen();
+    }
+    if (ev.type === 'won') {
+      const top = cellTop(world.terrain, world.player.cell);
+      fx.summit({ x: top.x, y: columnTop(world, world.player.cell), z: top.z });
+    }
     if (ev.type === 'harvested' && ev.kind === 'moth') music.stinger('swat');
     if (ev.type === 'transferred') music.stinger('transfer');
     if (ev.type === 'scattered') music.stinger('scatter');
@@ -488,7 +569,11 @@ function act(intent: Intent): ActionResult {
     if (ev.type === 'relayDrained') {
       flash(ev.remaining > 0 ? `+${ev.energy} relay drained · ${ev.remaining} left` : 'the Keeper goes dark · take the summit');
     }
-    if (ev.type === 'won') showWin();
+    if (ev.type === 'won') {
+      // Let the light pour from the summit a moment before the scores.
+      const won = world;
+      setTimeout(() => world === won && showWin(), 1600);
+    }
     tutorialSignal(ev);
   }
   if (intent.type === 'transfer') faceToward(from);
@@ -513,7 +598,7 @@ function flash(text: string, isError = false): void {
 }
 
 function updateEnergy(): void {
-  const e = world.player.energy;
+  const e = Math.max(0, world.player.energy - pendingEnergy);
   const pips = '▮'.repeat(Math.min(e, 40)) + (e > 40 ? '+' : '');
   energyEl.innerHTML = `<b>ENERGY ${e}</b> <span class="pips">${pips}</span>`;
 }
@@ -704,6 +789,7 @@ function beamLevel(): number {
 }
 
 function updateBeamUi(): void {
+  view.heat = 0;
   updateRelaysUi();
   sfx.setBeam(beamLevel());
   if (world.status !== 'playing') {
@@ -718,7 +804,10 @@ function updateBeamUi(): void {
     return;
   }
   const lit = playerLit(world);
-  litEl.style.opacity = lit ? String(0.6 + wobble(0.2 * Math.sin(world.time * 8))) : '0';
+  // The burn shows more the less energy is left.
+  const weak = Math.max(0, Math.min(1, 1 - world.player.energy / 10));
+  litEl.style.opacity = lit ? String(0.5 + 0.35 * weak + wobble(0.15 * Math.sin(world.time * 8))) : '0';
+  view.heat = lit ? 0.45 + 0.55 * weak : 0;
   // The beam that will reach the Wisp first (the Keeper's, or a Relay's), and when.
   let next = keeperLamp(world);
   let eta: number | null = null;
@@ -1098,6 +1187,7 @@ if (query.has('tutorial')) {
 setMode('first-person');
 
 const clock = new THREE.Clock();
+const listenDir = new THREE.Vector3();
 let camY = 0;
 view.renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
@@ -1134,6 +1224,10 @@ view.renderer.setAnimationLoop(() => {
   relayView.animate(clock.elapsedTime);
   relayLamps.update(world, clock.elapsedTime);
   relayArcs.update(world, clock.elapsedTime);
+  fx.update(dt);
+  const cam = view.camera;
+  sfx.setListener(cam.position, cam.getWorldDirection(listenDir));
+  sfx.setArcs(title || paused || menuOpen ? [] : relayArcs.sounds(cam.position));
   if (!title) updateBeamUi();
   updateMusic(dt);
   if (tauntTimer > 0) {
@@ -1185,5 +1279,9 @@ if (import.meta.env.DEV) {
     },
     visibleCount: () => visible.reduce((a, v) => a + v, 0),
     visible: () => visible,
+    fx,
+    energyIn,
+    flashScreen,
+    keeperView,
   };
 }

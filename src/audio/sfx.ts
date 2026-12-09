@@ -17,6 +17,7 @@ export type SfxName =
   | 'drained'
   | 'leeched'
   | 'grew'
+  | 'snap'
   | 'click';
 
 /**
@@ -39,6 +40,7 @@ const TRIM: Record<SfxName, number> = {
   drained: 7,
   leeched: 0,
   grew: 5.5,
+  snap: 6,
   click: 3.5,
 };
 
@@ -49,6 +51,9 @@ export class Sfx {
   private bus: AudioNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private hum: { gain: GainNode; osc: OscillatorNode[]; filter: BiquadFilterNode } | null = null;
+  /** Crackling arcs, one voice each, placed in space. */
+  private arcVoices: { panner: PannerNode; gain: GainNode; src: AudioBufferSourceNode }[] = [];
+  private crackleBuffer: AudioBuffer | null = null;
   private _muted = false;
 
   /** The shared context and master bus, once unlocked. Music plays through the same bus. */
@@ -107,8 +112,13 @@ export class Sfx {
     this.bus = trim;
     switch (name) {
       case 'harvest':
-        this.tone(440, t, 0.09, 'square', 0.15, 880);
-        this.tone(880, t + 0.07, 0.08, 'square', 0.1);
+        this.harvestSwoosh(t, 1, 0.6, 0.12);
+        break;
+      case 'snap':
+        // A sharp crack, a zap falling away, and a low thump.
+        this.noise(t, 0.09, 5000, 0.6, 2500);
+        this.tone(2400, t, 0.35, 'sawtooth', 0.12, 120);
+        this.tone(90, t, 0.3, 'sine', 0.3, 45);
         break;
       case 'swat':
         this.noise(t, 0.12, 3000, 0.3, 800);
@@ -164,6 +174,108 @@ export class Sfx {
     }
   }
 
+  /**
+   * Energy flowing in: a breathy swoosh rising as the motes are drawn in, and a soft bright
+   * blip as each unit arrives. `flight` and `stagger` match the motes on screen.
+   */
+  harvest(units: number, flight: number, stagger: number): void {
+    if (!this.ctx || this._muted) return;
+    const trim = this.ctx.createGain();
+    trim.gain.value = 10 ** (TRIM.harvest / 20);
+    trim.connect(this.master!);
+    this.bus = trim;
+    this.harvestSwoosh(this.ctx.currentTime, units, flight, stagger);
+  }
+
+  private harvestSwoosh(at: number, units: number, flight: number, stagger: number): void {
+    const ctx = this.ctx!;
+    const dur = flight + stagger * (units - 1);
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 2.5;
+    filter.frequency.setValueAtTime(500, at);
+    filter.frequency.exponentialRampToValueAtTime(3800, at + dur);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    // Swells as the motes speed up, then stops as they arrive.
+    gain.gain.exponentialRampToValueAtTime(0.35, at + dur * 0.9);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.08);
+    src.connect(filter).connect(gain).connect(this.bus!);
+    src.start(at);
+    src.stop(at + dur + 0.1);
+    for (let u = 0; u < units; u++) {
+      const land = at + flight + u * stagger;
+      this.tone(1320 + 90 * u, land, 0.16, 'sine', 0.12, 1980 + 90 * u);
+      this.tone(2640 + 180 * u, land, 0.08, 'triangle', 0.04);
+    }
+  }
+
+  /** Where the player hears from (the camera). Call every frame. */
+  setListener(pos: { x: number; y: number; z: number }, forward: { x: number; y: number; z: number }): void {
+    if (!this.ctx) return;
+    const l = this.ctx.listener;
+    const t = this.ctx.currentTime;
+    if (l.positionX) {
+      l.positionX.setTargetAtTime(pos.x, t, 0.02);
+      l.positionY.setTargetAtTime(pos.y, t, 0.02);
+      l.positionZ.setTargetAtTime(pos.z, t, 0.02);
+      l.forwardX.setTargetAtTime(forward.x, t, 0.02);
+      l.forwardY.setTargetAtTime(forward.y, t, 0.02);
+      l.forwardZ.setTargetAtTime(forward.z, t, 0.02);
+      l.upX.value = 0;
+      l.upY.value = 1;
+      l.upZ.value = 0;
+    } else {
+      l.setPosition(pos.x, pos.y, pos.z);
+      l.setOrientation(forward.x, forward.y, forward.z, 0, 1, 0);
+    }
+  }
+
+  /**
+   * The Relays' arcs crackling, each heard from its nearest point (`level` 1 normal, more
+   * while a drained Relay's energy runs along it, 0 silent). Call every frame.
+   */
+  setArcs(arcs: { pos: { x: number; y: number; z: number }; level: number }[]): void {
+    if (!this.ctx) return;
+    while (this.arcVoices.length < arcs.length) this.arcVoices.push(this.createArcVoice());
+    const t = this.ctx.currentTime;
+    this.arcVoices.forEach((v, i) => {
+      const a = arcs[i];
+      const level = a ? a.level : 0;
+      if (a) {
+        v.panner.positionX.setTargetAtTime(a.pos.x, t, 0.05);
+        v.panner.positionY.setTargetAtTime(a.pos.y, t, 0.05);
+        v.panner.positionZ.setTargetAtTime(a.pos.z, t, 0.05);
+      }
+      v.gain.gain.setTargetAtTime(0.5 * level, t, 0.08);
+    });
+  }
+
+  private createArcVoice() {
+    const ctx = this.ctx!;
+    if (!this.crackleBuffer) this.crackleBuffer = crackle(ctx);
+    const src = ctx.createBufferSource();
+    src.buffer = this.crackleBuffer;
+    src.loop = true;
+    // Each voice starts at its own point in the loop, so arcs don't crackle in step.
+    src.start(ctx.currentTime, Math.random() * this.crackleBuffer.duration);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1400;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const panner = ctx.createPanner();
+    panner.panningModel = 'equalpower';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = 2;
+    panner.rolloffFactor = 1.3;
+    panner.maxDistance = 60;
+    src.connect(hp).connect(gain).connect(panner).connect(this.master!);
+    return { panner, gain, src };
+  }
+
   private tone(freq: number, at: number, dur: number, type: OscillatorType, vol: number, slideTo?: number): void {
     const ctx = this.ctx!;
     const osc = ctx.createOscillator();
@@ -214,4 +326,24 @@ export class Sfx {
     filter.connect(gain).connect(this.master!);
     this.hum = { gain, osc, filter };
   }
+}
+
+/** Two seconds of electric crackle: sparse snaps, now and then a sputtering burst. */
+function crackle(ctx: AudioContext): AudioBuffer {
+  const len = ctx.sampleRate * 2;
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  let i = 0;
+  while (i < len) {
+    // A burst: several snaps close together; otherwise one, after a gap.
+    const snaps = Math.random() < 0.15 ? 4 + Math.floor(Math.random() * 10) : 1;
+    for (let k = 0; k < snaps && i < len; k++) {
+      const amp = 0.3 + Math.random() * 0.7;
+      const n = 20 + Math.floor(Math.random() * 220);
+      for (let j = 0; j < n && i + j < len; j++) d[i + j] += (Math.random() * 2 - 1) * amp * Math.exp((-6 * j) / n);
+      i += n + Math.floor(Math.random() * 600);
+    }
+    i += Math.floor(Math.random() * ctx.sampleRate * 0.06);
+  }
+  return buf;
 }

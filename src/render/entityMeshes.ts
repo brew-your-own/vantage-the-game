@@ -9,18 +9,44 @@ import { ENERGY, type Entity, type EntityKind, type World, entityHeight, isSuppo
 const mat = (color: number, emissive = 0x000000) =>
   new THREE.MeshLambertMaterial({ color, emissive, flatShading: true });
 
-const MATERIALS: Record<Exclude<EntityKind, 'moss'>, THREE.Material> = {
-  shard: mat(0x6fd3e8, 0x0b2a33),
+const MATERIALS: Record<Exclude<EntityKind, 'moss' | 'shard'>, THREE.Material> = {
   husk: mat(0xb9a6e0, 0x1a1030),
   seed: mat(0xffa040, 0x3a1800),
 };
 const SPIRE_MATERIAL = mat(0xd98a3a, 0x2a1000);
 
+/**
+ * A Shard: a block of clear blue crystal, hexagonal like the tiles, with chamfered top edges
+ * and a flat top (Shards stack), lit faintly from a core inside. Mostly opaque, since it
+ * blocks sight like a solid.
+ */
+const SHARD_SHELL = new THREE.MeshLambertMaterial({
+  color: 0x8fe4f4, emissive: 0x16526a, flatShading: true, transparent: true, opacity: 0.75, depthWrite: false,
+});
+const SHARD_CORE = new THREE.MeshBasicMaterial({ color: 0x5fd6ee });
+
 function shardGeometry(): THREE.BufferGeometry {
-  // Hexagonal crystal block, aligned with the pointy-top tiles.
-  const g = new THREE.CylinderGeometry(0.4, 0.44, SHARD_HEIGHT * 0.96, 6);
+  const h = SHARD_HEIGHT * 0.96;
+  const P = (x: number, y: number) => new THREE.Vector2(x, y);
+  const g = new THREE.LatheGeometry([P(0, 0), P(0.41, 0), P(0.44, h * 0.12), P(0.43, h * 0.8), P(0.34, h), P(0, h)], 6);
   g.rotateY(Math.PI / 6);
-  g.translate(0, (SHARD_HEIGHT * 0.96) / 2, 0);
+  return g;
+}
+
+/** The Shard's inner glow: a thin crystal suspended in the block. */
+const SHARD_CORE_GEOMETRY = (() => {
+  const h = SHARD_HEIGHT * 0.96;
+  const g = new THREE.CylinderGeometry(0.09, 0.13, h * 0.7, 6);
+  g.rotateY(Math.PI / 6);
+  g.translate(0, h / 2, 0);
+  return g;
+})();
+
+function shardGroup(id: number): THREE.Group {
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(SHARD_CORE_GEOMETRY, SHARD_CORE);
+  core.rotation.y = hash2(id, 0, 71) * Math.PI;
+  g.add(core, new THREE.Mesh(SHARD_GEOMETRY, SHARD_SHELL));
   return g;
 }
 
@@ -136,7 +162,7 @@ const SHARD_GEOMETRY = shardGeometry();
 function objectFor(e: Entity, motes: Mote[]): THREE.Object3D {
   switch (e.kind) {
     case 'shard':
-      return new THREE.Mesh(SHARD_GEOMETRY, MATERIALS.shard);
+      return shardGroup(e.id);
     case 'husk': {
       // A Husk the beam is draining wastes away: thinner as its energy goes (same height,
       // since it still blocks sight as tall as before).
@@ -204,7 +230,7 @@ export class EntityView {
 
 function disposeNonShared(obj: THREE.Object3D): void {
   obj.traverse((o) => {
-    const shared = [SHARD_GEOMETRY, SPIRE_GEOMETRY, MOTE_GEOMETRY, POOL_GEOMETRY];
+    const shared = [SHARD_GEOMETRY, SHARD_CORE_GEOMETRY, SPIRE_GEOMETRY, MOTE_GEOMETRY, POOL_GEOMETRY];
     if (o instanceof THREE.Mesh && !shared.includes(o.geometry) && !isMossGeometry(o.geometry)) o.geometry.dispose();
   });
 }

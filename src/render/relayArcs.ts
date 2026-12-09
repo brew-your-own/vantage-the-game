@@ -10,7 +10,9 @@ import { access } from './access';
 const SEGMENTS = 48;
 /** Times a second the arc's jagged path changes. */
 const FLICKER_RATE = 14;
-/** Seconds an arc takes to snap and pull back once its Relay is drained. */
+/** Seconds a drained Relay's energy takes to run along its arc to the Keeper. */
+export const DRAIN_TRAVEL = 0.7;
+/** Seconds an arc then takes to snap and pull back. */
 const SNAP_TIME = 0.9;
 /** Energy flowing to the Keeper: pulses per arc and their speed (arc lengths per second). */
 const PULSES = 2;
@@ -38,6 +40,8 @@ interface Arc {
   lift: number;
   strands: Strand[];
   /** Seconds since the Relay was drained; null while it still feeds the Keeper. */
+  drain: number | null;
+  /** Seconds since the arc snapped (after the drained energy reached the Keeper). */
   snap: number | null;
   phase: number;
 }
@@ -54,6 +58,8 @@ export class RelayArcs {
   private last = 0;
   private flicker = 0;
   private readonly p = new THREE.Vector3();
+  /** Called when a drained Relay's energy reaches the Keeper, as its arc snaps. */
+  onSnap: () => void = () => {};
 
   /** Call when the level loads. */
   build(world: World): void {
@@ -71,7 +77,7 @@ export class RelayArcs {
       const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
       const up = new THREE.Vector3().crossVectors(side, dir).normalize();
       const strands = [1, 0.4].map((weight) => this.strand(weight));
-      this.arcs.push({ relay: i, from, to, side, up, lift: length * 0.12, strands, snap: null, phase: this.rng.next() });
+      this.arcs.push({ relay: i, from, to, side, up, lift: length * 0.12, strands, drain: null, snap: null, phase: this.rng.next() });
     });
     for (const arc of this.arcs) this.reroll(arc);
   }
@@ -117,8 +123,14 @@ export class RelayArcs {
     if (reroll) this.flicker = 0;
 
     for (const arc of this.arcs) {
-      if (arc.snap === null && world.relays[arc.relay]?.drained) arc.snap = 0;
-      else if (arc.snap !== null) arc.snap += dt;
+      if (arc.drain === null && world.relays[arc.relay]?.drained) arc.drain = 0;
+      else if (arc.drain !== null) arc.drain += dt;
+      // The drained energy runs to the Keeper as one bright pulse; then the arc snaps.
+      if (arc.drain !== null && arc.snap === null && arc.drain >= DRAIN_TRAVEL) {
+        arc.snap = 0;
+        this.onSnap();
+      } else if (arc.snap !== null) arc.snap += dt;
+      const travel = arc.drain !== null && arc.snap === null ? arc.drain / DRAIN_TRAVEL : -1;
       const p = arc.snap === null ? 0 : Math.min(1, arc.snap / (still ? 0.001 : SNAP_TIME));
       const gone = p >= 1;
       for (const s of arc.strands) s.line.visible = !gone;
@@ -138,7 +150,10 @@ export class RelayArcs {
             .addScaledVector(arc.side, s.jag[i * 2] * jagScale);
           s.positions.set([this.p.x, this.p.y, this.p.z], i * 3);
           let light = BASE * hum;
-          if (!still && arc.snap === null) {
+          if (travel >= 0) {
+            const d = (t - travel * travel) / 0.05;
+            light += 2.6 * Math.exp(-d * d) + 0.15;
+          } else if (!still && arc.snap === null) {
             for (let k = 0; k < PULSES; k++) {
               const at = (time * PULSE_SPEED + arc.phase + k / PULSES) % 1;
               const d = (t - at) / 0.035;
@@ -154,6 +169,25 @@ export class RelayArcs {
         s.line.geometry.attributes.color.needsUpdate = true;
       }
     }
+  }
+
+  /**
+   * Where each live arc is heard from: its nearest point to `listener`, and how loud it is
+   * (louder while a drained Relay's energy runs along it). Gone arcs are left out.
+   */
+  sounds(listener: THREE.Vector3): { pos: THREE.Vector3; level: number }[] {
+    const out: { pos: THREE.Vector3; level: number }[] = [];
+    for (const arc of this.arcs) {
+      if (arc.snap !== null) continue;
+      const pts = arc.strands[0].positions;
+      let best = 0, bd = Infinity;
+      for (let i = 0; i <= SEGMENTS; i++) {
+        const d = (pts[i * 3] - listener.x) ** 2 + (pts[i * 3 + 1] - listener.y) ** 2 + (pts[i * 3 + 2] - listener.z) ** 2;
+        if (d < bd) [bd, best] = [d, i];
+      }
+      out.push({ pos: new THREE.Vector3(pts[best * 3], pts[best * 3 + 1], pts[best * 3 + 2]), level: arc.drain !== null ? 2.5 : 1 });
+    }
+    return out;
   }
 
   dispose(): void {
