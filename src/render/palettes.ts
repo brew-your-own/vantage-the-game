@@ -12,6 +12,8 @@ export interface LevelPalette {
   hemiSky: number;
   hemiGround: number;
   sun: number;
+  /** Aurora colour, on the palettes that have one. */
+  aurora?: number;
 }
 
 export const PALETTES: readonly LevelPalette[] = [
@@ -28,7 +30,7 @@ export const PALETTES: readonly LevelPalette[] = [
   {
     name: 'tundra',
     tops: [0xc8d6e0, 0xd8e4ec, 0xb4c4d0], flat: 0x9fb2c0, slope: 0x5a6a7c, skirt: 0x33404f,
-    sky: 0x020812, stars: 0xd0f0ff, hemiSky: 0xd0e8ff, hemiGround: 0x202838, sun: 0xe8f4ff,
+    sky: 0x020812, stars: 0xd0f0ff, hemiSky: 0xd0e8ff, hemiGround: 0x202838, sun: 0xe8f4ff, aurora: 0x2bd49a,
   },
   {
     name: 'ember',
@@ -43,12 +45,12 @@ export const PALETTES: readonly LevelPalette[] = [
   {
     name: 'violet',
     tops: [0x6a4f9a, 0x7a5caa, 0x5a428a], flat: 0x4c3a78, slope: 0x2f8a8a, skirt: 0x2a2048,
-    sky: 0x07030f, stars: 0xe0c8ff, hemiSky: 0xe0d0ff, hemiGround: 0x201030, sun: 0xf0e0ff,
+    sky: 0x07030f, stars: 0xe0c8ff, hemiSky: 0xe0d0ff, hemiGround: 0x201030, sun: 0xf0e0ff, aurora: 0x9a5cf0,
   },
   {
     name: 'reef',
     tops: [0x2f8a7a, 0x3a9a88, 0x267a6c], flat: 0x206a5e, slope: 0xd08a6a, skirt: 0x3a2a30,
-    sky: 0x020a0e, stars: 0xc0fff0, hemiSky: 0xc8fff0, hemiGround: 0x102828, sun: 0xfff0e0,
+    sky: 0x020a0e, stars: 0xc0fff0, hemiSky: 0xc8fff0, hemiGround: 0x102828, sun: 0xfff0e0, aurora: 0x2ad0c8,
   },
   {
     name: 'slate',

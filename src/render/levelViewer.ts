@@ -17,6 +17,8 @@ import { paletteFor } from './palettes';
 import { RelayView } from './relayView';
 import { GameScene } from './scene';
 import { buildTerrainGeometry } from './terrainMesh';
+import { createTerrainMaterial } from './terrainShading';
+import { RelayArcs } from './relayArcs';
 
 type Layer = 'sight' | 'view' | 'reach';
 
@@ -32,7 +34,8 @@ export class LevelViewer {
   private world: World | null = null;
   private spec: LevelSpec | null = null;
   private terrain: THREE.Mesh | null = null;
-  private readonly material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  private readonly material = createTerrainMaterial();
+  private readonly arcs = new RelayArcs();
   private readonly keeper = new KeeperView();
   private readonly relayLamps = new RelayLampView();
   private readonly relays = new RelayView();
@@ -84,6 +87,8 @@ export class LevelViewer {
     this.keeper.setLampVisibility(lampVisibleTiles(world));
     this.relayLamps.build(world);
     this.relays.rebuild(world);
+    this.arcs.build(world);
+    view.dressing.setTerrain(world.terrain);
     this.entities.rebuild(world);
     const eye = playerEye(world);
     this.marker.position.set(eye.x, eye.y, eye.z);
@@ -105,7 +110,7 @@ export class LevelViewer {
 
   private createScene(): void {
     const view = new GameScene(this.stage);
-    view.scene.add(this.relays.group, this.entities.group, this.keeper.group, this.relayLamps.group, this.marker);
+    view.scene.add(this.relays.group, this.entities.group, this.keeper.group, this.relayLamps.group, this.arcs.group, this.marker);
     for (const o of Object.values(this.overlays)) view.scene.add(o.mesh);
     this.orbit = new OrbitControls(view.camera, view.renderer.domElement);
     this.orbit.enableDamping = true;
@@ -194,6 +199,7 @@ export class LevelViewer {
     const t = now / 1000;
     this.keeper.update(w, t);
     this.relayLamps.update(w, t);
+    this.arcs.update(w, t);
     this.relays.animate(t);
     this.entities.animate(t);
     this.orbit!.update();

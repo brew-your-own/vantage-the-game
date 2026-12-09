@@ -129,6 +129,21 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
   settings turns it all off.
 - Moths are drawn as swarms: a churning cloud of dark motes with glowing red eyes and a faint
   aura, denser and wider the more energy the Moth holds.
+- Moss is a small crystal tree (src/render/crystalMoss.ts), one of five designs picked from
+  the entity id, lit from inside over a pool of glow, always shorter than a Shard.
+- Beams are lit air (src/render/beamVolume.ts): soft-sided, fading with distance, with dust
+  drifting through. The land shadows them, from a map of the highest slope along each slice
+  of the beam, rebuilt every frame. It is a picture only: the lit tiles, which objects also
+  shadow, remain the rule.
+- The land's surface detail is drawn by shader (src/render/terrainShading.ts): grass speckle
+  on tile tops, rock in one band per terrace level on slopes and the island's sides.
+- The sky has a moon where the light comes from, and an aurora on the tundra, violet and reef
+  palettes. Banks of cloud drift under the island and grit falls off its edges
+  (src/render/islandDressing.ts); both go with the haze (none on the title screen, none with
+  glow & mist off), and the grit stops with reduced motion.
+- Faint gold arcs run from each Relay to the Keeper's lamp, with pulses flowing toward the
+  Keeper (src/render/relayArcs.ts). Draining a Relay snaps its arc: it flares, breaks and
+  pulls back to both ends.
 - Each level code picks one of 8 palettes (meadow, dune, tundra, ember, lichen, violet,
   reef, slate) for land, sky, stars and light.
 - Sound effects are synthesized at runtime with WebAudio: a beam hum that swells as the beam

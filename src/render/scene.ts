@@ -4,10 +4,12 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Rng } from '../core/rng';
+import { access } from './access';
 import { createSky, fitFog, hazeColor } from './atmosphere';
+import { IslandDressing } from './islandDressing';
 import type { LevelPalette } from './palettes';
 
-/** Bloom: only the brightest things glow (the lamp, moss motes, Relay cores, eyes). */
+/** Bloom: only the brightest things glow (the lamp, moss motes, Relay cores, eyes, the moon). */
 const BLOOM = { strength: 0.75, radius: 0.5, threshold: 0.62 };
 
 /** Renderer, scene, camera and lights, with resizing handled. */
@@ -20,6 +22,8 @@ export class GameScene {
   private readonly stars: THREE.Points;
   private readonly sky = createSky();
   private readonly fog = new THREE.Fog(0x000000, 10, 100);
+  /** Clouds under the island and grit falling off its edges. */
+  readonly dressing = new IslandDressing();
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
   /** Where the island is, so the haze fits the view (see setIsland). */
@@ -38,7 +42,9 @@ export class GameScene {
     this.scene.fog = this.fog;
     this.scene.add(this.hemi, this.sky.mesh);
     this.sun.position.set(40, 30, 15);
-    this.scene.add(this.sun);
+    this.scene.add(this.sun, this.dressing.group);
+    // The moon hangs where the light comes from.
+    this.sky.uniforms.moonDir.value.copy(this.sun.position).normalize();
     this.stars = createStarfield(new Rng(0x5eed));
     this.scene.add(this.stars);
 
@@ -64,12 +70,16 @@ export class GameScene {
     this.fog.color.copy(haze);
     this.sky.uniforms.horizon.value.copy(haze);
     this.sky.uniforms.zenith.value.setHex(p.sky);
+    this.sky.uniforms.moonColor.value.setHex(p.stars).multiplyScalar(0.95);
+    this.sky.uniforms.aurora.value.setHex(p.aurora ?? 0).multiplyScalar(0.15);
+    this.dressing.setHaze(haze);
   }
 
   /** The island's centre and radius (world units), for fitting the haze to the view. */
   setIsland(center: THREE.Vector3, radius: number): void {
     this.island.center.copy(center);
     this.island.radius = radius;
+    this.dressing.place(center, radius);
   }
 
   resize(): void {
@@ -89,6 +99,10 @@ export class GameScene {
     // Off still goes through the composer, so colours blend the same way either way.
     this.bloom.enabled = this.effects;
     if (hazy) fitFog(this.fog, this.camera, this.island.center, this.island.radius);
+    const time = performance.now() / 1000;
+    if (!access.reducedMotion) this.sky.uniforms.time.value = time;
+    this.dressing.group.visible = hazy;
+    if (hazy) this.dressing.update(time, !access.reducedMotion);
     this.composer.render();
   }
 }

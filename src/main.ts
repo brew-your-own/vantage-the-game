@@ -60,6 +60,8 @@ import { TargetHighlight, VisibilityOverlay, createWispMarker } from './render/o
 import { access, wobble } from './render/access';
 import { GameScene } from './render/scene';
 import { buildTerrainGeometry } from './render/terrainMesh';
+import { createTerrainMaterial } from './render/terrainShading';
+import { RelayArcs } from './render/relayArcs';
 
 // M8: adaptive music on top of M7 (palettes, sound effects, pause, key remapping).
 // URL: ?level=<level code> (the old ?seed= is still accepted).
@@ -125,7 +127,7 @@ const look = new LookControls(canvas);
 const orbit = new OrbitControls(view.camera, canvas);
 orbit.enabled = false;
 
-const terrainMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+const terrainMaterial = createTerrainMaterial();
 const highlight = new TargetHighlight();
 const overlay = new VisibilityOverlay();
 const marker = createWispMarker();
@@ -149,6 +151,7 @@ applyAccess();
 const mothView = new MothView();
 const relayView = new RelayView();
 const relayLamps = new RelayLampView();
+const relayArcs = new RelayArcs();
 view.scene.add(
   highlight.group,
   overlay.mesh,
@@ -159,6 +162,7 @@ view.scene.add(
   mothView.group,
   relayView.group,
   relayLamps.group,
+  relayArcs.group,
 );
 
 /** Simulation rate (Hz); rendering interpolates nothing yet, the beam is smooth enough. */
@@ -262,6 +266,8 @@ function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number)
   view.setIsland(bounds.center, bounds.radius);
   keeperView.build(world, view.scene);
   relayLamps.build(world);
+  relayArcs.build(world);
+  view.dressing.setTerrain(world.terrain);
   simClock = 0;
 }
 
@@ -1127,6 +1133,7 @@ view.renderer.setAnimationLoop(() => {
   mothView.update(world, clock.elapsedTime);
   relayView.animate(clock.elapsedTime);
   relayLamps.update(world, clock.elapsedTime);
+  relayArcs.update(world, clock.elapsedTime);
   if (!title) updateBeamUi();
   updateMusic(dt);
   if (tauntTimer > 0) {
