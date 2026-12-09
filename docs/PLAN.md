@@ -133,6 +133,9 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
   the more energy the Moth holds.
 - Shards are blocks of clear blue crystal with a faint core inside; same footprint and height
   as before, since they stack and block sight.
+- Spires are twisted amber crystal columns (src/render/crystalSpire.ts): thin hexagonal slabs,
+  eight to a level, each turned a little further, round a bright spine, with a soft light on
+  top. A growing Spire adds a slab at a time; each slab count is built once and shared.
 - Feedback for actions (src/render/actionFx.ts): harvested energy flies into the Wisp as motes
   in the colour of what it came from, and the HUD counts it in as each unit lands; a transfer
   or scatter sends a streak of light from the old body to the new one, with a brief flash;
@@ -142,7 +145,14 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
   the summit before the scores. While the beam burns the Wisp, the warm vignette and a heat
   shimmer at the screen's edges grow as its energy falls (no shimmer with reduced motion).
 - Moss is a small crystal tree (src/render/crystalMoss.ts), one of five designs picked from
-  the entity id, lit from inside over a pool of glow, always shorter than a Shard.
+  the entity id, lit from inside over a pool of glow, always shorter than a Shard. On pale
+  land (tundra) the lime glow would vanish, so the palette tints it (`moss` in palettes.ts):
+  a deeper, denser green crystal over a soft shadow instead of a glowing pool.
+- Weather (src/render/weather.ts), one kind per palette (`weather` in palettes.ts): snow on
+  tundra, embers on ember, spores on lichen, fireflies on meadow, blowing sand on dune,
+  rising plankton on reef, falling glimmer on violet, rain on slate. It stays round the
+  camera (snow and rain fall in a box that follows it; the rest rise from nearby tiles), goes
+  with glow & mist, and is hidden with reduced motion. A picture only.
 - Beams are lit air (src/render/beamVolume.ts): soft-sided, fading with distance, with dust
   drifting through. The land shadows them, from a map of the highest slope along each slice
   of the beam, rebuilt every frame. It is a picture only: the lit tiles, which objects also
@@ -265,12 +275,14 @@ src/
   render/               # Three.js: reads the world, never changes it
     scene.ts            # renderer, camera, lights, starfield, palette; bloom, heat shimmer
     atmosphere.ts       # haze and valley mist (fog chunks), sky dome with moon and aurora
-    islandDressing.ts   # clouds under the island, grit falling off its edges
+    islandDressing.ts   # clouds under the island, grit falling off its edges, the weather
+    weather.ts          # weather per palette: snow, rain, embers, spores, fireflies...
     palettes.ts         # the 8 level palettes
     terrainMesh.ts      # one merged BufferGeometry for the terrain, per-level palette
     terrainShading.ts   # land material: grass speckle on tops, rock bands on slopes
     entityMeshes.ts     # moss, crystal Shards, Husks, Seeds and Spires
     crystalMoss.ts      # moss as crystal trees: five designs, shapes built once and shared
+    crystalSpire.ts     # Spires as twisted crystal columns, one shared shape per slab count
     keeperView.ts       # the Keeper's tower and lamp, its lit tiles; dimming, guttering, shatter
     lampView.ts         # Relay lamps' beams and lit tiles
     beamVolume.ts       # a beam drawn as lit air, shadowed by the land
@@ -363,15 +375,13 @@ Each milestone ends in something playable or testable, and gets its own commit o
 | M8 | Adaptive music *(done)*      | Look-ahead scheduler and instruments; seeded level identity (key/mode/tempo/progression/motif); the six layers; mood signals wired from the sim; stingers; win/lose endings; music & SFX volume controls; a dev-only mood debug panel (sliders to fake each signal). Done when every row of the mood table can be clearly heard. |
 | M9 | Ship *(done)*                | GitHub Actions workflow → GitHub Pages; README with play link and controls.  |
 | M10| Polish (stretch)             | Tutorial level *(done)*, fair random codes *(done)*, title screen *(done)*, balance pass (game and music mix) *(done)*, accessibility (colour-blind mode, reduced motion, text size) *(done)*, gentler tutorial *(done)*; gamepad dropped (touchpad play to be checked instead). |
-| M11| Night look & feedback *(done)* | Glow, haze and valley mist; swarms; crystal moss and Shards; beams as lit air shadowed by the land; grass and rock shading; moon, aurora, clouds and falling grit; Relay arcs that snap when drained; feedback for every action (energy motes, transfer streak, Relay implosion, lamp dimming and shatter, summit burst, heat shimmer); harvest swoosh, arc crackle and snap. Described under Presentation. |
+| M11| Night look & feedback *(done)* | Glow, haze and valley mist; swarms; crystal moss, Shards and Spires; beams as lit air shadowed by the land; grass and rock shading; moon, aurora, clouds and falling grit; Relay arcs that snap when drained; feedback for every action (energy motes, transfer streak, Relay implosion, lamp dimming and shatter, summit burst, heat shimmer); harvest swoosh, arc crackle and snap. Described under Presentation. |
 
 Music comes after M6 because it needs the full set of game signals (beam, Moths, Relays,
 win/lose) to react to. `music/theory.ts` and `music/composer.ts` are pure code with no
 game dependencies, so they can be started earlier, alongside M4–M6, if useful.
 
-**Backlog (not started).** Weather per palette (snow on tundra, embers on ember, spores on
-lichen); Spires grown as crystal columns, to match the moss and Shards; wind near the
-island's edges; moss contrast on the pale tundra palette; a performance check on a modest
+**Backlog (not started).** Wind near the island's edges; a performance check on a modest
 laptop (the beam's shadow map is rebuilt every frame; the main chunk is over 500 kB) and a
 quality setting if needed; touchpad play.
 

@@ -4,7 +4,9 @@ import { hash2 } from '../core/rng';
 import { cellTop } from '../core/surface';
 import { wobble } from './access';
 import { isMossGeometry, mossLookFor, mossShape } from './crystalMoss';
+import { isSpireGeometry, slabsFor, spireShape } from './crystalSpire';
 import { ENERGY, type Entity, type EntityKind, type World, entityHeight, isSupport } from '../core/world';
+import type { MossTint } from './palettes';
 
 const mat = (color: number, emissive = 0x000000) =>
   new THREE.MeshLambertMaterial({ color, emissive, flatShading: true });
@@ -13,7 +15,6 @@ const MATERIALS: Record<Exclude<EntityKind, 'moss' | 'shard'>, THREE.Material> =
   husk: mat(0xb9a6e0, 0x1a1030),
   seed: mat(0xffa040, 0x3a1800),
 };
-const SPIRE_MATERIAL = mat(0xd98a3a, 0x2a1000);
 
 /**
  * A Shard: a block of clear blue crystal, hexagonal like the tiles, with chamfered top edges
@@ -92,6 +93,26 @@ const MOSS_SHELL = new THREE.MeshLambertMaterial({
 });
 const MOSS_CORE = new THREE.MeshBasicMaterial({ color: 0xe8ff9a });
 
+/** The usual moss colours, restored by `applyMossTint` on palettes without a tint of their own. */
+const MOSS_DEFAULT: MossTint = { shell: 0xd8ff9a, emissive: 0x2c520c, opacity: 0.5, core: 0xe8ff9a, pool: 0xb8ff60 };
+
+/**
+ * Recolours every moss for the level's palette. On pale land (tundra) the lime glow would
+ * vanish, so the crystal turns deeper and denser and its pool becomes a soft shadow.
+ */
+export function applyMossTint(tint: MossTint | undefined): void {
+  const t = tint ?? MOSS_DEFAULT;
+  MOSS_SHELL.color.setHex(t.shell);
+  MOSS_SHELL.emissive.setHex(t.emissive);
+  MOSS_SHELL.opacity = t.opacity;
+  MOSS_CORE.color.setHex(t.core);
+  MOTE_MATERIAL.color.setHex(t.core);
+  POOL_MATERIAL.color.setHex(t.pool);
+  POOL_MATERIAL.blending = tint ? THREE.NormalBlending : THREE.AdditiveBlending;
+  POOL_MATERIAL.opacity = tint ? 0.55 : 0.35;
+  POOL_MATERIAL.needsUpdate = true;
+}
+
 /** A hovering mote of moss: bobs gently (see EntityView.animate). */
 interface Mote {
   obj: THREE.Object3D;
@@ -134,21 +155,37 @@ function seedMesh(): THREE.Mesh {
   return m;
 }
 
-/** Unit-height tapered column; scaled vertically to the Spire's current height. */
-const SPIRE_GEOMETRY = (() => {
-  const g = new THREE.CylinderGeometry(0.2, 0.36, 1, 6);
-  g.rotateY(Math.PI / 6);
-  g.translate(0, 0.5, 0);
-  return g;
-})();
+/**
+ * Spire crystal: amber, like the Seed it grows from, partly see-through and lit from inside
+ * by a spine brighter than the bloom threshold, so it reads as glass lit within.
+ */
+const SPIRE_SHELL = new THREE.MeshLambertMaterial({
+  color: 0xffc27a, emissive: 0x5a2a08, flatShading: true, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide,
+});
+const SPIRE_CORE = new THREE.MeshBasicMaterial();
+SPIRE_CORE.color.setRGB(1.7, 0.85, 0.25);
+const SPIRE_HALO = new THREE.SpriteMaterial({ ...glowMaterial, color: 0xffb050, opacity: 0.5 });
 
-/** A Spire: a column topped by its glowing bulb. Height is set by EntityView.animate. */
-function spireGroup(): { group: THREE.Group; column: THREE.Mesh; bulb: THREE.Mesh } {
-  const column = new THREE.Mesh(SPIRE_GEOMETRY, SPIRE_MATERIAL);
-  const bulb = seedMesh();
+interface SpireView {
+  entity: Entity;
+  shell: THREE.Mesh;
+  core: THREE.Mesh;
+  halo: THREE.Sprite;
+  slabs: number;
+}
+
+/** A Spire: a twisted crystal column with a soft light on top. Its height is set by EntityView.animate. */
+function spireView(entity: Entity): { group: THREE.Group; view: SpireView } {
+  const shape = spireShape(1);
+  const shell = new THREE.Mesh(shape.shell, SPIRE_SHELL);
+  const core = new THREE.Mesh(shape.core, SPIRE_CORE);
+  const halo = new THREE.Sprite(SPIRE_HALO);
+  halo.scale.setScalar(0.55);
   const group = new THREE.Group();
-  group.add(column, bulb);
-  return { group, column, bulb };
+  group.add(core, shell, halo);
+  // Each Spire turned its own way, so neighbours don't spiral in step.
+  group.rotation.y = hash2(entity.id, 0, 41) * Math.PI * 2;
+  return { group, view: { entity, shell, core, halo, slabs: 0 } };
 }
 
 /** Current visual height of a Spire, including progress on the level it is growing. */
@@ -183,7 +220,7 @@ export class EntityView {
   readonly group = new THREE.Group();
   /** Object for the player's current body, hidden in first person. */
   playerBody: THREE.Object3D | null = null;
-  private spires: { entity: Entity; column: THREE.Mesh; bulb: THREE.Mesh }[] = [];
+  private spires: SpireView[] = [];
   private motes: Mote[] = [];
 
   rebuild(world: World): void {
@@ -198,8 +235,8 @@ export class EntityView {
       stack.forEach((e, i) => {
         let obj: THREE.Object3D;
         if (e.kind === 'seed' && ((e.level ?? 0) > 0 || e.grow)) {
-          const spire = spireGroup();
-          this.spires.push({ entity: e, column: spire.column, bulb: spire.bulb });
+          const spire = spireView(e);
+          this.spires.push(spire.view);
           obj = spire.group;
         } else {
           obj = objectFor(e, this.motes);
@@ -214,23 +251,27 @@ export class EntityView {
     this.animate(0);
   }
 
-  /** Per-frame updates: Spires grow smoothly between simulation steps; moss motes bob. */
+  /** Per-frame updates: Spires grow a slab at a time between simulation steps; moss motes bob. */
   animate(time: number): void {
     for (const m of this.motes) {
       m.obj.position.y = m.base + wobble(m.bob * Math.sin(time * 1.6 + m.phase));
       m.obj.rotation.y = wobble(time * 1.5 + m.phase);
     }
-    for (const { entity, column, bulb } of this.spires) {
-      const h = Math.max(0.05, spireVisualHeight(entity));
-      column.scale.y = h;
-      bulb.position.y = h + 0.12;
+    for (const s of this.spires) {
+      const slabs = slabsFor(spireVisualHeight(s.entity));
+      if (slabs === s.slabs) continue;
+      const shape = spireShape(slabs);
+      s.slabs = slabs;
+      s.shell.geometry = shape.shell;
+      s.core.geometry = shape.core;
+      s.halo.position.y = shape.height + 0.12;
     }
   }
 }
 
 function disposeNonShared(obj: THREE.Object3D): void {
   obj.traverse((o) => {
-    const shared = [SHARD_GEOMETRY, SHARD_CORE_GEOMETRY, SPIRE_GEOMETRY, MOTE_GEOMETRY, POOL_GEOMETRY];
-    if (o instanceof THREE.Mesh && !shared.includes(o.geometry) && !isMossGeometry(o.geometry)) o.geometry.dispose();
+    const shared = [SHARD_GEOMETRY, SHARD_CORE_GEOMETRY, MOTE_GEOMETRY, POOL_GEOMETRY];
+    if (o instanceof THREE.Mesh && !shared.includes(o.geometry) && !isMossGeometry(o.geometry) && !isSpireGeometry(o.geometry)) o.geometry.dispose();
   });
 }

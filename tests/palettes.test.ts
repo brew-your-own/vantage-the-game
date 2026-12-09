@@ -18,4 +18,18 @@ describe('level palettes', () => {
       }
     }
   });
+
+  it('each have their own weather', () => {
+    const kinds = PALETTES.map((p) => p.weather);
+    expect(new Set(kinds).size).toBe(PALETTES.length);
+  });
+
+  it('tint the moss on pale land, where its glow would vanish', () => {
+    const luma = (c: number) => 0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255);
+    for (const p of PALETTES) {
+      // Near-white land (tundra, brightest top about 225); tan dune (about 180) keeps the lime glow.
+      const pale = p.tops.some((c) => luma(c) > 200);
+      expect(p.moss !== undefined).toBe(pale);
+    }
+  });
 });

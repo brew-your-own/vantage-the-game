@@ -38,7 +38,7 @@ import {
 } from './core/world';
 import { bestStars, markTutorialDone, recordStars, totalStars, tutorialDone, unlocked } from './progress';
 import { LookControls } from './input/controls';
-import { EntityView } from './render/entityMeshes';
+import { EntityView, applyMossTint } from './render/entityMeshes';
 import { MothView, mothTint } from './render/mothView';
 import { ActionFx, MOTE_FLIGHT, MOTE_STAGGER } from './render/actionFx';
 import { KeeperView } from './render/keeperView';
@@ -267,6 +267,7 @@ function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
 function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number) => number | null): void {
   world = next;
   view.applyPalette(palette);
+  applyMossTint(palette.moss);
   setPaused(false);
   if (terrainMesh) {
     view.scene.remove(terrainMesh);

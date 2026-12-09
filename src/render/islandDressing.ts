@@ -5,6 +5,7 @@ import { Rng } from '../core/rng';
 import { APOTHEM } from '../core/surface';
 import type { Terrain } from '../core/terrain';
 import { BASE_Y } from './terrainMesh';
+import { Weather } from './weather';
 
 /** Cloud layers under the floating island: height below its base, scale and drift speed. */
 const LAYERS = [
@@ -15,11 +16,12 @@ const LAYERS = [
 const GRIT = { count: 260, fall: 9, color: new THREE.Color(0.4, 0.36, 0.3) };
 
 /**
- * What lies around the floating island: banks of cloud below it, drifting slowly, and grit
- * that crumbles off its edges and falls away into them.
+ * What lies around the floating island: banks of cloud below it, drifting slowly, grit
+ * that crumbles off its edges and falls away into them, and the palette's weather.
  */
 export class IslandDressing {
   readonly group = new THREE.Group();
+  readonly weather = new Weather();
   private readonly clouds: THREE.Mesh[] = [];
   private readonly cloudUniforms = {
     uColor: { value: new THREE.Color() },
@@ -60,7 +62,7 @@ export class IslandDressing {
       new THREE.PointsMaterial({ size: 0.045, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
     );
     this.grit.frustumCulled = false;
-    this.group.add(this.grit);
+    this.group.add(this.grit, this.weather.group);
   }
 
   /** Cloud colour: the haze, lifted as if lit from above. */
@@ -92,6 +94,7 @@ export class IslandDressing {
       }
     }
     this.grains = Array.from({ length: GRIT.count }, () => this.newGrain(true));
+    this.weather.setTerrain(terrain);
   }
 
   private newGrain(anywhere: boolean) {
@@ -111,11 +114,12 @@ export class IslandDressing {
     };
   }
 
-  /** Call every frame; `moving` false holds everything still (reduced motion). */
-  update(time: number, moving: boolean): void {
+  /** Call every frame with the camera's position; `moving` false holds everything still (reduced motion). */
+  update(time: number, moving: boolean, eye: THREE.Vector3): void {
     const dt = Math.min(0.1, Math.max(0, time - this.last));
     this.last = time;
     if (moving) this.cloudUniforms.uTime.value = time;
+    this.weather.update(dt, time, moving, eye);
     this.grit.visible = moving && this.rim.length > 0;
     if (!this.grit.visible) return;
     for (let k = 0; k < this.grains.length; k++) {

@@ -78,6 +78,7 @@ export class GameScene {
     this.sky.uniforms.moonColor.value.setHex(p.stars).multiplyScalar(0.95);
     this.sky.uniforms.aurora.value.setHex(p.aurora ?? 0).multiplyScalar(0.15);
     this.dressing.setHaze(haze);
+    this.dressing.weather.setKind(p.weather);
   }
 
   /** The island's centre and radius (world units), for fitting the haze to the view. */
@@ -111,7 +112,7 @@ export class GameScene {
     this.shimmer.uniforms.time.value = time;
     if (!access.reducedMotion) this.sky.uniforms.time.value = time;
     this.dressing.group.visible = hazy;
-    if (hazy) this.dressing.update(time, !access.reducedMotion);
+    if (hazy) this.dressing.update(time, !access.reducedMotion, this.camera.position);
     this.composer.render();
   }
 }

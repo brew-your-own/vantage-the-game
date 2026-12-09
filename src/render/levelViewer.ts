@@ -9,7 +9,7 @@ import { cellTop } from '../core/surface';
 import { DEFAULT_TERRAIN, generateTerrain } from '../core/terrain';
 import { visibleCells } from '../core/visibility';
 import { type World, createWorld, lampParams, playerEye } from '../core/world';
-import { EntityView } from './entityMeshes';
+import { EntityView, applyMossTint } from './entityMeshes';
 import { KeeperView } from './keeperView';
 import { RelayLampView } from './lampView';
 import { VisibilityOverlay, createWispMarker } from './overlays';
@@ -75,6 +75,7 @@ export class LevelViewer {
     this.world = world;
     const palette = paletteFor(spec.code);
     view.applyPalette(palette);
+    applyMossTint(palette.moss);
     if (this.terrain) {
       view.scene.remove(this.terrain);
       this.terrain.geometry.dispose();
