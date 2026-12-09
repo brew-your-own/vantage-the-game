@@ -159,9 +159,9 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
 - Each level code picks one of 8 palettes (meadow, dune, tundra, ember, lichen, violet,
   reef, slate) for land, sky, stars and light.
 - Sound effects are synthesized at runtime with WebAudio: a beam hum that swells as the beam
-  approaches, a swoosh for harvesting that rises with the motes and chimes as each unit lands,
-  a crackle from each Relay's arc heard from its nearest point (placed in space), a snap when
-  one breaks, thuds for placing, a whoosh for transfer, chimes for
+  approaches, a low swoosh for harvesting that rises with the motes over a quick run of
+  chimes at the click, a crackle from each Relay's arc heard from its nearest point (placed
+  in space), a snap when one breaks, thuds for placing, a whoosh for transfer, chimes for
   Relays, a cadence for the win, a falling tone for the loss. There are no audio asset
   files. U mutes.
 - Pause with P (also automatic when the tab is hidden). The menu (M) has a controls &

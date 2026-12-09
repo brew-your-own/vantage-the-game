@@ -194,9 +194,10 @@ export class Sfx {
     src.buffer = this.noiseBuffer;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.Q.value = 2.5;
-    filter.frequency.setValueAtTime(500, at);
-    filter.frequency.exponentialRampToValueAtTime(3800, at + dur);
+    // An octave lower than the first version (500 → 3800 Hz), and a little wider so it stays full.
+    filter.Q.value = 1.8;
+    filter.frequency.setValueAtTime(250, at);
+    filter.frequency.exponentialRampToValueAtTime(1900, at + dur);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, at);
     // Swells as the motes speed up, then stops as they arrive.
@@ -205,10 +206,11 @@ export class Sfx {
     src.connect(filter).connect(gain).connect(this.bus!);
     src.start(at);
     src.stop(at + dur + 0.1);
+    // The chimes ring at once, one per unit in a quick run, so the harvest answers the click.
     for (let u = 0; u < units; u++) {
-      const land = at + flight + u * stagger;
-      this.tone(1320 + 90 * u, land, 0.16, 'sine', 0.12, 1980 + 90 * u);
-      this.tone(2640 + 180 * u, land, 0.08, 'triangle', 0.04);
+      const ring = at + 0.03 + u * stagger * 0.6;
+      this.tone(1320 + 90 * u, ring, 0.16, 'sine', 0.12, 1980 + 90 * u);
+      this.tone(2640 + 180 * u, ring, 0.08, 'triangle', 0.04);
     }
   }
 
