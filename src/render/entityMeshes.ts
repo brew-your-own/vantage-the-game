@@ -3,6 +3,7 @@ import { HUSK_HEIGHT, SHARD_HEIGHT, SPIRE_GROW_TIME, SPIRE_STEP } from '../core/
 import { hash2 } from '../core/rng';
 import { cellTop } from '../core/surface';
 import { wobble } from './access';
+import { isMossGeometry, mossLookFor, mossShape } from './crystalMoss';
 import { ENERGY, type Entity, type EntityKind, type World, entityHeight, isSupport } from '../core/world';
 
 const mat = (color: number, emissive = 0x000000) =>
@@ -59,31 +60,44 @@ const POOL_GEOMETRY = (() => {
 })();
 const POOL_MATERIAL = new THREE.MeshBasicMaterial({ ...glowMaterial, color: 0xb8ff60, opacity: 0.35 });
 
+/** Moss crystal: lit from inside, partly see-through; its core and motes glow through it. */
+const MOSS_SHELL = new THREE.MeshLambertMaterial({
+  color: 0xd8ff9a, emissive: 0x2c520c, flatShading: true, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide,
+});
+const MOSS_CORE = new THREE.MeshBasicMaterial({ color: 0xe8ff9a });
+
 /** A hovering mote of moss: bobs gently (see EntityView.animate). */
 interface Mote {
   obj: THREE.Object3D;
   base: number;
+  bob: number;
   phase: number;
 }
 
-/** Moss: three specks of light hovering over a faint pool of glow, placed from the entity id. */
+/** Moss: a small crystal tree over a faint pool of glow, its look picked from the entity id. */
 function mossGroup(id: number, motes: Mote[]): THREE.Group {
+  const look = mossLookFor(id);
+  const shape = mossShape(look.variant, look.shape);
   const g = new THREE.Group();
   g.add(new THREE.Mesh(POOL_GEOMETRY, POOL_MATERIAL));
-  for (let i = 0; i < 3; i++) {
-    const mote = new THREE.Mesh(MOTE_GEOMETRY, MOTE_MATERIAL);
-    mote.scale.setScalar(0.045 + hash2(id, i, 11) * 0.02);
-    const halo = new THREE.Sprite(MOTE_HALO);
-    halo.scale.setScalar(0.32);
+  const tree = new THREE.Group();
+  tree.rotation.y = look.turn;
+  tree.add(new THREE.Mesh(shape.core, MOSS_CORE), new THREE.Mesh(shape.shell, MOSS_SHELL));
+  shape.beads.forEach((b, i) => {
     const o = new THREE.Group();
-    o.add(mote, halo);
-    const a = hash2(id, i, 13) * Math.PI * 2;
-    const d = 0.08 + hash2(id, i, 17) * 0.2;
-    const base = 0.25 + hash2(id, i, 19) * 0.3;
-    o.position.set(Math.cos(a) * d, base, Math.sin(a) * d);
-    motes.push({ obj: o, base, phase: hash2(id, i, 23) * Math.PI * 2 });
-    g.add(o);
-  }
+    if (b.size) {
+      const mote = new THREE.Mesh(MOTE_GEOMETRY, MOTE_MATERIAL);
+      mote.scale.setScalar(b.size);
+      o.add(mote);
+    }
+    const halo = new THREE.Sprite(MOTE_HALO);
+    halo.scale.setScalar(b.halo);
+    o.add(halo);
+    o.position.copy(b.pos);
+    motes.push({ obj: o, base: b.pos.y, bob: b.bob, phase: hash2(id, i, 23) * Math.PI * 2 });
+    tree.add(o);
+  });
+  g.add(tree);
   return g;
 }
 
@@ -177,7 +191,7 @@ export class EntityView {
   /** Per-frame updates: Spires grow smoothly between simulation steps; moss motes bob. */
   animate(time: number): void {
     for (const m of this.motes) {
-      m.obj.position.y = m.base + wobble(0.06 * Math.sin(time * 1.6 + m.phase));
+      m.obj.position.y = m.base + wobble(m.bob * Math.sin(time * 1.6 + m.phase));
       m.obj.rotation.y = wobble(time * 1.5 + m.phase);
     }
     for (const { entity, column, bulb } of this.spires) {
@@ -191,6 +205,6 @@ export class EntityView {
 function disposeNonShared(obj: THREE.Object3D): void {
   obj.traverse((o) => {
     const shared = [SHARD_GEOMETRY, SPIRE_GEOMETRY, MOTE_GEOMETRY, POOL_GEOMETRY];
-    if (o instanceof THREE.Mesh && !shared.includes(o.geometry)) o.geometry.dispose();
+    if (o instanceof THREE.Mesh && !shared.includes(o.geometry) && !isMossGeometry(o.geometry)) o.geometry.dispose();
   });
 }
