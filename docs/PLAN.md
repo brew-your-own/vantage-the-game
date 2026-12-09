@@ -96,7 +96,7 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
   Drain one with H: your eye must be above its top and see its top. Each drained Relay
   narrows the beam (down to 40% of its width) and slows it (down to 50% of its speed), so
   the level gets easier as you win ground. When the last one falls the lamp goes dark: no
-  beam, no Moths hatch, and the tower sinks to a low plinth.
+  beam, no Moths hatch, and the tower shatters, leaving a low plinth.
 
 ### Winning, losing, scoring
 - **Lose** when your energy hits 0.
@@ -121,7 +121,8 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
   ordered dither, palette snapping, scanlines) was tried in M7 and dropped: it hurt more
   than it added.
 - Night atmosphere (src/render/atmosphere.ts, scene.ts): a bloom pass makes the brightest
-  things glow (the lamp, lit tiles, moss motes, Relay cores, Moths' eyes); a haze thickens
+  things glow (the lamp, lit tiles, moss cores and motes, Relay cores and arcs, the swarms'
+  glow and eyes, the moon, effects); a haze thickens
   toward the island's far edge and mist pools in the valleys, both patched into three.js's
   fog chunks (additive glows opt out with `fog: false`); a sky dome glows at the horizon in
   the haze's colour. Blending happens in linear light before one final sRGB encode, so
@@ -254,12 +255,28 @@ src/
     actions.ts          # harvest / place / feed / transfer / scatter, with validation
     sim.ts              # fixed-step tick (20 Hz): beam rotation, drain, moss growth, moths, spires
     state.ts            # GameState type + serialization (save, replay, tests)
-  render/
-    scene.ts            # renderer, camera, lights, starfield, level palette
+  render/               # (as built)
+    scene.ts            # renderer, camera, lights, starfield, palette; bloom, heat shimmer
+    atmosphere.ts       # haze and valley mist (fog chunks), sky dome with moon and aurora
+    islandDressing.ts   # clouds under the island, grit falling off its edges
+    palettes.ts         # the 8 level palettes
     terrainMesh.ts      # one merged BufferGeometry for the terrain, per-level palette
-    entityMeshes.ts     # instanced meshes per entity type
-    beam.ts             # visible light cone + lit-tile overlay
-    picking.ts          # crosshair ray → hex tile / entity
+    terrainShading.ts   # land material: grass speckle on tops, rock bands on slopes
+    entityMeshes.ts     # moss, crystal Shards, Husks, Seeds and Spires
+    crystalMoss.ts      # moss as crystal trees: five designs, shapes built once and shared
+    keeperView.ts       # the Keeper's tower and lamp, its lit tiles; dimming, guttering, shatter
+    lampView.ts         # Relay lamps' beams and lit tiles
+    beamVolume.ts       # a beam drawn as lit air, shadowed by the land
+    relayView.ts        # Relays: stained-glass obelisks with a live core
+    relayArcs.ts        # arcs from each Relay to the Keeper; pulses, drain and snap
+    mothView.ts         # Moths drawn as tinted swarms
+    actionFx.ts         # feedback for actions: motes, streaks, implosion, summit burst
+    overlays.ts         # sight overlays (V, K), target highlight, Wisp marker
+    mosaic.ts           # stained-glass prisms and trim
+    titleIntro.ts       # the title screen's opening
+    levelViewer.ts      # dev 3D level viewer
+    levelMap.ts         # top-down 2D map of a level (the level browser)
+    access.ts           # reduced motion and colour-blind switches the renderers read
   input/
     controls.ts         # pointer lock, mouse look, key bindings → intents
   ui/
@@ -320,10 +337,17 @@ Each milestone ends in something playable or testable, and gets its own commit o
 | M8 | Adaptive music *(done)*      | Look-ahead scheduler and instruments; seeded level identity (key/mode/tempo/progression/motif); the six layers; mood signals wired from the sim; stingers; win/lose endings; music & SFX volume controls; a dev-only mood debug panel (sliders to fake each signal). Done when every row of the mood table can be clearly heard. |
 | M9 | Ship *(done)*                | GitHub Actions workflow → GitHub Pages; README with play link and controls.  |
 | M10| Polish (stretch)             | Tutorial level *(done)*, fair random codes *(done)*, title screen *(done)*, balance pass (game and music mix) *(done)*, accessibility (colour-blind mode, reduced motion, text size) *(done)*, gentler tutorial *(done)*; gamepad dropped (touchpad play to be checked instead). |
+| M11| Night look & feedback *(done)* | Glow, haze and valley mist; swarms; crystal moss and Shards; beams as lit air shadowed by the land; grass and rock shading; moon, aurora, clouds and falling grit; Relay arcs that snap when drained; feedback for every action (energy motes, transfer streak, Relay implosion, lamp dimming and shatter, summit burst, heat shimmer); harvest swoosh, arc crackle and snap. Described under Presentation. |
 
 Music comes after M6 because it needs the full set of game signals (beam, Moths, Relays,
 win/lose) to react to. `music/theory.ts` and `music/composer.ts` are pure code with no
 game dependencies, so they can be started earlier, alongside M4–M6, if useful.
+
+**Backlog (not started).** Weather per palette (snow on tundra, embers on ember, spores on
+lichen); Spires grown as crystal columns, to match the moss and Shards; wind near the
+island's edges; moss contrast on the pale tundra palette; a performance check on a modest
+laptop (the beam's shadow map is rebuilt every frame; the main chunk is over 500 kB) and a
+quality setting if needed; touchpad play.
 
 ---
 
