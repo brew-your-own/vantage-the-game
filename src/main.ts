@@ -903,8 +903,12 @@ function openMenu(): void {
     .map((s, j) => {
       const i = first + j;
       const open = unlocked(i);
-      const label = open ? `<b>${i + 1}</b><span>${stars(bestStars(s.code))}</span>` : `<b>${i + 1}</b><span>locked</span>`;
-      return `<button data-code="${s.code}" ${open ? '' : 'disabled'} class="${s.code === seed ? 'current' : ''}">${label}</button>`;
+      const label =
+        `<b>${i + 1}</b><span>${open ? stars(bestStars(s.code)) : 'locked'}</span>` + `<small>code ${s.code}</small>`;
+      return (
+        `<button data-code="${s.code}" ${open ? '' : 'disabled'} class="${s.code === seed ? 'current' : ''}" ` +
+        `title="level ${i + 1} · level code ${s.code}">${label}</button>`
+      );
     })
     .join('');
   const tierTabs = TIERS.map(

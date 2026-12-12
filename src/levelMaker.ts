@@ -14,6 +14,32 @@ import { paletteFor } from './render/palettes';
 /** Size of the map from above, in CSS pixels. */
 const MAP_PX = 260;
 
+/** How a level code becomes a level (src/core/terrain.ts, level.ts, world.ts), for players. */
+const HOW_IT_GROWS =
+  '<details class="maker-how"><summary>how a level grows from its code</summary>' +
+  '<p>The level code seeds a random number generator. The same code always builds the same level, ' +
+  'so a code is all you need to share one.</p>' +
+  '<ol>' +
+  '<li><b>The land.</b> Smooth fractal noise (layers of soft random waves) is sampled at each of the island’s ' +
+  `${3 * DEFAULT_TERRAIN.radius * (DEFAULT_TERRAIN.radius + 1) + 1} hex tiles. The code sets the noise’s pattern, ` +
+  'how broad its hills are and how deep its valleys. Heights are cut into terraces ' +
+  `0 to ${DEFAULT_TERRAIN.maxHeight}; a tile then joins the height most of its neighbours share, which widens flat ledges, ` +
+  `and no step between neighbours is higher than ${DEFAULT_TERRAIN.maxStep}.</li>` +
+  '<li><b>The Keeper</b> takes the highest tile near the middle of the island, so its beam sweeps land in every direction.</li>' +
+  '<li><b>Your start</b> is a low tile, out of the Keeper’s sight when the land allows: the climb is part of the challenge.</li>' +
+  '<li><b>Relays</b> go on the upper half of the land, at least 4 tiles from the Keeper and from your start, ' +
+  'each as far from the others as it can be. From tier IV, one Relay carries a lamp of its own: the one whose beam ' +
+  'would take away the least cover, and never one that would see your start.</li>' +
+  '<li><b>Moss</b> is scattered at random over the land; the tier sets how thickly.</li>' +
+  '<li><b>Look and sound.</b> The code also picks the island’s palette and its weather, and composes its music.</li>' +
+  '</ol>' +
+  '<p><b>The tier doesn’t change the land.</b> It sets how many Relays there are and how close you must be to drain them, ' +
+  'how much moss grows, how fast the beam turns and how hard it drains, and how many Moths hatch. ' +
+  'One code at two tiers is the same island with a different game on it.</p>' +
+  `<p><b>Fairness.</b> On many codes the Keeper sees nearly everything. A level is fair when every Relay found a place, ` +
+  `you start hidden, and at least ${MIN_HIDDEN} other tiles are out of the Keeper’s sight. Random only rolls fair codes.</p>` +
+  '</details>';
+
 /** Highest tier a free code may be played at: the furthest unlocked, at least FREE_TIER; any in dev builds. */
 function topTier(): number {
   if (import.meta.env.DEV) return TIERS.length - 1;
@@ -90,7 +116,9 @@ export class LevelMaker {
       '<p><button id="maker-play" class="primary" disabled>▶ play</button></p>' +
       '</div>' +
       '<div class="maker-stage"><div id="maker-3d"></div><p class="hint">enter a level code, or roll a random one</p></div>' +
-      '</div></div>';
+      '</div>' +
+      HOW_IT_GROWS +
+      '</div>';
     const map = this.el.querySelector<HTMLCanvasElement>('#maker-map')!;
     map.width = map.height = MAP_PX * Math.min(2, window.devicePixelRatio || 1);
     this.el.querySelector('#maker-close')!.addEventListener('click', () => this.hide());
@@ -181,14 +209,20 @@ export class LevelMaker {
     const seen = playerInLampSight(world);
     const relays = `${world.relays.length} / ${spec.relays}` + (spec.options.relayLamps ? `, ${spec.options.relayLamps} with a beam` : '');
     const best = bestStars(spec.code);
+    const palette = paletteFor(spec.code);
     const row = (term: string, value: string, cls = '') => `<dt>${term}</dt><dd class="${cls}">${value}</dd>`;
     this.el.querySelector('#maker-stats')!.innerHTML =
-      row('level', ci >= 0 ? `code ${spec.code} · campaign ${ci + 1}` : `code ${spec.code}`) +
+      row('level', `code ${spec.code}`) +
+      (ci >= 0
+        ? row('campaign', `this code is campaign level ${ci + 1} (tier ${tierLabel(tierOf(ci))}), so it plays at that tier` +
+            (unlocked(ci) ? '' : ' · not unlocked in the campaign yet'), 'campaign')
+        : '') +
       row('fairness', fair ? 'fair' : 'unfair: the Keeper sees too much', fair ? 'ok' : 'bad') +
       row('Relays placed', relays, world.relays.length >= spec.relays ? '' : 'bad') +
       row('your start', seen ? 'in the Keeper’s sight' : 'hidden', seen ? 'bad' : '') +
       row('hiding places', `${hidden} tiles (${MIN_HIDDEN}+ needed)`, hidden >= MIN_HIDDEN ? '' : 'bad') +
       row('highest ground', String(Math.max(...world.terrain.heights))) +
+      row('look', `${palette.name} · ${palette.weather}`) +
       row('moss', `${mossPatches(world)} patches`) +
       row('par', clock(spec.par)) +
       (best ? row('your best', `<span class="stars">${stars(best)}</span>`) : '') +

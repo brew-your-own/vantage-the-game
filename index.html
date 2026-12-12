@@ -51,9 +51,10 @@
       #menu button { font-family: monospace; background: #151a33; color: #e8ecff; border: 1px solid #3a4270; border-radius: 4px; cursor: pointer; padding: 6px 10px; }
       #menu button:hover:not(:disabled) { border-color: #ffd36a; }
       #menu button:disabled { opacity: 0.4; cursor: default; }
-      #menu .levels button { display: flex; flex-direction: column; align-items: center; gap: 2px; height: 56px; justify-content: center; }
+      #menu .levels button { display: flex; flex-direction: column; align-items: center; gap: 2px; height: 66px; justify-content: center; padding: 4px 2px; }
       #menu .levels button b { font-size: 18px; }
       #menu .levels button span { color: #ffd36a; font-size: 12px; }
+      #menu .levels button small { color: #7f88b0; font-size: 10px; white-space: nowrap; }
       #menu .levels button.current { border-color: #7fa0c8; }
       #menu input { font-family: monospace; background: #0b0e1f; color: #e8ecff; border: 1px solid #3a4270; border-radius: 4px; padding: 5px; }
       #menu .keys { color: #7f88b0; font-size: 12px; }
@@ -145,6 +146,7 @@
       #maker .note { color: #7f88b0; font-size: 12px; margin: 6px 0 12px; min-height: 1em; }
       #maker .note.bad, #maker .bad { color: #ff9a9a; }
       #maker .ok { color: #9ce8a8; }
+      #maker dd.campaign { color: #ffd36a; }
       #maker .maker-body { display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
       @media (max-width: 760px) { #maker .maker-body { grid-template-columns: 1fr; } }
       #maker .maker-side canvas { display: block; border-radius: 4px; background: #0b0e1f; }
@@ -159,6 +161,12 @@
       #maker .maker-stage { position: relative; height: clamp(420px, 62vh, 760px); border: 1px solid #3a4270; border-radius: 4px; overflow: hidden; background: #000; }
       #maker #maker-3d, #maker #maker-3d .stage { position: absolute; inset: 0; }
       #maker .maker-stage .hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: #7f88b0; }
+      #maker .maker-how { margin: 16px 0 4px; max-width: 760px; font-size: 13px; line-height: 1.5; color: #b8c0e8; }
+      #maker .maker-how summary { cursor: pointer; color: #c8d0ff; }
+      #maker .maker-how b { color: #e8ecff; }
+      #maker .maker-how ol { padding-left: 22px; margin: 8px 0; }
+      #maker .maker-how li { margin: 4px 0; }
+      #maker .maker-how p { margin: 8px 0; }
       #menu .tiers { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
       #menu .tiers button { padding: 4px 10px; font-size: 12px; }
       #menu .tiers button.on { border-color: #ffd36a; color: #ffd36a; }
@@ -178,7 +186,7 @@
       /* While the land rises, the menu waits (a key or click skips the opening). */
       body.title.intro #menu { opacity: 0; pointer-events: none; }
       body.title #menu .levels { grid-template-columns: repeat(10, 64px); margin: 8px 0; }
-      body.title #menu .levels button { height: 46px; }
+      body.title #menu .levels button { height: 58px; }
       body.title #menu p { margin: 5px; text-shadow: 0 0 4px #000; }
       @media (max-width: 760px) { body.title #menu .levels { grid-template-columns: repeat(5, 56px); } }
       #menu .credits { position: fixed; right: 14px; bottom: 10px; display: flex; gap: 14px; align-items: center; font-size: 12px; }
