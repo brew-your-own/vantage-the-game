@@ -886,6 +886,7 @@ function openMenu(): void {
   voice.stop();
   hideTaunt();
   menuOpen = true;
+  document.body.classList.add('menu-open');
   const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
   const tier = menuTier ?? defaultTier();
   const first = tier * LEVELS_PER_TIER;
@@ -905,9 +906,14 @@ function openMenu(): void {
   menuEl.innerHTML =
     (title ? '' : '<h1>VANTAGE</h1>') +
     '<p class="lead">Drain the Keeper’s Relays from above and close by. When its lamp goes dark, take its summit.</p>' +
+    '<p>' +
     (tutorialDone()
-      ? '<p><button id="start-tutorial">replay the tutorial</button></p>'
-      : '<p><button id="start-tutorial" class="primary">▶ new here? play the tutorial</button></p>') +
+      ? '<button id="start-tutorial">replay the tutorial</button>'
+      : '<button id="start-tutorial" class="primary">▶ new here? play the tutorial</button>') +
+    (document.fullscreenEnabled
+      ? ` <button id="toggle-fullscreen">fullscreen: ${document.fullscreenElement ? 'on' : 'off'}</button>`
+      : '') +
+    '</p>' +
     `<div class="tiers">${tierTabs}</div>` +
     `<p class="tier-note">${tierSummary(tier)}</p>` +
     `<div class="levels">${tiles}</div>` +
@@ -934,6 +940,7 @@ function openMenu(): void {
   menuEl.querySelector('#toggle-music')!.addEventListener('click', () => toggleMusic());
   menuEl.querySelector('#toggle-voice')!.addEventListener('click', () => toggleVoice());
   menuEl.querySelector('#keeper-lines')!.addEventListener('click', () => linesPanel.show());
+  menuEl.querySelector('#toggle-fullscreen')?.addEventListener('click', () => toggleFullscreen());
   const accessToggle = (id: string, change: () => void) =>
     menuEl.querySelector(id)!.addEventListener('click', () => {
       change();
@@ -1004,6 +1011,7 @@ const levelBrowser = new LevelBrowser(document.getElementById('browser')!, (s) =
 
 function closeMenu(): void {
   menuOpen = false;
+  document.body.classList.remove('menu-open');
   rebinding = null;
   menuEl.style.display = 'none';
   if (world) renderTutorial();
@@ -1031,6 +1039,43 @@ function controlsHtml(): string {
     '</details>'
   );
 }
+
+/** Fullscreen for the whole page. Browsers allow it only from a click, so it isn't kept between visits. */
+function toggleFullscreen(): void {
+  const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  done.catch(() => flash('fullscreen unavailable'));
+}
+
+/** Corner arrows pointing out (enter fullscreen) or in (leave it). */
+const FULLSCREEN_ICON = {
+  enter: '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/>',
+  exit: '<path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/>',
+};
+
+const fullscreenEl = document.getElementById('fullscreen') as HTMLButtonElement;
+document.body.classList.toggle('no-fullscreen', !document.fullscreenEnabled);
+fullscreenEl.addEventListener('click', () => {
+  toggleFullscreen();
+  fullscreenEl.blur(); // keeps Space and Enter for the game
+});
+
+/** The in-game button's icon and label follow the page's state. */
+function renderFullscreenButton(): void {
+  const on = !!document.fullscreenElement;
+  const label = on ? 'leave fullscreen' : 'fullscreen';
+  fullscreenEl.title = label;
+  fullscreenEl.setAttribute('aria-label', label);
+  fullscreenEl.innerHTML =
+    '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" ' +
+    `stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${on ? FULLSCREEN_ICON.exit : FULLSCREEN_ICON.enter}</svg>`;
+}
+renderFullscreenButton();
+
+// Esc or the browser can leave fullscreen too: keep both buttons in step.
+document.addEventListener('fullscreenchange', () => {
+  renderFullscreenButton();
+  if (menuOpen) openMenu();
+});
 
 function toggleMusic(): void {
   music.enabled = !music.enabled;
