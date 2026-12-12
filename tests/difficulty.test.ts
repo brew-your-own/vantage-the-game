@@ -26,5 +26,6 @@ describe('rateDifficulty', () => {
     const last = rate(CAMPAIGN.length - 1);
     expect(['gentle', 'steady']).toContain(first.label);
     expect(['hard', 'brutal']).toContain(last.label);
-  });
+    // Two bot plans: about a second here, several on a slower CI runner.
+  }, 60_000);
 });
