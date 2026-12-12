@@ -12,11 +12,13 @@ import {
   TIERS,
   TUTORIAL,
   campaignIndex,
+  specAt,
   specFor,
   starsFor,
   tierOf,
 } from './core/levels';
 import { LevelBrowser, tierLabel, tierSummary } from './levelBrowser';
+import { LevelMaker } from './levelMaker';
 import { isFairCode, randomFairCode } from './core/fair';
 import { STEPS, type TutorialSignal, advance, hatchTutorialMoth, tutorialHatchScale } from './tutorial';
 import { type LossCause, step } from './core/sim';
@@ -216,6 +218,7 @@ function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
   tutorial = asTutorial;
   spec = asTutorial ? TUTORIAL : (played ?? specFor(code));
   levelBrowser.hide();
+  levelMaker.hide();
   menuTier = null;
   const terrain = generateTerrain({ ...DEFAULT_TERRAIN, seed });
   setTitle(false);
@@ -260,6 +263,10 @@ function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
     url.searchParams.delete('tutorial');
     url.searchParams.set('level', String(seed));
   }
+  // A code played away from its usual tier (picked in the level maker) keeps its tier in the link.
+  const tier = TIERS.findIndex((t) => t.options === spec.options);
+  if (!asTutorial && spec.options !== specFor(code).options && tier >= 0) url.searchParams.set('tier', String(tier));
+  else url.searchParams.delete('tier');
   window.history.replaceState(null, '', url);
 }
 
@@ -859,14 +866,16 @@ function showWin(): void {
   const best = recordStars(seed, stars);
   const star = (on: boolean) => `<span class="${on ? 'on' : 'off'}">★</span>`;
   const i = campaignIndex(seed);
-  const next = i >= 0 && i + 1 < CAMPAIGN.length ? `level ${i + 2}` : 'a new level';
+  const next = i + 1 < CAMPAIGN.length ? `level ${i + 2}` : 'a new level';
+  // A free level (typed, linked or made) has no next level: back to the level maker instead.
+  const keys = i >= 0 ? `[Enter] ${next} · [R] replay · [M] title screen` : '[R] replay · [L] level maker · [M] title screen';
   endEl.innerHTML =
     `<h1 class="won">THE SUMMIT IS YOURS</h1>` +
     `<p class="stars">${star(true)}${star(world.player.energy >= ENERGY_STAR)}${star(world.time <= spec.par)}</p>` +
     `<p>${star(true)} took the summit · ${star(world.player.energy >= ENERGY_STAR)} ${ENERGY_STAR}+ energy left (${world.player.energy})` +
     ` · ${star(world.time <= spec.par)} within par (${clockText(world.time)} / ${clockText(spec.par)})</p>` +
     (best ? '<p>new best!</p>' : '') +
-    `<p>[Enter] ${next} · [R] replay · [M] title screen</p>`;
+    `<p>${keys}</p>`;
   endEl.style.display = 'flex';
 }
 
@@ -918,9 +927,7 @@ function openMenu(): void {
     `<p class="tier-note">${tierSummary(tier)}</p>` +
     `<div class="levels">${tiles}</div>` +
     `<p>${totalStars()} / ${CAMPAIGN.length * 3} stars · each level: win, keep ${ENERGY_STAR}+ energy, beat par</p>` +
-    '<form id="code-form"><label>level code <input id="code-input" inputmode="numeric" autocomplete="off" size="8"></label>' +
-    ' <button type="submit">play</button> <button type="button" id="random-level">random</button>' +
-    ' · <button type="button" id="browse-levels">browse levels</button></form>' +
+    '<p><button id="make-level">make a level</button> · <button id="browse-levels">browse levels</button></p>' +
     controlsHtml() +
     (title
       ? ''
@@ -962,12 +969,7 @@ function openMenu(): void {
   menuEl.querySelectorAll<HTMLButtonElement>('.levels button').forEach((b) => {
     b.addEventListener('click', () => loadLevel(Number(b.dataset.code)));
   });
-  menuEl.querySelector('#code-form')!.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const code = Number((menuEl.querySelector('#code-input') as HTMLInputElement).value.trim());
-    if (Number.isInteger(code) && code > 0) loadLevel(code);
-  });
-  menuEl.querySelector('#random-level')!.addEventListener('click', () => loadLevel(randomCode()));
+  menuEl.querySelector('#make-level')!.addEventListener('click', () => levelMaker.show());
   menuEl.querySelector('#browse-levels')!.addEventListener('click', () => levelBrowser.show());
   menuEl.querySelectorAll<HTMLButtonElement>('button[data-tier]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -1008,6 +1010,7 @@ function defaultTier(): number {
 }
 
 const levelBrowser = new LevelBrowser(document.getElementById('browser')!, (s) => loadLevel(s.code, false, s), () => seed);
+const levelMaker = new LevelMaker(document.getElementById('maker')!, (s) => loadLevel(s.code, false, s));
 
 function closeMenu(): void {
   menuOpen = false;
@@ -1148,6 +1151,10 @@ window.addEventListener('keydown', (e) => {
     sfx.play('click');
     return openMenu();
   }
+  if (levelMaker.open) {
+    if (e.key === 'Escape') levelMaker.hide();
+    return;
+  }
   if (e.repeat || e.target instanceof HTMLInputElement) return;
   const key = e.key.toLowerCase();
   if (moodPanel && actionFor(settings.keys, e.key) === 'musicPanel') {
@@ -1174,8 +1181,10 @@ window.addEventListener('keydown', (e) => {
   if (action === 'mute') return toggleMute();
   if (action === 'music') return toggleMusic();
   if (world.status === 'won') {
-    if (key === 'enter') loadLevel(tutorial ? CAMPAIGN[0].code : nextCode());
+    const free = !tutorial && campaignIndex(seed) < 0;
+    if (key === 'enter' && !free) loadLevel(tutorial ? CAMPAIGN[0].code : nextCode());
     else if (key === 'r') loadLevel(seed, tutorial, spec);
+    else if (key === 'l' && free) levelMaker.show(spec);
     return;
   }
   if (world.status === 'lost') {
@@ -1226,7 +1235,10 @@ const param = Number(query.get('level') ?? query.get('seed'));
 if (query.has('tutorial')) {
   loadLevel(TUTORIAL.code, true);
 } else if (Number.isInteger(param) && param > 0) {
-  loadLevel(param);
+  // A free code may come with the tier it was made at; campaign codes keep their own.
+  const tier = Number(query.get('tier') ?? NaN);
+  const atTier = Number.isInteger(tier) && TIERS[tier] && campaignIndex(param) < 0;
+  loadLevel(param, false, atTier ? specAt(param, tier) : undefined);
 } else {
   showTitle();
 }
@@ -1316,6 +1328,7 @@ if (import.meta.env.DEV) {
       return { t: introT, end: intro?.plan.lettersEnd };
     },
     showTitle,
+    showWin,
     mood: () => mood,
     settings,
     refresh,

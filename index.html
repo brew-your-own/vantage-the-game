@@ -127,6 +127,38 @@
       #viewer3d button:hover { border-color: #ffd36a; }
       #viewer3d .stage { flex: 1; min-height: 0; position: relative; }
       #viewer3d .stage canvas { position: absolute; inset: 0; }
+      /* The level maker: a code and a tier, then the level from above, in 3D, and its numbers. */
+      #maker { position: fixed; inset: 0; display: none; justify-content: center; align-items: flex-start; overflow-y: auto;
+               background: rgba(5,6,15,0.96); color: #e8ecff; padding: 20px 16px; box-sizing: border-box; }
+      #maker .box { max-width: 1180px; width: 100%; zoom: var(--text, 1); }
+      #maker h2 { color: #ffd36a; font-size: 18px; display: flex; align-items: center; margin: 0 0 10px; }
+      #maker h2 #maker-close { margin-left: auto; }
+      #maker button, #maker input { font-family: monospace; background: #151a33; color: #e8ecff; border: 1px solid #3a4270; border-radius: 4px; padding: 5px 10px; }
+      #maker input { background: #0b0e1f; }
+      #maker button { cursor: pointer; }
+      #maker button:hover:not(:disabled) { border-color: #ffd36a; }
+      #maker button:disabled { opacity: 0.4; cursor: default; }
+      #maker button.primary { background: #3a3010; border-color: #ffd36a; color: #ffe9a8; font-size: 15px; padding: 8px 18px; }
+      #maker .tiers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      #maker .tiers button { padding: 4px 10px; font-size: 12px; }
+      #maker .tiers button.on { border-color: #ffd36a; color: #ffd36a; }
+      #maker .note { color: #7f88b0; font-size: 12px; margin: 6px 0 12px; min-height: 1em; }
+      #maker .note.bad, #maker .bad { color: #ff9a9a; }
+      #maker .ok { color: #9ce8a8; }
+      #maker .maker-body { display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
+      @media (max-width: 760px) { #maker .maker-body { grid-template-columns: 1fr; } }
+      #maker .maker-side canvas { display: block; border-radius: 4px; background: #0b0e1f; }
+      #maker .legend { color: #9aa4d0; font-size: 12px; margin: 6px 0; display: flex; gap: 6px; align-items: center; }
+      #maker .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-left: 4px; }
+      #maker .legend .k { background: #ff5040; } #maker .legend .r { background: #ffd36a; }
+      #maker .legend .w { background: #fff; } #maker .legend .m { background: #9ce870; }
+      #maker dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; margin: 10px 0; }
+      #maker dt { color: #7f88b0; }
+      #maker dd { margin: 0; color: #e8ecff; }
+      #maker .stars { color: #ffd36a; }
+      #maker .maker-stage { position: relative; height: clamp(420px, 62vh, 760px); border: 1px solid #3a4270; border-radius: 4px; overflow: hidden; background: #000; }
+      #maker #maker-3d, #maker #maker-3d .stage { position: absolute; inset: 0; }
+      #maker .maker-stage .hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: #7f88b0; }
       #menu .tiers { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
       #menu .tiers button { padding: 4px 10px; font-size: 12px; }
       #menu .tiers button.on { border-color: #ffd36a; color: #ffd36a; }
@@ -173,8 +205,9 @@
     <div id="menu"></div>
     <div id="lines"></div>
     <div id="browser"></div>
+    <div id="maker"></div>
     <div id="viewer3d"></div>
-    <script type="module" src="/src/main.ts"></script>
     <button id="fullscreen" type="button"></button>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

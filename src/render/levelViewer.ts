@@ -20,12 +20,15 @@ import { buildTerrainGeometry } from './terrainMesh';
 import { createTerrainMaterial } from './terrainShading';
 import { RelayArcs } from './relayArcs';
 
-type Layer = 'sight' | 'view' | 'reach';
+export type Layer = 'sight' | 'view' | 'reach';
 
 /**
- * Dev tool: a level in 3D, to look at in detail without playing it. Orbit freely (drag to
- * turn, right-drag to pan, wheel to zoom), overlay the Keeper's sight, the view from the
- * Wisp's start or where each Relay can be drained from, and set the beam turning.
+ * A level in 3D, to look at in detail without playing it. Orbit freely (drag to turn,
+ * right-drag to pan, wheel to zoom) and overlay the Keeper's sight, the view from the Wisp's
+ * start or where each Relay can be drained from.
+ * Full screen (the dev tool), it has a bar of layers, camera shots and the beam turning.
+ * Embedded (the level maker), it is only the stage, inside its element, with the beam turning;
+ * its owner sets the layers.
  * The game behind is left untouched: the viewer has its own scene and renderer.
  */
 export class LevelViewer {
@@ -52,10 +55,15 @@ export class LevelViewer {
   private readonly stage: HTMLElement;
   private readonly bar: HTMLElement;
 
+  private readonly embedded: boolean;
+
   constructor(
     private readonly el: HTMLElement,
     private readonly play: (spec: LevelSpec) => void,
+    opts: { embedded?: boolean } = {},
   ) {
+    this.embedded = opts.embedded ?? false;
+    this.spin = this.embedded;
     el.innerHTML = '<div class="bar"></div><div class="stage"></div>';
     this.bar = el.querySelector('.bar')!;
     this.stage = el.querySelector('.stage')!;
@@ -66,7 +74,7 @@ export class LevelViewer {
   }
 
   show(spec: LevelSpec, label: string): void {
-    this.el.style.display = 'flex';
+    if (!this.embedded) this.el.style.display = 'flex';
     this.spec = spec;
     if (!this.view) this.createScene();
     const view = this.view!;
@@ -97,7 +105,8 @@ export class LevelViewer {
     this.overlays.sight.update(world.terrain, keeperSightTiles(world));
     this.overlays.view.update(world.terrain, visibleCells(world.terrain, eye, occludersOf(world), world.player.cell));
     this.overlays.reach.update(world.terrain, this.reachTiles(world));
-    this.renderBar(label);
+    if (this.embedded) for (const o of Object.values(this.overlays)) o.mesh.visible = false;
+    else this.renderBar(label);
     this.camera('overview');
     this.last = performance.now();
     cancelAnimationFrame(this.frame);
@@ -106,7 +115,12 @@ export class LevelViewer {
 
   hide(): void {
     cancelAnimationFrame(this.frame);
-    this.el.style.display = 'none';
+    if (!this.embedded) this.el.style.display = 'none';
+  }
+
+  /** Shows or hides an overlay (embedded use; the full-screen bar has its own checkboxes). */
+  setLayer(layer: Layer, on: boolean): void {
+    this.overlays[layer].mesh.visible = on;
   }
 
   private createScene(): void {
@@ -116,6 +130,8 @@ export class LevelViewer {
     this.orbit = new OrbitControls(view.camera, view.renderer.domElement);
     this.orbit.enableDamping = true;
     this.view = view;
+    // Embedded, the stage follows its page's layout, not only the window.
+    if (this.embedded) new ResizeObserver(() => view.resize()).observe(this.stage);
   }
 
   /** Tiles from where at least one Relay is within draining reach (height aside). */

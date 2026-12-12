@@ -42,7 +42,7 @@ sight), with your stars; click one you've unlocked to play it.
 | P | pause |
 | U / J | all sound / music on or off |
 | N | random new level (always a fair one) |
-| M | menu: levels by tier, level browser, level code, settings, key remapping |
+| M | menu: levels by tier, level maker (any level code, previewed), level browser, settings, key remapping |
 
 All game keys can be remapped in the menu. Progress and settings are saved in the browser.
 Under controls & settings there are also a colour-blind mode, reduced motion (on by default
