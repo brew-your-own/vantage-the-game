@@ -1,7 +1,8 @@
 import { keeperSightTiles, playerInLampSight } from './keeper';
+import type { Dials } from './levelCode';
+import { buildWorld } from './levels';
 import { Rng } from './rng';
-import { DEFAULT_TERRAIN, generateTerrain } from './terrain';
-import { type World, type WorldOptions, createWorld } from './world';
+import type { World, WorldOptions } from './world';
 
 /** Tiles out of the Keeper's sight a fair level must offer (Keeper and Relays excluded). */
 export const MIN_HIDDEN = 20;
@@ -25,23 +26,23 @@ export function isFairWorld(world: World, relays: number): boolean {
   return world.relays.length >= relays && !playerInLampSight(world) && hiddenTiles(world) >= MIN_HIDDEN;
 }
 
-export function isFairCode(code: number, options: WorldOptions): boolean {
-  const terrain = generateTerrain({ ...DEFAULT_TERRAIN, seed: code });
-  return isFairWorld(createWorld(terrain, code, options), options.relays);
+export function isFairCode(code: number, options: WorldOptions, dials?: Dials): boolean {
+  return isFairWorld(buildWorld({ code, options, dials }), options.relays);
 }
 
 /** Largest level code handed out at random. */
 export const MAX_RANDOM_CODE = 999_999;
 
 /**
- * A random fair level code. `random` gives numbers in [0, 1) (Math.random in the game, a
- * seeded Rng in tests). Gives up after `tries` rolls and returns the last code.
+ * A random fair level code (its seed: the dials stay as given). `random` gives numbers in
+ * [0, 1) (Math.random in the game, a seeded Rng in tests). Gives up after `tries` rolls and
+ * returns the last code.
  */
-export function randomFairCode(options: WorldOptions, random: () => number, tries = 60): number {
+export function randomFairCode(options: WorldOptions, random: () => number, tries = 60, dials?: Dials): number {
   let code = 1;
   for (let i = 0; i < tries; i++) {
     code = 1 + Math.floor(random() * MAX_RANDOM_CODE);
-    if (isFairCode(code, options)) return code;
+    if (isFairCode(code, options, dials)) return code;
   }
   return code;
 }

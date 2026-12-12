@@ -23,9 +23,9 @@ lamp out, then transfer onto the Keeper's plinth to win.
 
 The campaign has 50 levels in five tiers of ten (Foothills, Uplands, Ridges, Crags, Peaks).
 Each tier is a step harder than the last: more Relays to drain from closer, less moss, a
-faster, harsher beam and more Moths. From Crags on, one Relay carries a teal beam of its
-own: short, slow and weak, it sweeps past instead of holding you, and it goes out when you
-drain its Relay. **Browse levels**, in the menu, shows every level as a
+faster, harsher beam and more Moths. Past Foothills, Relays carry teal beams of their
+own: one in Uplands, one more each tier, four in Peaks. Short, slow and weak, a Relay's beam
+sweeps past instead of holding you, and it goes out when you drain its Relay. **Browse levels**, in the menu, shows every level as a
 map from above (the Keeper, its Relays, your start, moss, and optionally the Keeper's
 sight), with your stars; click one you've unlocked to play it.
 
@@ -42,7 +42,7 @@ sight), with your stars; click one you've unlocked to play it.
 | P | pause |
 | U / J | all sound / music on or off |
 | N | random new level (always a fair one) |
-| M | menu: levels by tier, level maker (any level code, previewed), level browser, settings, key remapping |
+| M | menu: levels by tier, level maker (any level code, or dials to shape one), level browser, settings, key remapping |
 
 All game keys can be remapped in the menu. Progress and settings are saved in the browser.
 Under controls & settings there are also a colour-blind mode, reduced motion (on by default

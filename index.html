@@ -109,25 +109,15 @@
       #browser .card .cap { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; font-size: 12px; }
       #browser .card .cap b { font-size: 15px; }
       #browser .card .stars { color: #ffd36a; }
+      #browser .card .code { width: 100%; color: #7f88b0; font-size: 11px; }
       #browser .card.current { border-color: #7fa0c8; }
       #browser .card.locked { opacity: 0.45; cursor: default; }
       #browser .card.locked .stars { color: #7f88b0; }
       #browser .card small { width: 100%; color: #9aa4d0; font-size: 11px; line-height: 1.4; }
       #browser .ok { color: #9ce8a8; } #browser .bad { color: #ff9a9a; }
-      #browser .bot { width: 100%; font-size: 11px; }
       #browser .excard { display: flex; flex-direction: column; gap: 4px; }
       #browser .excard > div { text-align: center; }
       #browser .explore { margin: 10px 0 4px; }
-      #viewer3d { position: fixed; inset: 0; display: none; flex-direction: column; background: #000; color: #e8ecff; z-index: 5; }
-      #viewer3d .bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 12px; font-size: 12px;
-                       background: rgba(10,12,24,0.95); border-bottom: 1px solid #3a4270; }
-      #viewer3d .bar b { color: #ffd36a; font-size: 14px; }
-      #viewer3d .bar .stats { color: #9aa4d0; }
-      #viewer3d .bar .cams { display: flex; gap: 4px; margin-left: auto; }
-      #viewer3d button { font-family: monospace; background: #151a33; color: #e8ecff; border: 1px solid #3a4270; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
-      #viewer3d button:hover { border-color: #ffd36a; }
-      #viewer3d .stage { flex: 1; min-height: 0; position: relative; }
-      #viewer3d .stage canvas { position: absolute; inset: 0; }
       /* The level maker: a code and a tier, then the level from above, in 3D, and its numbers. */
       #maker { position: fixed; inset: 0; display: none; justify-content: center; align-items: flex-start; overflow-y: auto;
                background: rgba(5,6,15,0.96); color: #e8ecff; padding: 20px 16px; box-sizing: border-box; }
@@ -159,8 +149,19 @@
       #maker dd { margin: 0; color: #e8ecff; }
       #maker .stars { color: #ffd36a; }
       #maker .maker-stage { position: relative; height: clamp(420px, 62vh, 760px); border: 1px solid #3a4270; border-radius: 4px; overflow: hidden; background: #000; }
-      #maker #maker-3d, #maker #maker-3d .stage { position: absolute; inset: 0; }
+      #maker #maker-3d { position: absolute; inset: 0; }
       #maker .maker-stage .hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: #7f88b0; }
+      #maker .maker-dials { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 4px 24px; margin: 0 0 14px; font-size: 12px; }
+      #maker .dial { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+      #maker .dial-name { width: 118px; flex: none; color: #b8c0e8; }
+      #maker .dial-name b { color: #ffd36a; }
+      #maker .dial input[type=range] { flex: 1; min-width: 80px; padding: 0; border: none; background: none; accent-color: #ffd36a; }
+      #maker .dial input[type=range]:disabled { opacity: 0.35; }
+      #maker .dial-value { width: 150px; flex: none; color: #e8ecff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #maker .dial .rolled { color: #7f88b0; white-space: nowrap; }
+      #maker .dial input[type=checkbox] { padding: 0; }
+      #maker select { font-family: monospace; background: #151a33; color: #e8ecff; border: 1px solid #3a4270; border-radius: 4px; padding: 4px 6px; }
+      #maker code { color: #ffd36a; }
       #maker .maker-how { margin: 16px 0 4px; max-width: 760px; font-size: 13px; line-height: 1.5; color: #b8c0e8; }
       #maker .maker-how summary { cursor: pointer; color: #c8d0ff; }
       #maker .maker-how b { color: #e8ecff; }
@@ -214,7 +215,6 @@
     <div id="lines"></div>
     <div id="browser"></div>
     <div id="maker"></div>
-    <div id="viewer3d"></div>
     <button id="fullscreen" type="button"></button>
     <script type="module" src="/src/main.ts"></script>
   </body>

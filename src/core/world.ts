@@ -198,6 +198,8 @@ export interface WorldOptions {
   startEnergy?: number;
   /** Where the Keeper stands (the title screen places it). Default: picked from the terrain. */
   keeperCell?: number;
+  /** Which hilltop the Keeper takes, 0 (lowest) to KEEPER_SUMMIT (highest, the default). */
+  keeperHeight?: number;
   /** How many Relays carry a lamp of their own (RELAY_LAMP). Default 0. */
   relayLamps?: number;
 }
@@ -239,7 +241,7 @@ export const MOSS_DENSITY = 0.1;
 
 export function createWorld(terrain: Terrain, seed: number, options: WorldOptions = DEFAULT_OPTIONS): World {
   const stacks: Entity[][] = terrain.grid.cells.map(() => []);
-  const keeperCell = options.keeperCell ?? pickKeeperCell(terrain, seed);
+  const keeperCell = options.keeperCell ?? pickKeeperCell(terrain, seed, options.keeperHeight);
   const startCell = pickStartCell(terrain, seed, keeperCell);
   const rng = new Rng((seed ^ 0x3c6ef372) >>> 0);
   let yaw = rng.range(0, Math.PI * 2);

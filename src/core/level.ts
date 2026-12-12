@@ -8,18 +8,38 @@ import { segmentClear } from './visibility';
 /** Fraction of the map radius within which the Keeper is placed, so its beam sweeps the land. */
 const KEEPER_ZONE = 0.6;
 
+/** Highest Keeper height (the level code's k dial): the highest summit, as without the dial. */
+export const KEEPER_SUMMIT = 4;
+
 /**
- * The Keeper stands on the highest tile within the inner part of the map
- * (ties broken by seed), so its beam covers land in every direction.
+ * The Keeper stands on a hilltop within the inner part of the map (ties broken by seed), so
+ * its beam covers land in every direction. `height` (0 to KEEPER_SUMMIT) picks which: the
+ * highest summit at KEEPER_SUMMIT, the lowest hilltop at 0, the ones between spread evenly
+ * over the hilltops' heights. A hilltop is a tile no neighbour rises above, in the upper half
+ * of the inner land (so never a bump in a valley).
  */
-export function pickKeeperCell(terrain: Terrain, seed: number): number {
+export function pickKeeperCell(terrain: Terrain, seed: number, height = KEEPER_SUMMIT): number {
   const { grid, heights } = terrain;
   const zone: number[] = [];
   grid.cells.forEach((c, i) => {
     if (hexDistance(c, { q: 0, r: 0 }) <= grid.radius * KEEPER_ZONE) zone.push(i);
   });
+  const rng = new Rng(seed ^ 0x7ee9e7);
   const max = Math.max(...zone.map((i) => heights[i]));
-  return new Rng(seed ^ 0x7ee9e7).pick(zone.filter((i) => heights[i] === max));
+  if (height >= KEEPER_SUMMIT) return rng.pick(zone.filter((i) => heights[i] === max));
+  const hilltop = (i: number) => {
+    for (let d = 0; d < 6; d++) {
+      const j = grid.neighbor(i, d);
+      if (j >= 0 && heights[j] > heights[i]) return false;
+    }
+    return true;
+  };
+  const sorted = zone.map((i) => heights[i]).sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const tops = zone.filter((i) => heights[i] >= median && hilltop(i));
+  const levels = [...new Set(tops.map((i) => heights[i]))].sort((a, b) => b - a);
+  const level = levels[Math.round(((KEEPER_SUMMIT - height) / KEEPER_SUMMIT) * (levels.length - 1))];
+  return rng.pick(tops.filter((i) => heights[i] === level));
 }
 
 /** World position of the Keeper's lamp. */

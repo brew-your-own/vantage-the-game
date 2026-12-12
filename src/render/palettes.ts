@@ -1,4 +1,4 @@
-import { hashString } from '../core/rng';
+import { rolledPalette } from '../core/levelCode';
 
 /** The weather over a level, one kind per palette (see weather.ts). */
 export type WeatherKind = 'snow' | 'rain' | 'embers' | 'spores' | 'fireflies' | 'sand' | 'plankton' | 'glimmer';
@@ -86,7 +86,7 @@ export const PALETTES: readonly LevelPalette[] = [
   },
 ];
 
-/** The palette for a level code: always the same for a code, spread over the set. */
-export function paletteFor(code: number): LevelPalette {
-  return PALETTES[hashString(`palette:${code}`) % PALETTES.length];
+/** A level's palette: the one its p dial names (1-based), else the one its seed rolls. */
+export function paletteFor(code: number, dial?: number): LevelPalette {
+  return PALETTES[dial === undefined ? rolledPalette(code) : dial - 1];
 }

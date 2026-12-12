@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type ActionResult, type Intent, SCATTER_COST, applyIntent, inRelayReach, occludersOf } from './core/actions';
 import { cellTop } from './core/surface';
-import { DEFAULT_TERRAIN, generateTerrain } from './core/terrain';
 import { beamEta, keeperSightTiles, lampEta, lampVisibleTiles, playerLit, playerLitBy } from './core/keeper';
 import {
   CAMPAIGN,
@@ -11,15 +10,18 @@ import {
   type LevelSpec,
   TIERS,
   TUTORIAL,
-  campaignIndex,
-  specAt,
+  buildWorld,
+  campaignIndexOf,
+  levelCodeOf,
   specFor,
+  specFromCode,
   starsFor,
   tierOf,
 } from './core/levels';
 import { LevelBrowser, tierLabel, tierSummary } from './levelBrowser';
 import { LevelMaker } from './levelMaker';
-import { isFairCode, randomFairCode } from './core/fair';
+import { isFairWorld, randomFairCode } from './core/fair';
+import { parseLevelCode } from './core/levelCode';
 import { STEPS, type TutorialSignal, advance, hatchTutorialMoth, tutorialHatchScale } from './tutorial';
 import { type LossCause, step } from './core/sim';
 import { castRay, visibleCells } from './core/visibility';
@@ -220,9 +222,8 @@ function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
   levelBrowser.hide();
   levelMaker.hide();
   menuTier = null;
-  const terrain = generateTerrain({ ...DEFAULT_TERRAIN, seed });
   setTitle(false);
-  showWorld(createWorld(terrain, seed, spec.options), paletteFor(code));
+  showWorld(buildWorld(spec), paletteFor(code, spec.dials?.p));
   // Every level starts in the Wisp's eyes, even if the last one ended in orbit view.
   if (mode !== 'first-person') setMode('first-person');
   endEl.style.display = 'none';
@@ -243,12 +244,12 @@ function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
   lastYaw = look.yaw;
   renderTutorial();
   // Typed or linked codes may be harsh; random ones never are.
-  if (!asTutorial && campaignIndex(code) < 0 && !isFairCode(code, spec.options)) {
+  if (!asTutorial && campaignIndexOf(spec) < 0 && !isFairWorld(world, spec.relays)) {
     flash('a harsh level: the Keeper sees most of this land', true);
     messageTimer = 4;
   }
   // The first level of each tier announces the step up.
-  const ci = asTutorial ? -1 : campaignIndex(code);
+  const ci = currentCampaignIndex();
   if (ci > 0 && ci % LEVELS_PER_TIER === 0) {
     flash(`tier ${tierLabel(tierOf(ci))}: ${tierSummary(tierOf(ci))}`);
     messageTimer = 5;
@@ -261,12 +262,10 @@ function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
     url.searchParams.set('tutorial', '');
   } else {
     url.searchParams.delete('tutorial');
-    url.searchParams.set('level', String(seed));
+    // The full level code: its dials (tier included) travel with it.
+    url.searchParams.set('level', levelCodeOf(spec));
   }
-  // A code played away from its usual tier (picked in the level maker) keeps its tier in the link.
-  const tier = TIERS.findIndex((t) => t.options === spec.options);
-  if (!asTutorial && spec.options !== specFor(code).options && tier >= 0) url.searchParams.set('tier', String(tier));
-  else url.searchParams.delete('tier');
+  url.searchParams.delete('tier');
   window.history.replaceState(null, '', url);
 }
 
@@ -762,8 +761,13 @@ function simulate(dt: number): void {
 
 function levelLabel(): string {
   if (tutorial) return 'tutorial';
-  const i = campaignIndex(seed);
-  return i >= 0 ? `level ${i + 1}/${CAMPAIGN.length} · code ${seed}` : `level code ${seed}`;
+  const i = currentCampaignIndex();
+  return i >= 0 ? `level ${i + 1}/${CAMPAIGN.length} · code ${seed}` : `level code ${levelCodeOf(spec)}`;
+}
+
+/** The campaign index of the level being played: -1 for the tutorial, a free level, or none yet. */
+function currentCampaignIndex(): number {
+  return tutorial || !spec ? -1 : campaignIndexOf(spec);
 }
 
 const clockText = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -855,7 +859,7 @@ function showEnd(cause: LossCause): void {
 }
 
 function nextCode(): number {
-  const i = campaignIndex(seed);
+  const i = currentCampaignIndex();
   return i >= 0 && i + 1 < CAMPAIGN.length ? CAMPAIGN[i + 1].code : randomCode();
 }
 
@@ -863,9 +867,9 @@ function showWin(): void {
   document.exitPointerLock();
   if (tutorial) return showTutorialDone();
   const stars = starsFor(world, spec);
-  const best = recordStars(seed, stars);
+  const best = recordStars(levelCodeOf(spec), stars);
   const star = (on: boolean) => `<span class="${on ? 'on' : 'off'}">★</span>`;
-  const i = campaignIndex(seed);
+  const i = currentCampaignIndex();
   const next = i + 1 < CAMPAIGN.length ? `level ${i + 2}` : 'a new level';
   // A free level (typed, linked or made) has no next level: back to the level maker instead.
   const keys = i >= 0 ? `[Enter] ${next} · [R] replay · [M] title screen` : '[R] replay · [L] level maker · [M] title screen';
@@ -906,7 +910,7 @@ function openMenu(): void {
       const label =
         `<b>${i + 1}</b><span>${open ? stars(bestStars(s.code)) : 'locked'}</span>` + `<small>code ${s.code}</small>`;
       return (
-        `<button data-code="${s.code}" ${open ? '' : 'disabled'} class="${s.code === seed ? 'current' : ''}" ` +
+        `<button data-code="${s.code}" ${open ? '' : 'disabled'} class="${i === currentCampaignIndex() ? 'current' : ''}" ` +
         `title="level ${i + 1} · level code ${s.code}">${label}</button>`
       );
     })
@@ -1004,8 +1008,8 @@ let menuTier: number | null = null;
 
 /** The tier of the level being played, else of the furthest unlocked level. */
 function defaultTier(): number {
-  const i = campaignIndex(seed);
-  if (i >= 0 && !tutorial) return tierOf(i);
+  const i = currentCampaignIndex();
+  if (i >= 0) return tierOf(i);
   let last = 0;
   CAMPAIGN.forEach((_, j) => {
     if (unlocked(j)) last = j;
@@ -1013,7 +1017,12 @@ function defaultTier(): number {
   return tierOf(last);
 }
 
-const levelBrowser = new LevelBrowser(document.getElementById('browser')!, (s) => loadLevel(s.code, false, s), () => seed);
+const levelBrowser = new LevelBrowser(
+  document.getElementById('browser')!,
+  (s) => loadLevel(s.code, false, s),
+  () => seed,
+  (s) => levelMaker.show(s),
+);
 const levelMaker = new LevelMaker(document.getElementById('maker')!, (s) => loadLevel(s.code, false, s));
 
 function closeMenu(): void {
@@ -1170,7 +1179,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (levelBrowser.open) {
-    if (key === 'escape') levelBrowser.escape();
+    if (key === 'escape') levelBrowser.hide();
     return;
   }
   if (menuOpen) {
@@ -1185,7 +1194,7 @@ window.addEventListener('keydown', (e) => {
   if (action === 'mute') return toggleMute();
   if (action === 'music') return toggleMusic();
   if (world.status === 'won') {
-    const free = !tutorial && campaignIndex(seed) < 0;
+    const free = !tutorial && currentCampaignIndex() < 0;
     if (key === 'enter' && !free) loadLevel(tutorial ? CAMPAIGN[0].code : nextCode());
     else if (key === 'r') loadLevel(seed, tutorial, spec);
     else if (key === 'l' && free) levelMaker.show(spec);
@@ -1235,14 +1244,16 @@ canvas.addEventListener('mousedown', (e) => {
 });
 
 const query = new URLSearchParams(window.location.search);
-const param = Number(query.get('level') ?? query.get('seed'));
+const linked = parseLevelCode(query.get('level') ?? query.get('seed') ?? '');
 if (query.has('tutorial')) {
   loadLevel(TUTORIAL.code, true);
-} else if (Number.isInteger(param) && param > 0) {
-  // A free code may come with the tier it was made at; campaign codes keep their own.
+} else if (linked.ok) {
+  // Links from v1.5.1 carry the tier apart (&tier=, 0-based); codes now carry it as the s dial.
+  const { seed: code, dials } = linked.code;
   const tier = Number(query.get('tier') ?? NaN);
-  const atTier = Number.isInteger(tier) && TIERS[tier] && campaignIndex(param) < 0;
-  loadLevel(param, false, atTier ? specAt(param, tier) : undefined);
+  const campaignCode = CAMPAIGN.some((c) => c.code === code);
+  if (dials.s === undefined && Number.isInteger(tier) && TIERS[tier] && !campaignCode) dials.s = tier + 1;
+  loadLevel(code, false, specFromCode({ seed: code, dials }));
 } else {
   showTitle();
 }

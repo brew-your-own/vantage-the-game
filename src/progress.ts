@@ -17,12 +17,13 @@ function load(): Progress {
 
 let progress = load();
 
-export function bestStars(code: number): number {
+/** Best stars for a level, by its canonical level code (a bare campaign code is just its number). */
+export function bestStars(code: number | string): number {
   return progress[String(code)] ?? 0;
 }
 
 /** Records a result; returns true when it beat the previous best. */
-export function recordStars(code: number, stars: number): boolean {
+export function recordStars(code: number | string, stars: number): boolean {
   if (stars <= bestStars(code)) return false;
   progress = { ...progress, [String(code)]: stars };
   try {

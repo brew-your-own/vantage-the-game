@@ -23,11 +23,22 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
   can hold objects. Tiles are joined by bevel strips, which become **slopes** where
   neighbouring heights differ (at most 2 levels apart). Slopes can't hold objects, but they
   do block line of sight.
-- Every level is generated from a **level code**, a number such as `42` (later perhaps a
-  friendlier form like `K7Q-204`), via `?level=42` in the URL. Internally it seeds the random
-  generator. Player-facing text always says "level code", never "seed", so it can't be
-  confused with the Seed object. A level is identified by its code,
-  so levels are reproducible and shareable.
+- Every level is generated from a **level code**, via `?level=…` in the URL: a number such
+  as `42`, which seeds the random generator, maybe followed by a dash and **dials** that
+  shape what it grows, one letter and one digit each (`372120-h2k1s4`, `src/core/levelCode.ts`):
+  **c** cliffs (biggest step between neighbours, 1–4, usually 2), **e** island edge (0 a rim
+  of hills … 4 low shores, usually 2), **h** hill size (0–9, rolled from the seed unless set),
+  **k** Keeper height (0 the lowest hilltop in the upper half of the inner land … 4 the highest
+  summit, the usual), **p** palette (1–8, rolled unless set), **r** relief (0–9, rolled unless
+  set), **s** tier (1–5, usually the code's own: its campaign tier, else II), **t** terraces
+  (plateau passes, 0–4, usually 2). The generator always makes its random draws in the same
+  order and a dial only overrides one, so moving a dial reshapes the same island; a code
+  without dials builds exactly the level it always did (tests/levelFingerprints.test.ts).
+  Each level has one spelling: dials alphabetical, none at the value it would have anyway.
+  Stars are kept by that code; a campaign level is its bare number, and the same number with
+  dials is a level of its own. Player-facing text says "level code", and "seed" only for its
+  number part in the level maker's explanation, never near the Seed object. A level is
+  identified by its code, so levels are reproducible and shareable.
 
 ### Energy (always conserved, no free energy)
 | Object        | Energy | Notes                                                    |
@@ -66,7 +77,8 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
   holds what it finds, whether its light hatches Moths, and what powers it (the Keeper, or
   one Relay, which puts it out when drained). Each lamp turns, holds and drains on its own
   clock; the world-level checks (lit, beam ETA, the Keeper's sight) combine all of them.
-- **Relay lamps** (tiers IV–V, `relayLamps` in the tier options: 1 in Crags and in Peaks): a
+- **Relay lamps** (tiers II–V, `relayLamps` in the tier options: 1 in Uplands, one more each
+  tier, 4 in Peaks; none in Foothills): a
   teal beam on some Relays (RELAY_LAMP in constants.ts): reach 6 tiles, 60% of the
   Keeper's width and speed, half its drain, never holds, never hatches Moths, and goes out
   with its Relay. Which Relays carry one (level.ts, pickLampRelays): never one that would
@@ -110,15 +122,17 @@ spread across the map. Drain every Relay, the lamp goes dark, and the summit is 
   (scripts/curate.ts) keeps the published levels in place (stars follow the codes) and
   fills the rest with codes that are fair at their tier and that the playtest bot wins
   there, ordered within a tier by the bot's time. Any other level code is a free level, at
-  tier II unless the level maker picks another (any tier up to the furthest unlocked, all of
-  them in dev builds; the link keeps it as `&tier=`). The menu (M) shows the levels by tier,
-  stars, the level maker and the level browser. The level maker takes a code or rolls a
-  random fair one, and shows the level from above and in 3D, its fairness numbers and a
-  difficulty estimate (tier + the planning bot's climbs, run in a Web Worker) before you play
-  it; campaign codes keep their own tier. Winning a free level offers [R] replay and [L] back
-  to the level maker (no next level), where campaign levels and the tutorial offer [Enter] next. The level browser shows every level as a map from
-  above, with a dev-only explorer that flips through any codes with their fairness numbers
-  and runs the bot on demand.
+  tier II unless its s dial says otherwise (links from v1.5.1 with `&tier=` still open at that
+  tier). The menu (M) shows the levels by tier with their codes, stars, the level maker and
+  the level browser. The level maker works both ways: type a code to see its level, or turn
+  the dials and tier tabs (any tier up to the furthest unlocked, all of them in dev builds)
+  to get the code. Random rolls a fair seed and keeps the dials. It shows the level from
+  above and in 3D, its fairness numbers and a difficulty estimate (tier + the planning bot's
+  climbs, run in a Web Worker) before you play it. Winning a free level offers [R] replay and [L] back
+  to the level maker (no next level), where campaign levels and the tutorial offer [Enter] next. The level browser shows every level as a map from above with its code and a button that opens it in the level maker,
+  plus a dev-only explorer that flips through any codes, twenty at a time, marked fair or
+  unfair with their fairness numbers. The playtest bot runs only from the command line
+  (`npm run playtest`, `npm run curate`), and as the level maker's difficulty estimate.
 - **Balance**: `npm run balance` runs an idle Wisp on every campaign level for two minutes.
   With hatchRate 0.05 it loses about 3 energy to Moths, and no idle Wisp dies in that time.
 
@@ -269,6 +283,7 @@ src/
     constants.ts        # world sizes, beam, Spire, ecology and Relay-lamp tuning
     world.ts            # the World: entities and stacks, player, Keeper, lamps, Relays, Moths
     level.ts            # placement: Keeper, start tile, Relays, which Relays carry lamps
+    levelCode.ts        # level codes: seed + dials, parsing, canonical spelling, land from a code
     levels.ts           # the campaign: tiers, level specs, par, stars, the tutorial's spec
     campaignData.ts     # the curated level codes (generated by npm run curate)
     fair.ts             # fairness checks for random codes (hidden start, hiding tiles)
@@ -300,7 +315,7 @@ src/
     overlays.ts         # sight overlays (V, K), target highlight, Wisp marker
     mosaic.ts           # stained-glass prisms and trim
     titleIntro.ts       # the title screen's opening
-    levelViewer.ts      # 3D level viewer: full screen (dev), or embedded in the level maker
+    levelViewer.ts      # the level maker's 3D view of a level
     levelMap.ts         # top-down 2D map of a level (level browser and level maker)
     access.ts           # reduced motion and colour-blind switches the renderers read
   input/
@@ -321,8 +336,8 @@ src/
       music.ts          # schedules bars ahead on the audio clock, layer levels, stingers
       moodPanel.ts      # dev-only panel: sliders to fake each mood signal
   tutorial.ts           # the tutorial's steps, each completed by a game event
-  levelBrowser.ts       # level browser (from the menu): codes by tier with their maps;
-                        #   in dev builds also the 3D viewer
+  levelBrowser.ts       # level browser (from the menu): levels by tier with their maps and
+                        #   codes, each with a button to open it in the level maker
   levelMaker.ts         # level maker (from the menu): a code and a tier, looked over in
                         #   2D and 3D with its numbers, then played
   difficultyWorker.ts   # Web Worker: runs the planning bot for the level maker
@@ -333,6 +348,8 @@ src/
                         #   the HUD, menus and end screens (plain DOM in index.html)
 scripts/                # Node tools (npm run …), using src/core directly
   curate.ts             # picks the campaign levels per tier → campaignData.ts
+  levelFingerprints.ts  # fingerprints of levels as built today (tests/fixtures), for the
+                        #   test that codes without dials never change
   solver.ts             # a greedy bot that plays a level by the real rules
   playtest.ts           # the bot on every campaign level: a balance table
   balance.ts            # an idle Wisp on every level: energy lost to Moths

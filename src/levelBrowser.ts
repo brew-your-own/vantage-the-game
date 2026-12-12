@@ -1,19 +1,15 @@
 import { hiddenTiles, isFairWorld } from './core/fair';
 import { keeperSightTiles, playerInLampSight } from './core/keeper';
-import { CAMPAIGN, LEVELS_PER_TIER, type LevelSpec, TIERS, campaignIndex, specAt, tierOf } from './core/levels';
-import { DEFAULT_TERRAIN, generateTerrain } from './core/terrain';
-import { type World, createWorld } from './core/world';
+import { CAMPAIGN, LEVELS_PER_TIER, type LevelSpec, TIERS, buildWorld, campaignIndex, specAt, tierOf } from './core/levels';
+import type { World } from './core/world';
 import { bestStars, unlocked } from './progress';
 import { drawLevelMap } from './render/levelMap';
-import type { LevelViewer } from './render/levelViewer';
 import { paletteFor } from './render/palettes';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 const MAP_PX = 132;
 /** Codes per page in the explorer. */
 const PAGE = 20;
-/** The explorer gives up looking for fair codes after this many. */
-const SCAN_LIMIT = 600;
 
 export const tierLabel = (t: number) => `${ROMAN[t] ?? t + 1} · ${TIERS[t].name}`;
 
@@ -26,8 +22,6 @@ export function tierSummary(t: number): string {
 
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 
-const worldFor = (spec: LevelSpec): World =>
-  createWorld(generateTerrain({ ...DEFAULT_TERRAIN, seed: spec.code }), spec.code, spec.options);
 
 /** Draws each pending map a few at a time, so opening the browser never freezes the page. */
 class MapQueue {
@@ -55,25 +49,25 @@ class MapQueue {
 type View = 'campaign' | 'explore';
 
 /**
- * The level browser: every campaign level as a map from above, by tier, with its stars;
- * click one you have unlocked to play it. In dev builds an explorer tab flips through any
- * level codes with their fairness numbers, to help pick campaign levels.
+ * The level browser: every campaign level as a map from above, by tier, with its code and
+ * stars; click one you have unlocked to play it, or open it in the level maker. In dev builds
+ * an explorer tab flips through any level codes with their fairness numbers, to help pick
+ * campaign levels.
  */
 export class LevelBrowser {
   private view: View = 'campaign';
   private sight = false;
   private exploreFrom = 1;
   private exploreTier = 2;
-  private fairOnly = true;
   private readonly queue = new MapQueue();
-  /** Dev-only 3D viewer, loaded on first use. */
-  private viewer: LevelViewer | null = null;
 
   constructor(
     private readonly el: HTMLElement,
     private readonly play: (spec: LevelSpec) => void,
     /** The level being played, highlighted. */
     private readonly current: () => number,
+    /** Opens a level in the level maker, over the browser. */
+    private readonly openMaker: (spec: LevelSpec) => void,
   ) {}
 
   get open(): boolean {
@@ -87,34 +81,16 @@ export class LevelBrowser {
 
   hide(): void {
     this.queue.clear();
-    this.viewer?.hide();
     this.el.style.display = 'none';
   }
 
-  /** Esc: closes the 3D viewer if it is open, else the browser. */
-  escape(): void {
-    if (this.viewer?.open) this.viewer.hide();
-    else this.hide();
-  }
-
-  /** Opens a level in the dev 3D viewer. */
-  private async view3d(spec: LevelSpec, label: string): Promise<void> {
-    if (!import.meta.env.DEV) return;
-    if (!this.viewer) {
-      const { LevelViewer } = await import('./render/levelViewer');
-      this.viewer = new LevelViewer(document.getElementById('viewer3d')!, (s) => this.play(s));
-    }
-    this.viewer.show(spec, label);
-  }
-
-  /** In dev builds, a card with a 3D button under it; otherwise the card alone. */
-  private withDevButtons(card: HTMLElement, spec: LevelSpec, label: string, extra = ''): HTMLElement {
-    if (!import.meta.env.DEV) return card;
+  /** A card with buttons under it: `extra` ones (dev explorer), then one opening it in the level maker. */
+  private withButtons(card: HTMLElement, spec: LevelSpec, extra = ''): HTMLElement {
     const wrap = document.createElement('div');
     wrap.className = 'excard';
     const buttons = document.createElement('div');
-    buttons.innerHTML = `${extra}<button data-a="3d">3d</button>`;
-    buttons.querySelector('[data-a="3d"]')!.addEventListener('click', () => void this.view3d(spec, label));
+    buttons.innerHTML = `${extra}<button data-a="maker" title="look it over in the level maker: map, 3D, numbers">level maker</button>`;
+    buttons.querySelector('[data-a="maker"]')!.addEventListener('click', () => this.openMaker(spec));
     wrap.append(card, buttons);
     return wrap;
   }
@@ -156,13 +132,16 @@ export class LevelBrowser {
       CAMPAIGN.slice(t * LEVELS_PER_TIER, (t + 1) * LEVELS_PER_TIER).forEach((spec, j) => {
         const i = t * LEVELS_PER_TIER + j;
         const open = unlocked(i);
-        const card = this.card(spec, `<b>${i + 1}</b><span class="stars">${open ? stars(bestStars(spec.code)) : 'locked'}</span>`);
+        const card = this.card(
+          spec,
+          `<b>${i + 1}</b><span class="stars">${open ? stars(bestStars(spec.code)) : 'locked'}</span><span class="code">code ${spec.code}</span>`,
+        );
         card.classList.toggle('locked', !open);
         card.classList.toggle('current', spec.code === this.current());
         card.title = open ? `level ${i + 1} · code ${spec.code}: play` : `level ${i + 1}: win level ${i} to unlock`;
         if (open) card.addEventListener('click', () => this.play(spec));
         else card.disabled = true;
-        grid.appendChild(this.withDevButtons(card, spec, `level ${i + 1} · code ${spec.code} · tier ${tierLabel(t)}`));
+        grid.appendChild(this.withButtons(card, spec));
       });
       section.appendChild(grid);
       body.appendChild(section);
@@ -175,13 +154,11 @@ export class LevelBrowser {
       '<form class="explore">' +
       `<label>from code <input id="ex-from" inputmode="numeric" size="7" value="${this.exploreFrom}"></label> ` +
       `<label>tier <select id="ex-tier">${tierOptions}</select></label> ` +
-      `<label><input type="checkbox" id="ex-fair" ${this.fairOnly ? 'checked' : ''}> fair only</label> ` +
       '<button type="button" id="ex-prev">◀ prev</button> <button type="submit">go</button> <button type="button" id="ex-next">next ▶</button>' +
-      `</form><p class="note">${tierSummary(this.exploreTier)} · fair: every Relay placed, start hidden, 20+ hidden tiles · “bot” runs the playtest bot (a few seconds)</p>`;
+      `</form><p class="note">${tierSummary(this.exploreTier)} · fair: every Relay placed, start hidden, 20+ hidden tiles</p>`;
     const read = () => {
       this.exploreFrom = Math.max(1, Number(body.querySelector<HTMLInputElement>('#ex-from')!.value) || 1);
       this.exploreTier = Number(body.querySelector<HTMLSelectElement>('#ex-tier')!.value);
-      this.fairOnly = body.querySelector<HTMLInputElement>('#ex-fair')!.checked;
     };
     body.querySelector('form')!.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -189,10 +166,9 @@ export class LevelBrowser {
       this.render();
     });
     body.querySelector('#ex-tier')!.addEventListener('change', () => (read(), this.render()));
-    body.querySelector('#ex-fair')!.addEventListener('change', () => (read(), this.render()));
     body.querySelector('#ex-next')!.addEventListener('click', () => {
       read();
-      this.exploreFrom = this.lastShown + 1;
+      this.exploreFrom += PAGE;
       this.render();
     });
     body.querySelector('#ex-prev')!.addEventListener('click', () => {
@@ -204,27 +180,15 @@ export class LevelBrowser {
     const grid = document.createElement('div');
     grid.className = 'cards explore';
     body.appendChild(grid);
-    // Fairness needs the world, which is the slow part: check and draw as the queue runs.
-    let shown = 0;
-    let code = this.exploreFrom;
-    this.lastShown = code + PAGE - 1;
-    const next = () => {
-      if (shown >= PAGE || code - this.exploreFrom >= SCAN_LIMIT) return;
-      const spec = specAt(code, this.exploreTier);
-      const world = worldFor(spec);
-      const fair = isFairWorld(world, spec.relays);
-      if (fair || !this.fairOnly) {
-        grid.appendChild(this.exploreCard(spec, world, fair));
-        shown++;
-        this.lastShown = code;
-      }
-      code++;
-      this.queue.add(next);
-    };
-    this.queue.add(next);
+    // Fairness needs the world, which is the slow part: build, check and draw as the queue runs.
+    for (let code = this.exploreFrom; code < this.exploreFrom + PAGE; code++) {
+      this.queue.add(() => {
+        const spec = specAt(code, this.exploreTier);
+        const world = buildWorld(spec);
+        grid.appendChild(this.exploreCard(spec, world, isFairWorld(world, spec.relays)));
+      });
+    }
   }
-
-  private lastShown = 0;
 
   private exploreCard(spec: LevelSpec, world: World, fair: boolean): HTMLElement {
     const ci = campaignIndex(spec.code);
@@ -234,28 +198,10 @@ export class LevelBrowser {
       `<small>hidden ${hiddenTiles(world)} · start ${playerInLampSight(world) ? 'seen' : 'hidden'}<br>` +
       `Relays ${world.relays.length}/${spec.relays} · peak ${peak}` +
       (ci >= 0 ? `<br>campaign ${ci + 1} (tier ${ROMAN[tierOf(ci)]})` : '') +
-      '</small><span class="bot"></span>';
+      '</small>';
     const card = this.card(spec, info, world);
-    const wrap = this.withDevButtons(card, spec, `code ${spec.code} · tier ${tierLabel(this.exploreTier)}`, '<button data-a="play">play</button> <button data-a="bot">bot</button> ');
-    const buttons = wrap.querySelector(':scope > div')!;
-    buttons.querySelector('[data-a=play]')!.addEventListener('click', () => this.play(spec));
-    buttons.querySelector('[data-a=bot]')!.addEventListener('click', (e) => {
-      const out = card.querySelector<HTMLElement>('.bot')!;
-      out.textContent = 'bot running…';
-      (e.target as HTMLButtonElement).disabled = true;
-      // Let the page paint before the bot blocks it for a few seconds.
-      setTimeout(async () => {
-        // Dev only: the bot stays out of the production build.
-        if (!import.meta.env.DEV) return;
-        const { solveLevel, playLevel } = await import('../scripts/solver');
-        const plan = solveLevel(spec.code, spec.options);
-        const run = playLevel(spec.code, spec.options, 3);
-        out.textContent =
-          `plan ${plan.won ? `✓ ${plan.climbs.length} climbs, ${plan.energyLeft} left` : `✗ ${plan.stuck ?? ''}`} · ` +
-          `real ${run.won ? `✓ ${run.seconds}s, ${run.energyLeft} left` : run.lost ? '✗ died' : '✗ stuck'}`;
-        out.className = `bot ${plan.won && run.won ? 'ok' : 'bad'}`;
-      }, 30);
-    });
+    const wrap = this.withButtons(card, spec, '<button data-a="play">play</button> ');
+    wrap.querySelector('[data-a=play]')!.addEventListener('click', () => this.play(spec));
     card.addEventListener('click', () => this.play(spec));
     return wrap;
   }
@@ -272,8 +218,8 @@ export class LevelBrowser {
     cap.innerHTML = caption;
     card.append(canvas, cap);
     const draw = () => {
-      const w = world ?? worldFor(spec);
-      drawLevelMap(canvas, w, paletteFor(spec.code), { sight: this.sight ? keeperSightTiles(w) : undefined });
+      const w = world ?? buildWorld(spec);
+      drawLevelMap(canvas, w, paletteFor(spec.code, spec.dials?.p), { sight: this.sight ? keeperSightTiles(w) : undefined });
     };
     if (world) draw();
     else this.queue.add(draw);
