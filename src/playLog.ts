@@ -111,12 +111,68 @@ export function logRun(run: Run): void {
   const r1 = (s: number) => Math.round(s * 10) / 10;
   const kept: Run = { ...run, time: r1(run.time), litTime: r1(run.litTime), relayTimes: run.relayTimes.map(r1) };
   // Read again first: another tab may have logged attempts since.
-  runs = [...(load() ?? runs), kept].slice(-MAX_RUNS);
+  save([...(load() ?? runs), kept]);
+}
+
+function save(next: Run[]): void {
+  runs = next.slice(-MAX_RUNS);
   try {
     window.localStorage.setItem(KEY, JSON.stringify(runs));
   } catch {
-    // Storage full or blocked: the attempt lasts for this visit only.
+    // Storage full or blocked: the attempts last for this visit only.
   }
+}
+
+/** One attempt, the same in any copy of the log. */
+const runKey = (r: Run) => `${r.started}|${r.code}|${r.outcome}|${r.time}`;
+
+/** Does it look like an attempt (the fields the stats need)? */
+function isRun(x: unknown): x is Run {
+  const r = x as Run;
+  return (
+    !!r &&
+    typeof r === 'object' &&
+    typeof r.code === 'string' &&
+    typeof r.started === 'string' &&
+    (r.outcome === 'won' || r.outcome === 'lost' || r.outcome === 'quit') &&
+    typeof r.time === 'number' &&
+    typeof r.stars === 'number' &&
+    !!r.actions &&
+    typeof r.actions === 'object'
+  );
+}
+
+export type MergeResult = { ok: true; added: number; skipped: number; total: number } | { ok: false; reason: string };
+
+/**
+ * Merges the attempts of a downloaded play log (exportData) into `log`: attempts already there
+ * are skipped, the rest join in time order. Pure, for tests; importLog stores the result.
+ */
+export function mergeLog(log: readonly Run[], data: unknown): { result: MergeResult; runs: Run[] } {
+  const file = data as { format?: unknown; runs?: unknown };
+  if (!file || file.format !== 'vantage-play-log' || !Array.isArray(file.runs)) {
+    return { result: { ok: false, reason: 'not a Vantage play log (a file from “download data”)' }, runs: [...log] };
+  }
+  const seen = new Set(log.map(runKey));
+  const fresh: Run[] = [];
+  let skipped = 0;
+  for (const r of file.runs) {
+    if (!isRun(r) || seen.has(runKey(r))) {
+      skipped++;
+      continue;
+    }
+    seen.add(runKey(r));
+    fresh.push({ ...r, actions: { ...noActions(), ...r.actions } });
+  }
+  const merged = [...log, ...fresh].sort((a, b) => a.started.localeCompare(b.started));
+  return { result: { ok: true, added: fresh.length, skipped, total: merged.length }, runs: merged };
+}
+
+/** Adds the attempts of a downloaded play log to this browser's log. Best stars are left alone. */
+export function importLog(data: unknown): MergeResult {
+  const { result, runs: merged } = mergeLog(allRuns(), data);
+  if (result.ok && result.added) save(merged);
+  return result.ok ? { ...result, total: Math.min(result.total, MAX_RUNS) } : result;
 }
 
 /** What the stats screen shows for one level. */

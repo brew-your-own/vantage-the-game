@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN } from '../src/core/levels';
-import { type Run, noActions, summarize, worthLogging } from '../src/playLog';
+import { type Run, mergeLog, noActions, summarize, worthLogging } from '../src/playLog';
 
 const first = String(CAMPAIGN[0].code);
 const second = String(CAMPAIGN[1].code);
@@ -71,5 +71,20 @@ describe('play log', () => {
     expect(worthLogging(run({ outcome: 'quit', time: 2 }))).toBe(false);
     expect(worthLogging(run({ outcome: 'quit', time: 2, actions: { ...noActions(), harvest: 1 } }))).toBe(true);
     expect(worthLogging(run({ outcome: 'lost', time: 2 }))).toBe(true);
+  });
+
+  it('merges a downloaded log: new attempts in time order, the ones already here skipped', () => {
+    const a = run({ started: '2026-12-13T10:00:00.000Z' });
+    const b = run({ started: '2026-12-13T12:00:00.000Z', outcome: 'won', stars: 2 });
+    const c = run({ started: '2026-12-13T11:00:00.000Z' });
+    const file = { format: 'vantage-play-log', runs: [b, c, { junk: true }] };
+    const { result, runs } = mergeLog([a, b], file);
+    expect(result).toEqual({ ok: true, added: 1, skipped: 2, total: 3 });
+    expect(runs.map((r) => r.started)).toEqual([a.started, c.started, b.started]);
+  });
+
+  it('refuses a file that is not a play log', () => {
+    expect(mergeLog([], { hello: 1 }).result.ok).toBe(false);
+    expect(mergeLog([], null).result.ok).toBe(false);
   });
 });

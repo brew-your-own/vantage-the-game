@@ -1,5 +1,5 @@
 import { CAMPAIGN } from './core/levels';
-import { type LevelStats, type Run, allRuns, exportData, summarize } from './playLog';
+import { type LevelStats, type Run, allRuns, exportData, importLog, summarize } from './playLog';
 import { allBest, totalStars } from './progress';
 import { VERSION } from './version';
 
@@ -12,6 +12,7 @@ const hours = (s: number) => (s >= 3600 ? `${(s / 3600).toFixed(1)} h` : `${Math
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
 const or = (x: number | null, f: (x: number) => string) => (x === null ? '—' : f(x));
+const escape = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const levelName = (campaign: number | null, code: string) => (campaign ? `${campaign}` : `code ${code}`);
 
 /**
@@ -19,6 +20,9 @@ const levelName = (campaign: number | null, code: string) => (campaign ? `${camp
  * times and energy, the latest attempts, and a download of the whole play log as JSON.
  */
 export class StatsScreen {
+  /** The outcome of the last upload, shown under the title. */
+  private message: { text: string; bad: boolean } | null = null;
+
   constructor(
     private readonly el: HTMLElement,
     /** Plays a level by its campaign code (only offered for campaign levels). */
@@ -30,6 +34,7 @@ export class StatsScreen {
   }
 
   show(): void {
+    this.message = null;
     this.el.style.display = 'flex';
     this.render();
   }
@@ -48,16 +53,25 @@ export class StatsScreen {
     this.el.innerHTML =
       '<div class="box">' +
       '<h2>High scores &amp; stats <button id="stats-download" title="the play log as JSON: every attempt, per-level stats, and the tiers and campaign">download data (JSON)</button>' +
+      '<button id="stats-upload" title="add the attempts of a downloaded play log (from another browser, or production) to this one">load data (JSON)</button>' +
+      '<input type="file" id="stats-file" accept=".json,application/json" hidden>' +
       '<button id="stats-close">close [Esc]</button></h2>' +
+      (this.message ? `<p class="${this.message.bad ? 'bad' : 'ok'}">${escape(this.message.text)}</p>` : '') +
       `<p class="totals"><b>${totalStars()}</b> / ${CAMPAIGN.length * 3} stars · <b>${campaignDone}</b> / ${CAMPAIGN.length} campaign levels won · ` +
       `<b>${runs.length}</b> attempts: ${won} won, ${lost} lost, ${runs.length - won - lost} left · ${hours(time)} played</p>` +
       (levels.length ? this.table(levels) : '<p class="note">No levels played yet.</p>') +
       (runs.length ? this.recent(runs) : '') +
-      '<p class="note">Kept in this browser only. Attempts are logged from v1.7.0 on: stars won earlier show, with no attempts. ' +
-      'A level left with nothing done in its first seconds isn’t counted.</p>' +
+      '<p class="note">Kept in this browser only. Attempts are logged from v1.6.2 on: stars won earlier show, with no attempts. ' +
+      'A level left with nothing done in its first seconds isn’t counted. Loading a downloaded log adds its attempts here, not its stars.</p>' +
       '</div>';
     this.el.querySelector('#stats-close')!.addEventListener('click', () => this.hide());
     this.el.querySelector('#stats-download')!.addEventListener('click', () => this.download());
+    const file = this.el.querySelector<HTMLInputElement>('#stats-file')!;
+    this.el.querySelector('#stats-upload')!.addEventListener('click', () => file.click());
+    file.addEventListener('change', () => {
+      const f = file.files?.[0];
+      if (f) void this.upload(f);
+    });
     this.el.querySelectorAll<HTMLButtonElement>('button[data-play]').forEach((b) =>
       b.addEventListener('click', () => {
         this.hide();
@@ -109,6 +123,24 @@ export class StatsScreen {
       })
       .join('');
     return `<h3>Latest attempts</h3><div class="scroll"><table class="recent">${rows}</table></div>`;
+  }
+
+  private async upload(file: File): Promise<void> {
+    let data: unknown;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      data = null;
+    }
+    const r = importLog(data);
+    this.message = r.ok
+      ? {
+          text: `${file.name}: ${r.added} attempt${r.added === 1 ? '' : 's'} added` +
+            (r.skipped ? `, ${r.skipped} already here or unreadable` : '') + ` · ${r.total} in all`,
+          bad: false,
+        }
+      : { text: `${file.name}: ${r.reason}`, bad: true };
+    this.render();
   }
 
   private download(): void {
