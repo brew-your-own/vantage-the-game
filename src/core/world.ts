@@ -133,6 +133,10 @@ export interface Lamp {
    * The Wisp comes first: the beam leaves a Husk to hold a Wisp it finds.
    */
   husk?: number;
+  /** Bearing the Wisp was last seen at while held. */
+  seen?: number;
+  /** Searching where it lost the Wisp (SEARCH): seconds left, and which way it swings now. */
+  search?: { left: number; dir: 1 | -1 };
   /** Seconds spent draining since this lamp last took a unit of energy. */
   drainClock: number;
 }
@@ -140,7 +144,7 @@ export interface Lamp {
 /**
  * A Relay's lamp (RELAY_LAMP), pointing `yaw`. `relay` is the Relay's index in world.relays.
  */
-export function relayLampAt(relay: number, cell: number, yaw: number): Lamp {
+export function relayLampAt(relay: number, cell: number, yaw: number, holds = false): Lamp {
   return {
     source: { kind: 'relay', relay },
     cell,
@@ -149,7 +153,7 @@ export function relayLampAt(relay: number, cell: number, yaw: number): Lamp {
     widthScale: RELAY_LAMP.widthScale,
     speedScale: RELAY_LAMP.speedScale,
     drainScale: RELAY_LAMP.drainScale,
-    holds: false,
+    holds,
     hatches: false,
     yaw,
     drainClock: 0,
@@ -202,6 +206,15 @@ export interface WorldOptions {
   keeperHeight?: number;
   /** How many Relays carry a lamp of their own (RELAY_LAMP). Default 0. */
   relayLamps?: number;
+  /** Relay lamps hold the Wisp they find, like the Keeper's, instead of sweeping past. Default false. */
+  relayLampsHold?: boolean;
+  /** Seconds the Keeper's beam searches where it lost the Wisp (SEARCH). Default 0: it sweeps on. */
+  searchTime?: number;
+  /**
+   * How much the Keeper's beam narrows and slows as Relays are drained: 1 (the default) fully,
+   * down to 40% of its width and half its speed with every Relay drained; 0 not at all.
+   */
+  keeperFade?: number;
 }
 
 export const DEFAULT_OPTIONS: WorldOptions = { relays: 4 };
@@ -233,6 +246,10 @@ export interface World {
   hatchScale?: number;
   /** Beam drain rate multiplier from WorldOptions; absent means 1. */
   drainScale?: number;
+  /** Seconds the Keeper searches where it lost the Wisp, from WorldOptions; absent means none. */
+  searchTime?: number;
+  /** How much the Keeper's beam fades as Relays are drained, from WorldOptions; absent means 1. */
+  keeperFade?: number;
 }
 
 export const START_ENERGY = 10;
@@ -270,13 +287,15 @@ export function createWorld(terrain: Terrain, seed: number, options: WorldOption
     relayReach: options.relayReach,
     hatchScale: options.hatchScale,
     drainScale: options.drainScale,
+    searchTime: options.searchTime,
+    keeperFade: options.keeperFade,
   };
   // Relay lamps start facing away from the Wisp, so the first moments are its own.
   const start = cellTop(terrain, startCell);
   const cells = world.relays.map((r) => r.cell);
   for (const i of pickLampRelays(terrain, keeperCell, cells, startCell, options.relayLamps ?? 0, RELAY_LAMP)) {
     const c = cellTop(terrain, cells[i]);
-    world.lamps.push(relayLampAt(i, cells[i], Math.atan2(start.z - c.z, start.x - c.x) + Math.PI));
+    world.lamps.push(relayLampAt(i, cells[i], Math.atan2(start.z - c.z, start.x - c.x) + Math.PI, options.relayLampsHold));
   }
   spawn(world, world.player.cell, 'husk');
 
@@ -322,8 +341,9 @@ export function lampParams(world: World, lamp: Lamp): { halfAngle: number; speed
     const total = world.relays.length;
     const left = world.relays.filter((r) => !r.drained).length;
     const f = total === 0 ? 1 : left / total;
-    width = 0.4 + 0.6 * f;
-    speed = 0.5 + 0.5 * f;
+    const fade = world.keeperFade ?? 1;
+    width = 1 - fade * 0.6 * (1 - f);
+    speed = 1 - fade * 0.5 * (1 - f);
   }
   return {
     halfAngle: BEAM.halfAngle * width * lamp.widthScale,

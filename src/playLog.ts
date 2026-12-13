@@ -1,5 +1,5 @@
-import { CAMPAIGN, ENERGY_STAR, LEVELS_PER_TIER, TIERS } from './core/levels';
-import { ECOLOGY, BEAM } from './core/constants';
+import { CAMPAIGN, LEVELS_PER_TIER, PAR, TIERS } from './core/levels';
+import { BEAM, ECOLOGY, SEARCH } from './core/constants';
 import { ENERGY } from './core/world';
 
 /**
@@ -50,11 +50,20 @@ export interface Run {
   stars: number;
   /** Energy at the start, at the end, and the most held at once. */
   energyStart: number;
+  /** Energy to hold at the summit for the energy star (from v1.7.0; 10 before). */
+  energyGoal?: number;
   energyEnd: number;
   energyPeak: number;
   /** Energy taken by beams, and by Moths. */
   burned: number;
   leeched: number;
+  /** The beam energy split by whose beam took it (from v1.7.0). */
+  burnedBy?: { keeper: number; relay: number };
+  /** Seconds lit by the Keeper's beam, and by Relay beams (both at once counts in each; from v1.7.0). */
+  litBy?: { keeper: number; relay: number };
+  /** Times a hunting Keeper started searching where it lost the Wisp, and found it again doing so (from v1.7.0). */
+  searches?: number;
+  refound?: number;
   relays: number;
   relaysDrained: number;
   /** Game time each Relay was drained at, in order. */
@@ -64,6 +73,8 @@ export interface Run {
   /** Times a beam found the Wisp (entering a beam). */
   spotted: number;
   actions: ActionCounts;
+  /** Refused actions by what was tried and why, e.g. "husk: out of sight" (from v1.7.0). */
+  refusals?: Record<string, number>;
 }
 
 export const noActions = (): ActionCounts => ({
@@ -109,7 +120,13 @@ export function worthLogging(run: Run): boolean {
 export function logRun(run: Run): void {
   if (!worthLogging(run)) return;
   const r1 = (s: number) => Math.round(s * 10) / 10;
-  const kept: Run = { ...run, time: r1(run.time), litTime: r1(run.litTime), relayTimes: run.relayTimes.map(r1) };
+  const kept: Run = {
+    ...run,
+    time: r1(run.time),
+    litTime: r1(run.litTime),
+    relayTimes: run.relayTimes.map(r1),
+    ...(run.litBy ? { litBy: { keeper: r1(run.litBy.keeper), relay: r1(run.litBy.relay) } } : {}),
+  };
   // Read again first: another tab may have logged attempts since.
   save([...(load() ?? runs), kept]);
 }
@@ -168,7 +185,27 @@ export function mergeLog(log: readonly Run[], data: unknown): { result: MergeRes
   return { result: { ok: true, added: fresh.length, skipped, total: merged.length }, runs: merged };
 }
 
-/** Adds the attempts of a downloaded play log to this browser's log. Best stars are left alone. */
+/**
+ * Best stars by level code in a downloaded play log: its bestStars (from v1.7.0), else its
+ * campaign list's, and the stars of every attempt in it. Empty for anything else.
+ */
+export function starsInFile(data: unknown): Record<string, number> {
+  const file = data as { format?: unknown; bestStars?: unknown; campaign?: unknown; runs?: unknown };
+  const best: Record<string, number> = {};
+  if (!file || file.format !== 'vantage-play-log') return best;
+  const add = (code: unknown, n: unknown) => {
+    if ((typeof code !== 'string' && typeof code !== 'number') || typeof n !== 'number' || !(n > 0)) return;
+    best[String(code)] = Math.max(best[String(code)] ?? 0, Math.min(3, Math.floor(n)));
+  };
+  if (file.bestStars && typeof file.bestStars === 'object') {
+    for (const [code, n] of Object.entries(file.bestStars)) add(code, n);
+  }
+  if (Array.isArray(file.campaign)) for (const c of file.campaign) add(c?.code, c?.bestStars);
+  if (Array.isArray(file.runs)) for (const r of file.runs) if (isRun(r)) add(r.code, r.stars);
+  return best;
+}
+
+/** Adds the attempts of a downloaded play log to this browser's log (its stars: mergeBest in progress.ts). */
 export function importLog(data: unknown): MergeResult {
   const { result, runs: merged } = mergeLog(allRuns(), data);
   if (result.ok && result.added) save(merged);
@@ -264,14 +301,22 @@ export function exportData(build: string, best: Readonly<Record<string, number>>
     build,
     notes: {
       times: 'seconds of game time; pauses and menus excluded',
-      stars: `1 for the summit, 1 for ${ENERGY_STAR}+ energy left, 1 for finishing within par`,
+      stars:
+        '1 for the summit, 1 for holding energyGoal at the summit (the tier\'s energyShare of the island\'s total energy, ' +
+        'which play never changes), 1 for finishing within par. Before v1.7.0: energy star at 10, par 120 + 60 s per Relay',
+      par: 'seconds + seconds per Relay, by tier (tiers[].par); v1.7.0: tiers I-II 45 + 25 s, III 30 + 25 s, IV-V 20 + 20 s',
+      hunting: 'from v1.7.0, tiers with searchTime: the Keeper searches where it lost the Wisp for that many seconds, ' +
+        'its beam fades by keeperFade as Relays are drained (1: fully, 0: not at all), and relayLampsHold Relay beams hold the Wisp',
+      refusals: 'refused actions by what was tried and why (from v1.7.0); actions.failed counts them all',
+      beams: 'from v1.7.0: burnedBy and litBy split the beam drain and lit seconds between the Keeper and Relay beams; ' +
+        'searches counts the hunting Keeper starting a search, refound the searches that caught the Wisp again',
       outcome: 'won | lost (cause: beam or moth) | quit (left the level, restarted, or closed the page)',
       tier: '1-based; levels per campaign tier: ' + LEVELS_PER_TIER,
       winRate: 'won / (won + lost); quits left out',
       bestStars: 'includes stars won before the play log existed (those have no attempts)',
     },
-    rules: { energyStar: ENERGY_STAR, energy: ENERGY, beam: BEAM, ecology: ECOLOGY },
-    tiers: TIERS.map((t, i) => ({ tier: i + 1, name: t.name, ...t.options })),
+    rules: { energy: ENERGY, beam: BEAM, search: SEARCH, ecology: ECOLOGY },
+    tiers: TIERS.map((t, i) => ({ tier: i + 1, name: t.name, energyShare: t.energyShare, par: t.par ?? PAR, ...t.options })),
     campaign: CAMPAIGN.map((s, i) => ({
       level: i + 1,
       code: s.code,
@@ -281,6 +326,8 @@ export function exportData(build: string, best: Readonly<Record<string, number>>
       bestStars: best[String(s.code)] ?? 0,
     })),
     levels: summarize(log, best),
+    /** Best stars by level code, campaign and free levels alike: loading the file merges them. */
+    bestStars: best,
     runs: log,
   };
 }

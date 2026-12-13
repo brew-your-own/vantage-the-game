@@ -2,16 +2,17 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type ActionResult, type Intent, SCATTER_COST, applyIntent, inRelayReach, occludersOf } from './core/actions';
 import { cellTop } from './core/surface';
-import { beamEta, keeperSightTiles, lampEta, lampVisibleTiles, playerLit, playerLitBy } from './core/keeper';
+import { beamEta, keeperSightTiles, lampEta, lampSeesBodyAt, lampVisibleTiles, playerLit, playerLitBy } from './core/keeper';
 import {
   CAMPAIGN,
-  ENERGY_STAR,
   LEVELS_PER_TIER,
   type LevelSpec,
   TIERS,
   TUTORIAL,
   buildWorld,
   campaignIndexOf,
+  energyShareOf,
+  energyStarFor,
   levelCodeOf,
   specFor,
   specFromCode,
@@ -219,6 +220,8 @@ const randomCode = () => randomFairCode(specFor(0).options, Math.random);
 
 /** The attempt being played, logged when it ends (won, lost or left). None in the tutorial or on the title. */
 let run: Run | null = null;
+/** Energy to hold at the summit for the energy star (none in the tutorial). */
+let energyGoal: number | null = null;
 
 function startRun(): void {
   const ci = currentCampaignIndex();
@@ -236,16 +239,22 @@ function startRun(): void {
         par: spec.par,
         stars: 0,
         energyStart: energy,
+        energyGoal: energyGoal ?? 0,
         energyEnd: energy,
         energyPeak: energy,
         burned: 0,
         leeched: 0,
+        burnedBy: { keeper: 0, relay: 0 },
+        litBy: { keeper: 0, relay: 0 },
+        searches: 0,
+        refound: 0,
         relays: world.relays.length,
         relaysDrained: 0,
         relayTimes: [],
         litTime: 0,
         spotted: 0,
         actions: noActions(),
+        refusals: {},
       };
 }
 
@@ -265,6 +274,7 @@ function endRun(outcome: Outcome, cause?: LossCause): void {
 /** `played` overrides the code's own spec (the dev level explorer plays any code at any tier). */
 function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
   endRun('quit');
+  hintUntil = 0;
   seed = code;
   tutorial = asTutorial;
   spec = asTutorial ? TUTORIAL : (played ?? specFor(code));
@@ -274,6 +284,7 @@ function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
   menuTier = null;
   setTitle(false);
   showWorld(buildWorld(spec), paletteFor(code, spec.dials?.p));
+  energyGoal = asTutorial ? null : energyStarFor(world, spec);
   startRun();
   // Every level starts in the Wisp's eyes, even if the last one ended in orbit view.
   if (mode !== 'first-person') setMode('first-person');
@@ -578,7 +589,7 @@ function act(intent: Intent): ActionResult {
   // A swarm about to be swatted: its motes fly in its own tint.
   const swatted = intent.type === 'harvest' ? mothsOn(world, intent.cell)[0] : undefined;
   const result = applyIntent(world, intent);
-  if (run) countAction(run, intent, result.ok, swatted !== undefined);
+  if (run) countAction(run, intent, result, swatted !== undefined);
   if (!result.ok) {
     flash(result.reason, true);
     sfx.play('fail');
@@ -648,9 +659,16 @@ function act(intent: Intent): ActionResult {
   return result;
 }
 
-function countAction(r: Run, intent: Intent, ok: boolean, swat: boolean): void {
+/** What was tried, for the refusal counts: harvest, shard, husk, seed, feed, transfer or scatter. */
+const intentName = (intent: Intent) => (intent.type === 'place' ? intent.kind : intent.type);
+
+function countAction(r: Run, intent: Intent, result: ActionResult, swat: boolean): void {
   r.energyPeak = Math.max(r.energyPeak, world.player.energy);
-  if (!ok) r.actions.failed++;
+  if (!result.ok) {
+    r.actions.failed++;
+    const key = `${intentName(intent)}: ${result.reason}`;
+    r.refusals = { ...r.refusals, [key]: (r.refusals?.[key] ?? 0) + 1 };
+  }
   else if (intent.type === 'harvest') r.actions[swat ? 'swat' : 'harvest']++;
   else if (intent.type === 'place') {
     if (intent.kind === 'shard' || intent.kind === 'husk' || intent.kind === 'seed') r.actions[intent.kind]++;
@@ -664,7 +682,14 @@ function faceToward(cell: number): void {
   look.yaw = Math.atan2(-(c.x - eye.x), -(c.z - eye.z));
 }
 
-function flash(text: string, isError = false): void {
+/** A hint on show until this time (performance.now(), ms): other messages wait their turn. */
+let hintUntil = 0;
+
+/** Shows a short message; `hold` seconds keeps it up over the messages that follow (a hint). */
+function flash(text: string, isError = false, hold = 0): void {
+  const now = performance.now();
+  if (!hold && now < hintUntil) return;
+  if (hold) hintUntil = now + hold * 1000;
   messageEl.textContent = text;
   messageEl.className = isError ? 'error' : '';
   messageEl.style.opacity = '1';
@@ -674,7 +699,11 @@ function flash(text: string, isError = false): void {
 function updateEnergy(): void {
   const e = Math.max(0, world.player.energy - pendingEnergy);
   const pips = '▮'.repeat(Math.min(e, 40)) + (e > 40 ? '+' : '');
-  energyEl.innerHTML = `<b>ENERGY ${e}</b> <span class="pips">${pips}</span>`;
+  const goal =
+    energyGoal === null
+      ? ''
+      : ` <span class="goal ${e >= energyGoal ? 'met' : ''}" title="hold this much at the summit for the energy star">★ ${energyGoal}</span>`;
+  energyEl.innerHTML = `<b>ENERGY ${e}</b>${goal} <span class="pips">${pips}</span>`;
 }
 
 function updateTarget(): void {
@@ -778,6 +807,11 @@ function updateHud(): void {
   hud.innerText = lines.join('\n');
 }
 
+/** The scatter hint shows once a visit, the first time a hunting Keeper holds a Wisp that can afford it. */
+let scatterHinted = false;
+/** Energy from which the hint shows: enough to scatter and still build. */
+const SCATTER_HINT_ENERGY = 10;
+
 /** Advances the simulation in fixed steps. */
 function simulate(dt: number): void {
   simClock += dt;
@@ -785,8 +819,16 @@ function simulate(dt: number): void {
   let sightChanged = false;
   while (simClock >= SIM_DT) {
     simClock -= SIM_DT;
-    for (const ev of step(world, SIM_DT)) {
-      if (ev.type === 'drained' && run) run.burned += ev.energy;
+    const keeper = keeperLamp(world);
+    const wasSearching = !!keeper.search;
+    const events = step(world, SIM_DT);
+    if (run && !wasSearching && keeper.search) run.searches = (run.searches ?? 0) + 1;
+    if (run && wasSearching && keeper.locked) run.refound = (run.refound ?? 0) + 1;
+    for (const ev of events) {
+      if (ev.type === 'drained' && run) {
+        run.burned += ev.energy;
+        if (run.burnedBy) run.burnedBy[ev.by] += ev.energy;
+      }
       if (ev.type === 'leeched' && run) run.leeched++;
       if (ev.type === 'drained') {
         flash('−1 the light burns', true);
@@ -822,8 +864,18 @@ function simulate(dt: number): void {
   if (run && lit) {
     run.litTime += dt;
     if (!wasLit) run.spotted++;
+    if (run.litBy) {
+      if (playerLitBy(world, keeperLamp(world))) run.litBy.keeper += dt;
+      if (world.lamps.some((l) => l.source.kind === 'relay' && playerLitBy(world, l))) run.litBy.relay += dt;
+    }
   }
   if (run) run.energyPeak = Math.max(run.energyPeak, world.player.energy);
+  // A hunting Keeper holds you and you can afford to scatter: say so, once a visit.
+  if (lit && !scatterHinted && world.searchTime && world.player.energy >= SCATTER_HINT_ENERGY && playerLitBy(world, keeperLamp(world))) {
+    scatterHinted = true;
+    flash(`the Keeper hunts: ${K('scatter')} scatters you into cover and it loses you (−${SCATTER_COST})`, false, 4);
+    messageTimer = 4;
+  }
   if (lit && !wasLit) {
     taunt(sighted ? 'spotted' : 'firstSight');
     sighted = true;
@@ -904,12 +956,24 @@ function updateBeamUi(): void {
   }
   const relayBeam = next.source.kind === 'relay';
   const sweep = (2 * Math.PI) / lampParams(world, next).speed;
+  const hunts = !!world.searchTime;
   if (lit && playerLitBy(world, keeperLamp(world))) {
-    beamEl.textContent = `THE BEAM HOLDS YOU · get out of it: transfer past its edge or into cover, or ${K('scatter')} to scatter`;
+    beamEl.textContent = hunts
+      ? `THE BEAM HOLDS YOU · it will search where it lost you: get into cover, or ${K('scatter')} to scatter`
+      : `THE BEAM HOLDS YOU · get out of it: transfer past its edge or into cover, or ${K('scatter')} to scatter`;
     beamEl.className = 'lit';
   } else if (lit) {
-    beamEl.textContent = 'A RELAY’S BEAM IS ON YOU · it drains as it sweeps past: get out of its reach or into cover';
+    const holder = world.lamps.find((l) => l.source.kind === 'relay' && l.holds && playerLitBy(world, l));
+    beamEl.textContent = holder
+      ? 'A RELAY’S BEAM HOLDS YOU · get out of its reach or into cover'
+      : 'A RELAY’S BEAM IS ON YOU · it drains as it sweeps past: get out of its reach or into cover';
     beamEl.className = 'lit';
+  } else if (keeperLamp(world).search && lampSeesBodyAt(world, keeperLamp(world), world.player.cell)) {
+    beamEl.textContent = 'THE KEEPER IS SEARCHING FOR YOU · it can see you here: get into cover';
+    beamEl.className = 'warn';
+  } else if (keeperLamp(world).search) {
+    beamEl.textContent = 'the Keeper searches where it lost you · stay in cover';
+    beamEl.className = 'safe';
   } else if (eta !== null && eta < 8) {
     beamEl.textContent = `${relayBeam ? 'Relay beam' : 'beam'} in ${eta.toFixed(1)}s`;
     beamEl.className = 'warn';
@@ -942,6 +1006,7 @@ function showWin(): void {
   document.exitPointerLock();
   if (tutorial) return showTutorialDone();
   const stars = starsFor(world, spec);
+  const goal = energyStarFor(world, spec);
   const best = recordStars(levelCodeOf(spec), stars);
   const star = (on: boolean) => `<span class="${on ? 'on' : 'off'}">★</span>`;
   const i = currentCampaignIndex();
@@ -950,8 +1015,9 @@ function showWin(): void {
   const keys = i >= 0 ? `[Enter] ${next} · [R] replay · [M] title screen` : '[R] replay · [L] level maker · [M] title screen';
   endEl.innerHTML =
     `<h1 class="won">THE SUMMIT IS YOURS</h1>` +
-    `<p class="stars">${star(true)}${star(world.player.energy >= ENERGY_STAR)}${star(world.time <= spec.par)}</p>` +
-    `<p>${star(true)} took the summit · ${star(world.player.energy >= ENERGY_STAR)} ${ENERGY_STAR}+ energy left (${world.player.energy})` +
+    `<p class="stars">${star(true)}${star(world.player.energy >= goal)}${star(world.time <= spec.par)}</p>` +
+    `<p>${star(true)} took the summit · ${star(world.player.energy >= goal)} held ${world.player.energy} energy, ` +
+    `needed ${goal} (${Math.round(energyShareOf(spec) * 100)}% of the island’s)` +
     ` · ${star(world.time <= spec.par)} within par (${clockText(world.time)} / ${clockText(spec.par)})</p>` +
     (best ? '<p>new best!</p>' : '') +
     `<p>${keys}</p>`;
@@ -1009,7 +1075,7 @@ function openMenu(): void {
     `<div class="tiers">${tierTabs}</div>` +
     `<p class="tier-note">${tierSummary(tier)}</p>` +
     `<div class="levels">${tiles}</div>` +
-    `<p>${totalStars()} / ${CAMPAIGN.length * 3} stars · each level: win, keep ${ENERGY_STAR}+ energy, beat par</p>` +
+    `<p>${totalStars()} / ${CAMPAIGN.length * 3} stars · each level: win, hold a share of the island’s energy (more each tier), beat par</p>` +
     '<p><button id="make-level">make a level</button> · <button id="browse-levels">browse levels</button> · ' +
     '<button id="show-stats">high scores &amp; stats</button></p>' +
     controlsHtml() +
@@ -1100,7 +1166,11 @@ const levelBrowser = new LevelBrowser(
   () => seed,
   (s) => levelMaker.show(s),
 );
-const statsScreen = new StatsScreen(document.getElementById('stats')!, (code) => loadLevel(code));
+const statsScreen = new StatsScreen(
+  document.getElementById('stats')!,
+  (code) => loadLevel(code),
+  () => menuOpen && openMenu(),
+);
 const levelMaker = new LevelMaker(document.getElementById('maker')!, (s) => loadLevel(s.code, false, s));
 
 function closeMenu(): void {

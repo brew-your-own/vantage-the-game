@@ -1,6 +1,6 @@
 import { CAMPAIGN_CODES } from './campaignData';
 import { type Dials, type LevelCode, canonicalDials, formatLevelCode, terrainFor, worldOptionsFor } from './levelCode';
-import { type World, type WorldOptions, createWorld } from './world';
+import { type World, type WorldOptions, createWorld, totalEnergy } from './world';
 
 /** What makes a level: its code (terrain seed), its world options, and the par time. */
 export interface LevelSpec {
@@ -14,10 +14,17 @@ export interface LevelSpec {
   dials?: Dials;
 }
 
-/** Energy you need left at the summit for the energy star. */
-export const ENERGY_STAR = 10;
+/** Share of the island's energy to hold at the summit for the energy star, when a level has no tier (tests). */
+export const ENERGY_SHARE = 0.5;
 
-export const parFor = (relays: number) => 120 + 60 * relays;
+/**
+ * Par: seconds, plus seconds per Relay; finishing within it earns a star. Tuned on a strong
+ * player's tier III runs (v1.6.2 play log: about 18 s per Relay, all included). The first
+ * two tiers allow newcomers a little more, the hunting tiers less.
+ */
+export const PAR: readonly [number, number] = [30, 25];
+
+export const parFor = (relays: number, [base, perRelay]: readonly [number, number] = PAR) => base + perRelay * relays;
 
 /** Campaign levels per tier: difficulty steps up every this many levels. */
 export const LEVELS_PER_TIER = 10;
@@ -27,20 +34,39 @@ export interface Tier {
   name: string;
   /** World options for every level of the tier (Relays, reach, moss, beam, Moths). */
   options: WorldOptions;
+  /**
+   * Share of the island's energy (the Wisp's, the moss's, the Relays', the Moths'; it only moves
+   * around, never leaves) to hold at the summit for the energy star.
+   */
+  energyShare: number;
+  /** Par: seconds, plus seconds per Relay (absent: PAR). */
+  par?: readonly [number, number];
 }
 
 /**
  * The difficulty steps, one per ten levels: more Relays, drained from closer, less moss to
  * live on, a faster beam that drains harder, and more Moths hatching from lit moss. Past
- * Foothills, Relays carry lamps of their own: one in Uplands, one more each tier.
- * Tuned with the playtest bot (npm run playtest).
+ * Foothills, Relays carry lamps of their own: one in Uplands, one more each tier. From Crags
+ * on the Keeper hunts: it searches where it lost the Wisp, its beam fades less as Relays fall,
+ * and Relay beams hold the Wisp too. Tuned with the playtest bot (npm run playtest) and a
+ * strong player's play logs.
  */
 export const TIERS: readonly Tier[] = [
-  { name: 'Foothills', options: { relays: 3, relayReach: 10, mossDensity: 0.08, beamScale: 1, drainScale: 1, hatchScale: 1 } },
-  { name: 'Uplands', options: { relays: 4, relayReach: 9, mossDensity: 0.065, beamScale: 1.15, drainScale: 1.25, hatchScale: 1.5, relayLamps: 1 } },
-  { name: 'Ridges', options: { relays: 5, relayReach: 8, mossDensity: 0.05, beamScale: 1.3, drainScale: 1.5, hatchScale: 2, relayLamps: 2 } },
-  { name: 'Crags', options: { relays: 5, relayReach: 7, mossDensity: 0.04, beamScale: 1.45, drainScale: 1.8, hatchScale: 2.75, relayLamps: 3 } },
-  { name: 'Peaks', options: { relays: 6, relayReach: 6, mossDensity: 0.035, beamScale: 1.55, drainScale: 1.95, hatchScale: 3.1, relayLamps: 4 } },
+  { name: 'Foothills', options: { relays: 3, relayReach: 10, mossDensity: 0.08, beamScale: 1, drainScale: 1, hatchScale: 1 }, energyShare: 0.4, par: [45, 25] },
+  { name: 'Uplands', options: { relays: 4, relayReach: 9, mossDensity: 0.065, beamScale: 1.15, drainScale: 1.25, hatchScale: 1.5, relayLamps: 1 }, energyShare: 0.5, par: [45, 25] },
+  { name: 'Ridges', options: { relays: 5, relayReach: 8, mossDensity: 0.05, beamScale: 1.3, drainScale: 1.5, hatchScale: 2, relayLamps: 2 }, energyShare: 0.6 },
+  {
+    name: 'Crags',
+    options: { relays: 5, relayReach: 7, mossDensity: 0.04, beamScale: 1.45, drainScale: 1.8, hatchScale: 2.75, relayLamps: 3, relayLampsHold: true, searchTime: 5, keeperFade: 0.5 },
+    energyShare: 0.75,
+    par: [20, 20],
+  },
+  {
+    name: 'Peaks',
+    options: { relays: 6, relayReach: 6, mossDensity: 0.035, beamScale: 1.55, drainScale: 1.95, hatchScale: 3.1, relayLamps: 4, relayLampsHold: true, searchTime: 7, keeperFade: 0 },
+    energyShare: 0.8,
+    par: [20, 20],
+  },
 ];
 
 /** Tier index of a campaign level index. */
@@ -51,7 +77,7 @@ export const FREE_TIER = 1;
 
 const spec = (code: number, tier: number): LevelSpec => {
   const options = TIERS[tier].options;
-  return { code, relays: options.relays, par: parFor(options.relays), options };
+  return { code, relays: options.relays, par: parFor(options.relays, TIERS[tier].par), options };
 };
 
 /** The hand-picked campaign, easiest first, in tiers of LEVELS_PER_TIER. */
@@ -105,10 +131,22 @@ export function buildWorld(s: Pick<LevelSpec, 'code' | 'options' | 'dials'>): Wo
   return createWorld(terrainFor(s.code, s.dials), s.code, worldOptionsFor(s.options, s.dials));
 }
 
+/** The tier's share of the island's energy to keep for the energy star (ENERGY_SHARE without a tier). */
+export const energyShareOf = (spec: LevelSpec) => TIERS[tierOfSpec(spec)]?.energyShare ?? ENERGY_SHARE;
+
+/**
+ * Energy to hold at the summit for the energy star: the tier's share of all the island's
+ * energy. That total never changes in play (every rule conserves it), so the goal is the same
+ * from the first moment to the last.
+ */
+export function energyStarFor(world: World, spec: LevelSpec): number {
+  return Math.ceil(energyShareOf(spec) * totalEnergy(world));
+}
+
 /** Stars for a won level: one for winning, one for energy left, one for time within par. */
 export function starsFor(world: World, spec: LevelSpec): number {
   if (world.status !== 'won') return 0;
-  return 1 + (world.player.energy >= ENERGY_STAR ? 1 : 0) + (world.time <= spec.par ? 1 : 0);
+  return 1 + (world.player.energy >= energyStarFor(world, spec) ? 1 : 0) + (world.time <= spec.par ? 1 : 0);
 }
 
 /**

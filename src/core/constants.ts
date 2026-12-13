@@ -36,6 +36,16 @@ export const BEAM = {
   trackSpeed: Math.PI / 2,
 };
 
+/**
+ * A hunting Keeper (later tiers, WorldOptions.searchTime): when the Wisp gets out of its
+ * beam, the beam doesn't sweep on. It swings back and forth over the arc around where it last
+ * saw the Wisp, at BEAM.trackSpeed, and holds it again if it is still in sight there.
+ */
+export const SEARCH = {
+  /** Half of the arc searched, either side of where the Wisp was last seen, radians (45°). */
+  arc: (45 * Math.PI) / 180,
+};
+
 /** Height gained per Spire level (two terrain levels). */
 export const SPIRE_STEP = 2 * LEVEL_HEIGHT;
 /** Highest level a Spire can grow to. */

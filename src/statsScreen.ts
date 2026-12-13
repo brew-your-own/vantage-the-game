@@ -1,6 +1,6 @@
 import { CAMPAIGN } from './core/levels';
-import { type LevelStats, type Run, allRuns, exportData, importLog, summarize } from './playLog';
-import { allBest, totalStars } from './progress';
+import { type LevelStats, type Run, allRuns, exportData, importLog, starsInFile, summarize } from './playLog';
+import { allBest, mergeBest, totalStars } from './progress';
 import { VERSION } from './version';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
@@ -27,6 +27,8 @@ export class StatsScreen {
     private readonly el: HTMLElement,
     /** Plays a level by its campaign code (only offered for campaign levels). */
     private readonly playCampaign: (code: number) => void,
+    /** Stars changed (a loaded log raised some): the menu behind shows them. */
+    private readonly onStars: () => void = () => {},
   ) {}
 
   get open(): boolean {
@@ -62,7 +64,7 @@ export class StatsScreen {
       (levels.length ? this.table(levels) : '<p class="note">No levels played yet.</p>') +
       (runs.length ? this.recent(runs) : '') +
       '<p class="note">Kept in this browser only. Attempts are logged from v1.6.2 on: stars won earlier show, with no attempts. ' +
-      'A level left with nothing done in its first seconds isn’t counted. Loading a downloaded log adds its attempts here, not its stars.</p>' +
+      'A level left with nothing done in its first seconds isn’t counted. Loading a downloaded log adds its attempts here, and its stars where they beat yours.</p>' +
       '</div>';
     this.el.querySelector('#stats-close')!.addEventListener('click', () => this.hide());
     this.el.querySelector('#stats-download')!.addEventListener('click', () => this.download());
@@ -133,13 +135,16 @@ export class StatsScreen {
       data = null;
     }
     const r = importLog(data);
+    const raised = r.ok ? mergeBest(starsInFile(data)) : 0;
     this.message = r.ok
       ? {
           text: `${file.name}: ${r.added} attempt${r.added === 1 ? '' : 's'} added` +
-            (r.skipped ? `, ${r.skipped} already here or unreadable` : '') + ` · ${r.total} in all`,
+            (r.skipped ? `, ${r.skipped} already here or unreadable` : '') + ` · ${r.total} in all · ` +
+            (raised ? `stars raised on ${raised} level${raised === 1 ? '' : 's'}` : 'no stars to add'),
           bad: false,
         }
       : { text: `${file.name}: ${r.reason}`, bad: true };
+    if (raised) this.onStars();
     this.render();
   }
 

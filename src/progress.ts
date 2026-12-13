@@ -40,6 +40,29 @@ export function recordStars(code: number | string, stars: number): boolean {
 }
 
 /**
+ * Merges best stars from elsewhere (a downloaded play log): each level keeps the higher of the
+ * two. Returns how many levels gained stars.
+ */
+export function mergeBest(incoming: Readonly<Record<string, number>>): number {
+  let raised = 0;
+  const next = { ...progress };
+  for (const [code, n] of Object.entries(incoming)) {
+    const stars = Math.min(3, Math.floor(n));
+    if (!(stars > (next[code] ?? 0))) continue;
+    next[code] = stars;
+    raised++;
+  }
+  if (!raised) return 0;
+  progress = next;
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(progress));
+  } catch {
+    // Private mode or blocked storage: progress lasts for this visit only.
+  }
+  return raised;
+}
+
+/**
  * Campaign level i is open when it is the first, the one before it has been won, or it has
  * been won itself (so a reordered campaign never locks a level you already beat).
  */

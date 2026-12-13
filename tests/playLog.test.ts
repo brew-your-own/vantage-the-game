@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN } from '../src/core/levels';
-import { type Run, mergeLog, noActions, summarize, worthLogging } from '../src/playLog';
+import { type Run, mergeLog, noActions, starsInFile, summarize, worthLogging } from '../src/playLog';
 
 const first = String(CAMPAIGN[0].code);
 const second = String(CAMPAIGN[1].code);
@@ -86,5 +86,16 @@ describe('play log', () => {
   it('refuses a file that is not a play log', () => {
     expect(mergeLog([], { hello: 1 }).result.ok).toBe(false);
     expect(mergeLog([], null).result.ok).toBe(false);
+  });
+
+  it('reads the stars of a downloaded log: its bestStars, its campaign list, and its attempts', () => {
+    const file = {
+      format: 'vantage-play-log',
+      bestStars: { '123-h2': 2, junk: 'x' },
+      campaign: [{ code: 11, bestStars: 3 }, { code: 223, bestStars: 0 }],
+      runs: [run({ code: '93', outcome: 'won', stars: 2 }), run({ code: '11', outcome: 'won', stars: 1 })],
+    };
+    expect(starsInFile(file)).toEqual({ '123-h2': 2, '11': 3, '93': 2 });
+    expect(starsInFile({ campaign: [{ code: 11, bestStars: 3 }] })).toEqual({});
   });
 });

@@ -10,13 +10,15 @@ import {
   buildWorld,
   campaignIndex,
   campaignIndexOf,
+  energyShareOf,
+  energyStarFor,
   levelCodeOf,
   specFromCode,
   tierOf,
   tierOfSpec,
 } from './core/levels';
 import { DEFAULT_TERRAIN } from './core/terrain';
-import type { World } from './core/world';
+import { type World, totalEnergy } from './core/world';
 import type { DifficultyReply, DifficultyRequest } from './difficultyWorker';
 import { tierLabel, tierSummary } from './levelBrowser';
 import { bestStars, unlocked } from './progress';
@@ -62,6 +64,8 @@ const HOW_IT_GROWS =
   '</ol>' +
   '<p><b>The tier (s) doesn’t change the land.</b> It sets how many Relays there are and how close you must be to drain ' +
   'them, how much moss grows, how fast the beam turns and how hard it drains, and how many Moths hatch. ' +
+  'From Crags (IV) on, the Keeper hunts: when you slip out of its beam it searches where it saw you last, ' +
+  'its beam stays strong as Relays fall, and Relay beams hold you too. ' +
   'One code at two tiers is the same island with a different game on it. A campaign level is its bare number; ' +
   'the same number with dials is a level of its own, with its own stars.</p>' +
   `<p><b>Fairness.</b> On many codes the Keeper sees nearly everything. A level is fair when every Relay found a place, ` +
@@ -378,6 +382,7 @@ export class LevelMaker {
       row('look', `${palette.name} · ${palette.weather}`) +
       row('moss', `${mossPatches(world)} patches`) +
       row('par', clock(spec.par)) +
+      row('energy star', `${energyStarFor(world, spec)}+ energy at the summit: ${Math.round(energyShareOf(spec) * 100)}% of the island’s ${totalEnergy(world)}`) +
       (best ? row('your best', `<span class="stars">${stars(best)}</span>`) : '') +
       row('difficulty', '<span id="maker-difficulty">estimating…</span>');
   }

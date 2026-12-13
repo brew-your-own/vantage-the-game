@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { playerInLampSight } from '../src/core/keeper';
 import {
   CAMPAIGN,
-  ENERGY_STAR,
+  ENERGY_SHARE,
+  energyStarFor,
   FREE_TIER,
   LEVELS_PER_TIER,
   TIERS,
+  buildWorld,
   campaignIndex,
   specFor,
   starsFor,
@@ -13,7 +15,7 @@ import {
 } from '../src/core/levels';
 import { solveLevel } from '../scripts/solver';
 import { DEFAULT_TERRAIN, generateTerrain } from '../src/core/terrain';
-import { createWorld } from '../src/core/world';
+import { createWorld, spawn, totalEnergy } from '../src/core/world';
 import { arena } from './helpers/worlds';
 
 describe('the campaign', () => {
@@ -68,14 +70,39 @@ describe('the campaign', () => {
 describe('stars', () => {
   const spec = { code: 1, relays: 3, par: 300, options: { relays: 3 } };
   it('none until won, then one per goal', () => {
-    const w = arena(ENERGY_STAR);
+    // No tier: the goal is ENERGY_SHARE (half) of the island's energy. Give the Wisp exactly that.
+    const w = arena(0);
+    for (let i = 0; i < 20; i++) spawn(w, 1 + (i % 10), 'moss');
+    const goal = Math.ceil(ENERGY_SHARE * (totalEnergy(w) + 40));
+    w.player.energy = 40;
+    expect(energyStarFor(w, spec)).toBe(goal);
+    w.player.energy = goal;
+    for (let i = 0; i < 40 - goal; i++) spawn(w, 11, 'moss');
+    expect(energyStarFor(w, spec)).toBe(goal);
     expect(starsFor(w, spec)).toBe(0);
     w.status = 'won';
     w.time = 100;
     expect(starsFor(w, spec)).toBe(3);
     w.time = 301;
     expect(starsFor(w, spec)).toBe(2);
-    w.player.energy = ENERGY_STAR - 1;
+    // One energy from the Wisp to the moss: the total, and so the goal, stays put.
+    w.player.energy--;
+    spawn(w, 1, 'moss');
+    expect(energyStarFor(w, spec)).toBe(goal);
     expect(starsFor(w, spec)).toBe(1);
+  });
+
+  it('the energy star asks a share of the island’s energy, more each tier', () => {
+    const shares = TIERS.map((t) => t.energyShare);
+    expect([...shares].sort((a, b) => a - b)).toEqual(shares);
+    const s = CAMPAIGN[20];
+    const w = buildWorld(s);
+    expect(energyStarFor(w, s)).toBe(Math.ceil(TIERS[2].energyShare * totalEnergy(w)));
+    // Within reach: the Wisp could in principle hold all of it.
+    expect(energyStarFor(w, s)).toBeLessThan(totalEnergy(w));
+  });
+
+  it('par: 30 s plus 25 s per Relay', () => {
+    expect(CAMPAIGN[20].par).toBe(30 + 25 * CAMPAIGN[20].relays);
   });
 });

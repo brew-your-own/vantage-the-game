@@ -1,4 +1,4 @@
-import { BEAM, ECOLOGY } from './constants';
+import { BEAM, ECOLOGY, SEARCH } from './constants';
 import { hexDistance } from './hex';
 import { bearingFrom, findLitHusk, huskInBeam, inLampBeam, lampCanSee, playerLitBy } from './keeper';
 import { Rng } from './rng';
@@ -21,7 +21,8 @@ import {
 export type LossCause = 'beam' | 'moth';
 
 export type SimEvent =
-  | { type: 'drained'; energy: number; mossCell: number }
+  /** A beam drained the Wisp: the Keeper's, or a Relay's (`by`). */
+  | { type: 'drained'; energy: number; mossCell: number; by: Lamp['source']['kind'] }
   /** The beam drained a unit out of an empty Husk; `left` is what it still holds (0: gone). */
   | { type: 'huskDrained'; cell: number; left: number; mossCell: number }
   | { type: 'leeched'; cell: number }
@@ -64,15 +65,34 @@ const TAU = Math.PI * 2;
 function turnBeam(world: World, lamp: Lamp, dt: number): void {
   const sweep = () => (lamp.yaw = (lamp.yaw + lampParams(world, lamp).speed * dt) % TAU);
   if (!lamp.holds) return void sweep();
+  const held = lamp.locked;
   lamp.locked = playerLitBy(world, lamp);
   if (lamp.locked) {
     lamp.husk = undefined;
-    return centreOn(lamp, bearingFrom(world, lamp, playerEye(world)), dt);
+    lamp.search = undefined;
+    lamp.seen = bearingFrom(world, lamp, playerEye(world));
+    return centreOn(lamp, lamp.seen, dt);
   }
+  // A hunting Keeper that just lost the Wisp searches where it last saw it.
+  if (held && lamp.source.kind === 'keeper' && world.searchTime) lamp.search = { left: world.searchTime, dir: 1 };
+  if (lamp.search && lamp.seen !== undefined) return search(lamp, lamp.search, lamp.seen, dt);
   if (lamp.husk !== undefined && !huskInBeam(world, lamp, lamp.husk)) lamp.husk = undefined;
   lamp.husk ??= findLitHusk(world, lamp);
   if (lamp.husk !== undefined) return centreOn(lamp, bearingFrom(world, lamp, cellTop(world.terrain, lamp.husk)), dt);
   sweep();
+}
+
+/** Swings the beam to one end of the arc around `seen`, then back to the other, until time is up. */
+function search(lamp: Lamp, s: NonNullable<Lamp['search']>, seen: number, dt: number): void {
+  s.left -= dt;
+  if (s.left <= 0) {
+    lamp.search = undefined;
+    return;
+  }
+  const end = seen + s.dir * SEARCH.arc;
+  const d = ((((end - lamp.yaw + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
+  if (Math.abs(d) <= BEAM.trackSpeed * dt) s.dir = s.dir === 1 ? -1 : 1;
+  centreOn(lamp, end, dt);
 }
 
 /** Turns a beam toward a bearing, at most BEAM.trackSpeed. */
@@ -108,7 +128,7 @@ function beamDrain(world: World, lamp: Lamp, dt: number, rng: Rng, events: SimEv
     // The drained unit falls back to the land as moss.
     const mossCell = randomEmptyCell(world, rng);
     if (mossCell >= 0) spawn(world, mossCell, 'moss');
-    events.push({ type: 'drained', energy: 1, mossCell });
+    events.push({ type: 'drained', energy: 1, mossCell, by: lamp.source.kind });
   }
 }
 

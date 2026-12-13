@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SCATTER_COST, applyIntent, canAct, occludersOf } from '../src/core/actions';
+import { lampSeesBodyAt } from '../src/core/keeper';
 import { Rng } from '../src/core/rng';
 import { DEFAULT_TERRAIN, generateTerrain } from '../src/core/terrain';
 import { castRay, canSeeCell, eyeAt } from '../src/core/visibility';
@@ -7,6 +8,7 @@ import {
   ENERGY,
   type EntityKind,
   isBody,
+  isStructure,
   createWorld,
   playerEye,
   spawn,
@@ -135,6 +137,25 @@ describe('scatter', () => {
     keeperLamp(w).locked = true;
     expect(applyIntent(w, { type: 'scatter' }).ok).toBe(true);
     expect(keeperLamp(w).locked).toBe(false);
+  });
+
+  it('lands out of every beam’s sight when it can, and stops a search', () => {
+    for (const seed of [21, 53, 265]) {
+      const terrain = generateTerrain({ ...DEFAULT_TERRAIN, seed });
+      const w = createWorld(terrain, seed);
+      let highest = 0;
+      terrain.heights.forEach((h, i) => {
+        if (h > terrain.heights[highest] && !isStructure(w, i)) highest = i;
+      });
+      w.stacks[w.player.cell].length = 0;
+      w.stacks[highest].length = 0;
+      w.player.cell = highest;
+      spawn(w, highest, 'husk');
+      keeperLamp(w).search = { left: 5, dir: 1 };
+      expect(applyIntent(w, { type: 'scatter' }).ok).toBe(true);
+      expect(lampSeesBodyAt(w, keeperLamp(w), w.player.cell), `seed ${seed}`).toBe(false);
+      expect(keeperLamp(w).search).toBeUndefined();
+    }
   });
 
   it('lands on a lower empty tile and conserves energy', () => {

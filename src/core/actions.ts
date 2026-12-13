@@ -2,6 +2,7 @@ import { Rng } from './rng';
 import { cellTop } from './surface';
 import { type SightTarget, canSeeCell, segmentClear } from './visibility';
 import { hexDistance } from './hex';
+import { lampSeesBodyAt } from './keeper';
 import { RELAY_ENERGY, SPIRE_FEED_COST, SPIRE_GROW_TIME, SPIRE_MAX_LEVEL } from './constants';
 import {
   ENERGY,
@@ -13,6 +14,7 @@ import {
   isBody,
   isStructure,
   keeperDark,
+  lampOn,
   relayAt,
   isSupport,
   mothsOn,
@@ -200,7 +202,8 @@ function transfer(world: World, cell: number): ActionResult {
 
 /**
  * Emergency jump: spends SCATTER_COST to grow a new Husk on a random empty tile lower than
- * your current body, and moves into it. Needs no line of sight, and shakes off the beam.
+ * your current body, and moves into it: one out of every burning beam's sight when there is
+ * one. Needs no line of sight, and shakes off the beams, a hunting Keeper's search included.
  */
 function scatter(world: World): ActionResult {
   if (world.player.energy < SCATTER_COST) return fail(`needs ${SCATTER_COST} energy`);
@@ -213,16 +216,19 @@ function scatter(world: World): ActionResult {
     }
   }
   if (candidates.length === 0) return fail('nowhere lower to go');
+  const burning = world.lamps.filter((l) => lampOn(world, l));
+  const hidden = candidates.filter((c) => burning.every((l) => !lampSeesBodyAt(world, l, c)));
   const rng = new Rng(world.rngState);
-  const to = rng.pick(candidates);
+  const to = rng.pick(hidden.length ? hidden : candidates);
   world.rngState = rng.state;
   world.player.energy -= SCATTER_COST;
   spawn(world, to, 'husk');
   world.player.cell = to;
-  // The beams lose you: they sweep on from where they held you.
+  // The beams lose you: they sweep on from where they held you, and a search stops.
   for (const lamp of world.lamps) {
     lamp.locked = false;
     lamp.husk = undefined;
+    lamp.search = undefined;
   }
   return {
     ok: true,
