@@ -29,10 +29,14 @@ import { parseLevelCode } from './core/levelCode';
 import { STEPS, type TutorialSignal, advance, hatchTutorialMoth, tutorialHatchScale } from './tutorial';
 import { type LossCause, step } from './core/sim';
 import { castRay, visibleCells } from './core/visibility';
-import { RELAY_ENERGY, RELAY_HEIGHT, SPIRE_FEED_COST } from './core/constants';
+import { BEAM, KEEPER_HEIGHT, RELAY_ENERGY, RELAY_HEIGHT, SEARCH, SPIRE_FEED_COST } from './core/constants';
+import { hexDistance } from './core/hex';
+import { type Focus, tierChanges } from './core/tierChanges';
+import { type Shot, TierFlyover, readingTime } from './render/flyover';
 import {
   ENERGY,
   type World,
+  lampOn,
   lampParams,
   createWorld,
   entityEnergy,
@@ -91,6 +95,7 @@ const menuEl = document.getElementById('menu')!;
 const pauseEl = document.getElementById('pause')!;
 const tauntEl = document.getElementById('taunt')!;
 const tutorialEl = document.getElementById('tutorial')!;
+const flyoverEl = document.getElementById('flyover')!;
 const view = new GameScene(container);
 const canvas = view.renderer.domElement;
 const settings = loadSettings();
@@ -145,6 +150,8 @@ const entities = new EntityView();
 const keeperView = new KeeperView();
 /** Tiles where a Wisp would be in the Keeper's sight (K). Computed only while shown. */
 const keeperOverlay = new VisibilityOverlay(0xff3020, 0.4);
+/** Tiles lit up during a flyover shot (a Relay's reach). */
+const flyoverTiles = new VisibilityOverlay(0xffd36a, 0.55);
 
 /** Applies the accessibility settings to the renderers and the page. */
 function applyAccess(): void {
@@ -172,6 +179,7 @@ relayArcs.onSnap = () => {
 let pendingEnergy = 0;
 const flashEl = document.getElementById('flashfx')!;
 view.scene.add(
+  flyoverTiles.mesh,
   highlight.group,
   overlay.mesh,
   keeperOverlay.mesh,
@@ -331,6 +339,137 @@ function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
   window.history.replaceState(null, '', url);
 }
 
+/** The island on screen: its centre and radius (world units). */
+let island = { center: new THREE.Vector3(), radius: 25 };
+
+/**
+ * The flyover between tiers: the first level of the new tier seen from the air, a line of
+ * commentary per change, the camera on what each line is about. The level starts when it
+ * ends, or at once on Enter, Esc, Space or a click.
+ */
+let flyover: {
+  cam: TierFlyover;
+  lines: ReturnType<typeof tierChanges>;
+  code: number;
+  shot: number;
+  /** The search demo: the bearing it swings around, and seconds into the swing. */
+  searchFrom: number;
+  swing: number;
+} | null = null;
+
+/** What a flyover line shows, in the world on screen: points to frame, tiles to light up. */
+function flyoverShot(focus: Focus, seconds: number): Shot & { tiles?: Uint8Array } {
+  const top = (cell: number, up = 0) => {
+    const c = cellTop(world.terrain, cell);
+    return new THREE.Vector3(c.x, c.y + up, c.z);
+  };
+  const relayLampCells = world.lamps.flatMap((l) => (l.source.kind === 'relay' ? [l.cell] : []));
+  const cells = world.terrain.grid.cells;
+  /** The tiles within `r` of any of `around`, lit up so a small thing reads from far off. */
+  const ring = (around: number[], r = 1) => {
+    const tiles = new Uint8Array(cells.length);
+    cells.forEach((c, i) => (tiles[i] = around.some((a) => hexDistance(c, cells[a]) <= r) ? 1 : 0));
+    return tiles;
+  };
+  switch (focus) {
+    case 'island':
+      return { points: [], seconds };
+    case 'relays':
+      return { points: world.relays.map((r) => top(r.cell, RELAY_HEIGHT)), seconds, tiles: ring(world.relays.map((r) => r.cell)) };
+    case 'relayLamps':
+      return { points: relayLampCells.map((c) => top(c, RELAY_HEIGHT)), radius: 4, seconds, tiles: ring(relayLampCells) };
+    case 'keeper':
+      return { points: [top(world.keeper.cell, KEEPER_HEIGHT * 0.6)], radius: 5, seconds };
+    case 'start':
+      return { points: [top(world.player.cell, 1)], radius: 3, seconds, tiles: ring([world.player.cell], 0) };
+    case 'moss': {
+      const moss = world.stacks.flatMap((st, c) => (st.some((e) => e.kind === 'moss') ? [c] : []));
+      // The moss nearest the start: a patch of land to look at, not the whole island.
+      const near = moss.sort((a, b) => hexDistance(cells[a], cells[world.player.cell]) - hexDistance(cells[b], cells[world.player.cell]));
+      return { points: near.slice(0, 6).map((c) => top(c)), radius: 5, seconds, tiles: ring(moss, 0) };
+    }
+    case 'reach': {
+      // The Relay nearest the start, with every tile it can be drained from lit up.
+      const relay = world.relays.reduce((a, b) =>
+        hexDistance(cells[a.cell], cells[world.player.cell]) <= hexDistance(cells[b.cell], cells[world.player.cell]) ? a : b,
+      );
+      const reach = world.relayReach ?? 0;
+      const tiles = new Uint8Array(cells.length);
+      cells.forEach((c, i) => (tiles[i] = hexDistance(c, cells[relay.cell]) <= reach ? 1 : 0));
+      return { points: [top(relay.cell, RELAY_HEIGHT)], radius: reach * 1.2, seconds, tiles };
+    }
+  }
+}
+
+/** Plays the flyover into tier `t`, on level `code` (its first level); the level starts after. */
+function startTierFlyover(t: number, code: number): void {
+  const lines = tierChanges(t);
+  if (!lines.length) return loadLevel(code);
+  document.exitPointerLock();
+  endRun('quit');
+  levelBrowser.hide();
+  levelMaker.hide();
+  statsScreen.hide();
+  closeMenu();
+  setTitle(false);
+  setPaused(false);
+  endEl.style.display = 'none';
+  voice.stop();
+  hideTaunt();
+  const next = specFor(code);
+  showWorld(buildWorld(next), paletteFor(code, next.dials?.p));
+  refresh();
+  const shots = lines.map((l) => flyoverShot(l.focus, readingTime(l.text)));
+  flyover = { cam: new TierFlyover(shots, island, view.camera, settings.reducedMotion), lines, code, shot: -1, searchFrom: 0, swing: 0 };
+  document.body.classList.add('flyover');
+  updateBodyVisibility();
+  music.start(code);
+}
+
+/** Ends the flyover, if one is playing, and starts its level. */
+function endTierFlyover(): void {
+  if (!flyover) return;
+  const { code } = flyover;
+  flyover = null;
+  flyoverTiles.mesh.visible = false;
+  flyoverEl.style.display = 'none';
+  document.body.classList.remove('flyover');
+  loadLevel(code);
+}
+
+/** One flyover frame: the camera, the beams sweeping, the caption for the shot on screen. */
+function updateFlyover(dt: number): void {
+  if (!flyover) return;
+  flyover.cam.update(dt, view.camera);
+  const searching = flyover.shot >= 0 && flyover.lines[flyover.shot]?.demo === 'search';
+  for (const lamp of world.lamps) {
+    if (!lampOn(world, lamp)) continue;
+    if (searching && lamp.source.kind === 'keeper') {
+      // Acting out the hunt: to and fro over the arc, at the beam's tracking speed.
+      flyover.swing += dt;
+      const sweep = (2 * SEARCH.arc) / BEAM.trackSpeed;
+      lamp.yaw = flyover.searchFrom + SEARCH.arc * Math.sin((Math.PI * flyover.swing) / sweep);
+    } else lamp.yaw = (lamp.yaw + lampParams(world, lamp).speed * dt) % (Math.PI * 2);
+  }
+  if (flyover.cam.done) return endTierFlyover();
+  const i = flyover.cam.shot;
+  if (i === flyover.shot) return;
+  flyover.shot = i;
+  const line = flyover.lines[i];
+  if (line.demo === 'search') {
+    flyover.searchFrom = keeperLamp(world).yaw;
+    flyover.swing = 0;
+  }
+  const shot = flyover.cam.shots[i] as Shot & { tiles?: Uint8Array };
+  flyoverTiles.mesh.visible = !!shot.tiles;
+  if (shot.tiles) flyoverTiles.update(world.terrain, shot.tiles);
+  const dots = flyover.lines.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('');
+  flyoverEl.innerHTML =
+    `<small>${i === 0 ? 'next tier' : flyover.lines[0].title}</small><b>${line.title}</b><p>${line.text}</p>` +
+    `<div class="foot"><span class="dots">${dots}</span><span>[Enter] start the level</span></div>`;
+  flyoverEl.style.display = 'block';
+}
+
 /** Puts a world on screen: its land, palette and Keeper. */
 function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number) => number | null): void {
   world = next;
@@ -344,6 +483,7 @@ function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number)
   terrainMesh = new THREE.Mesh(buildTerrainGeometry(world.terrain, palette, topColor), terrainMaterial);
   view.scene.add(terrainMesh);
   const bounds = terrainMesh.geometry.boundingSphere!;
+  island = { center: bounds.center.clone(), radius: bounds.radius };
   view.setIsland(bounds.center, bounds.radius);
   keeperView.build(world, view.scene);
   relayLamps.build(world);
@@ -522,7 +662,7 @@ function updateKeeperOverlay(): void {
 }
 
 function updateBodyVisibility(): void {
-  if (entities.playerBody) entities.playerBody.visible = mode === 'orbit';
+  if (entities.playerBody) entities.playerBody.visible = mode === 'orbit' || !!flyover;
 }
 
 function setMode(next: typeof mode): void {
@@ -1165,6 +1305,7 @@ const levelBrowser = new LevelBrowser(
   (s) => loadLevel(s.code, false, s),
   () => seed,
   (s) => levelMaker.show(s),
+  (t) => startTierFlyover(t, CAMPAIGN[t * LEVELS_PER_TIER].code),
 );
 const statsScreen = new StatsScreen(
   document.getElementById('stats')!,
@@ -1316,6 +1457,13 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') levelMaker.hide();
     return;
   }
+  if (flyover) {
+    if (['Enter', 'Escape', ' '].includes(e.key)) {
+      e.preventDefault();
+      endTierFlyover();
+    }
+    return;
+  }
   if (e.repeat || e.target instanceof HTMLInputElement) return;
   const key = e.key.toLowerCase();
   if (moodPanel && actionFor(settings.keys, e.key) === 'musicPanel') {
@@ -1347,7 +1495,11 @@ window.addEventListener('keydown', (e) => {
   if (action === 'music') return toggleMusic();
   if (world.status === 'won') {
     const free = !tutorial && currentCampaignIndex() < 0;
-    if (key === 'enter' && !free) loadLevel(tutorial ? CAMPAIGN[0].code : nextCode());
+    const i = currentCampaignIndex();
+    // The last level of a tier: fly over the next tier's first level first.
+    const stepUp = i >= 0 && (i + 1) % LEVELS_PER_TIER === 0 && i + 1 < CAMPAIGN.length;
+    if (key === 'enter' && stepUp) startTierFlyover(tierOf(i + 1), CAMPAIGN[i + 1].code);
+    else if (key === 'enter' && !free) loadLevel(tutorial ? CAMPAIGN[0].code : nextCode());
     else if (key === 'r') loadLevel(seed, tutorial, spec);
     else if (key === 'l' && free) levelMaker.show(spec);
     return;
@@ -1391,6 +1543,7 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('pointerdown', () => {
   unlockAudio();
+  if (flyover) return endTierFlyover();
   skipIntro();
 });
 
@@ -1419,7 +1572,9 @@ const listenDir = new THREE.Vector3();
 let camY = 0;
 view.renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
-  if (title) {
+  if (flyover) {
+    updateFlyover(dt);
+  } else if (title) {
     if (intro) {
       if (!introFrozen) introT += dt;
       intro.update(introT);
@@ -1439,7 +1594,7 @@ view.renderer.setAnimationLoop(() => {
   } else {
     orbit.update();
   }
-  if (!menuOpen && !paused) simulate(dt);
+  if (!menuOpen && !paused && !flyover) simulate(dt);
   if (tutorial) ensureTutorialMoth();
   if (tutorial && tutorialStep === 0) {
     lookTravel += Math.abs(look.yaw - lastYaw);
@@ -1456,7 +1611,7 @@ view.renderer.setAnimationLoop(() => {
   const cam = view.camera;
   sfx.setListener(cam.position, cam.getWorldDirection(listenDir));
   sfx.setArcs(title || paused || menuOpen ? [] : relayArcs.sounds(cam.position));
-  if (!title) updateBeamUi();
+  if (!title && !flyover) updateBeamUi();
   updateMusic(dt);
   if (tauntTimer > 0) {
     tauntTimer -= dt;
@@ -1467,7 +1622,7 @@ view.renderer.setAnimationLoop(() => {
     messageTimer -= dt;
     if (messageTimer <= 0) messageEl.style.opacity = '0';
   }
-  if (!title) {
+  if (!title && !flyover) {
     updateTarget();
     updateHud();
   }
@@ -1499,6 +1654,7 @@ if (import.meta.env.DEV) {
     },
     showTitle,
     showWin,
+    flyover: (t: number) => startTierFlyover(t, CAMPAIGN[t * LEVELS_PER_TIER].code),
     mood: () => mood,
     settings,
     refresh,

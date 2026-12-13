@@ -3,8 +3,23 @@ import { type KeyMap, parseKeyMap } from './input/keymap';
 /** Player settings, kept in this browser. Storage may be unavailable: defaults then apply. */
 const KEY = 'vantage.settings.v1';
 
+/**
+ * Version of the default key map. 2 (v1.7.1): scatter moved from X to T. A key map saved
+ * before keeps everything the player chose, but an X for scatter (the old default) becomes T.
+ */
+const KEYS_VERSION = 2;
+
+/** A stored key map, brought up to KEYS_VERSION. */
+export function migrateKeys(keys: unknown, version: unknown): unknown {
+  if (version === KEYS_VERSION || !keys || typeof keys !== 'object') return keys;
+  const { scatter, ...rest } = keys as Record<string, unknown>;
+  return scatter === 'x' ? rest : keys;
+}
+
 export interface Settings {
   keys: KeyMap;
+  /** KEYS_VERSION the key map was saved with. */
+  keysVersion: number;
   muted: boolean;
   music: boolean;
   /** The Keeper's spoken taunts. */
@@ -40,7 +55,8 @@ export function loadSettings(): Settings {
     // ignore
   }
   return {
-    keys: parseKeyMap(raw.keys),
+    keys: parseKeyMap(migrateKeys(raw.keys, raw.keysVersion)),
+    keysVersion: KEYS_VERSION,
     muted: raw.muted === true,
     music: raw.music !== false,
     voice: raw.voice !== false,

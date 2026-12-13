@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, DEFAULT_KEYS, actionFor, parseKeyMap, rebind } from '../src/input/keymap';
+import { migrateKeys } from '../src/settings';
 
 describe('key remapping', () => {
   it('defaults give every action its own key', () => {
@@ -24,5 +25,14 @@ describe('key remapping', () => {
     const m = parseKeyMap({ harvest: 'r' });
     expect(m.harvest).toBe('r');
     expect(m.transfer).toBe('h');
+  });
+
+  it('moves scatter from the old default X to T, keeping the player’s own choices', () => {
+    expect(DEFAULT_KEYS.scatter).toBe('t');
+    const old = { ...DEFAULT_KEYS, scatter: 'x', harvest: 'e' };
+    expect(parseKeyMap(migrateKeys(old, undefined))).toMatchObject({ scatter: 't', harvest: 'e' });
+    // Saved since the change: an X there is the player's own.
+    expect(parseKeyMap(migrateKeys(old, 2)).scatter).toBe('x');
+    expect(parseKeyMap(migrateKeys({ scatter: 'g' }, undefined)).scatter).toBe('g');
   });
 });

@@ -69,6 +69,8 @@ export class LevelBrowser {
     private readonly current: () => number,
     /** Opens a level in the level maker, over the browser. */
     private readonly openMaker: (spec: LevelSpec) => void,
+    /** Plays the flyover into a tier (1 and up), then its first level. */
+    private readonly previewTier: (tier: number) => void = () => {},
   ) {}
 
   get open(): boolean {
@@ -127,7 +129,12 @@ export class LevelBrowser {
   private renderCampaign(body: HTMLElement): void {
     for (let t = 0; t * LEVELS_PER_TIER < CAMPAIGN.length; t++) {
       const section = document.createElement('section');
-      section.innerHTML = `<h3>${tierLabel(t)} <span>levels ${t * LEVELS_PER_TIER + 1}–${Math.min(CAMPAIGN.length, (t + 1) * LEVELS_PER_TIER)} · ${tierSummary(t)}</span></h3>`;
+      const preview =
+        t > 0 && unlocked(t * LEVELS_PER_TIER)
+          ? ` <button data-preview="${t}" title="fly over the tier’s first level: what changes, shown on the land">▶ tier preview</button>`
+          : '';
+      section.innerHTML = `<h3>${tierLabel(t)} <span>levels ${t * LEVELS_PER_TIER + 1}–${Math.min(CAMPAIGN.length, (t + 1) * LEVELS_PER_TIER)} · ${tierSummary(t)}</span>${preview}</h3>`;
+      section.querySelector('[data-preview]')?.addEventListener('click', () => this.previewTier(t));
       const grid = document.createElement('div');
       grid.className = 'cards';
       CAMPAIGN.slice(t * LEVELS_PER_TIER, (t + 1) * LEVELS_PER_TIER).forEach((spec, j) => {

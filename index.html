@@ -198,6 +198,20 @@
       #fullscreen:hover { border-color: #ffd36a; color: #ffd36a; }
       body.title #fullscreen, body.menu-open #fullscreen, body.no-fullscreen #fullscreen { display: none; }
       #hud { position: fixed; left: 12px; bottom: 10px; font-size: 13px; color: #9fb0ff; pointer-events: none; text-shadow: 0 0 4px #000; }
+      /* The flyover between tiers: the HUD steps aside for a caption at the bottom. */
+      body.flyover #hud, body.flyover #crosshair, body.flyover #energy, body.flyover #beam, body.flyover #relays,
+      body.flyover #lit, body.flyover #message, body.flyover #taunt, body.flyover #tutorial { display: none !important; }
+      #flyover { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); box-sizing: border-box;
+                 display: none; padding: 12px 16px; background: rgba(10, 13, 30, 0.8); border: 1px solid #3a4270; border-radius: 6px;
+                 color: #e8ecff; font-size: 15px; line-height: 1.45; pointer-events: none; zoom: var(--text, 1); animation: flyin 0.6s ease-out; }
+      #flyover small { display: block; color: #9aa4d0; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+      #flyover b { display: block; color: #ffd36a; font-size: 19px; margin: 2px 0 4px; }
+      #flyover p { margin: 0; }
+      #flyover .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; color: #7f88b0; font-size: 12px; }
+      #flyover .dots i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #3a4270; margin-right: 5px; }
+      #flyover .dots i.on { background: #ffd36a; }
+      @keyframes flyin { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+      body.reduced-motion #flyover { animation: none; }
       /* Title screen: the land spells the name; the menu sits low and see-through in front of it. */
       body.title #hud, body.title #crosshair, body.title #energy, body.title #beam, body.title #relays,
       body.title #lit, body.title #message, body.title #taunt, body.title #tutorial { display: none !important; }
@@ -225,6 +239,7 @@
     <div id="message"></div>
     <div id="taunt"></div>
     <div id="tutorial"></div>
+    <div id="flyover"></div>
     <div id="beam"></div>
     <div id="lit"></div>
     <div id="flashfx"></div>

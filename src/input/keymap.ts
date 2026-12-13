@@ -46,7 +46,7 @@ export const DEFAULT_KEYS: KeyMap = {
   seed: '3',
   feed: 'f',
   transfer: 'r',
-  scatter: 'x',
+  scatter: 't',
   yourView: 'v',
   keeperSight: 'k',
   orbit: 'o',

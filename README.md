@@ -25,7 +25,10 @@ The campaign has 50 levels in five tiers of ten (Foothills, Uplands, Ridges, Cra
 Each tier is a step harder than the last: more Relays to drain from closer, less moss, a
 faster, harsher beam and more Moths. Past Foothills, Relays carry teal beams of their
 own: one in Uplands, one more each tier, four in Peaks. Short, slow and weak, a Relay's beam
-sweeps past instead of holding you, and it goes out when you drain its Relay. **Browse levels**, in the menu, shows every level as a
+sweeps past instead of holding you (until Crags, where it holds you too), and it goes out when
+you drain its Relay. From Crags the Keeper hunts: slip out of its beam and it searches where it
+saw you last, so you need real cover, or a scatter. Finishing a tier plays a flyover of the
+next one, showing what changes. **Browse levels**, in the menu, shows every level as a
 map from above (the Keeper, its Relays, your start, moss, and optionally the Keeper's
 sight), with your stars; click one you've unlocked to play it.
 
@@ -36,7 +39,7 @@ sight), with your stars; click one you've unlocked to play it.
 | 1 / 2 / 3 | place a Shard / Husk / Seed |
 | F | feed a Spire |
 | R | transfer into the targeted Husk |
-| X | scatter (escape to a random tile) |
+| T | scatter (escape to a random lower tile, out of the beams' sight when there is one) |
 | V / K | your view / the Keeper's sight overlay |
 | O | orbit view |
 | P | pause |
