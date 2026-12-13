@@ -1,0 +1,125 @@
+import { CAMPAIGN } from './core/levels';
+import { type LevelStats, type Run, allRuns, exportData, summarize } from './playLog';
+import { allBest, totalStars } from './progress';
+import { VERSION } from './version';
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+/** Recent attempts listed under the table. */
+const RECENT = 15;
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const hours = (s: number) => (s >= 3600 ? `${(s / 3600).toFixed(1)} h` : `${Math.round(s / 60)} min`);
+const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
+const or = (x: number | null, f: (x: number) => string) => (x === null ? '—' : f(x));
+const levelName = (campaign: number | null, code: string) => (campaign ? `${campaign}` : `code ${code}`);
+
+/**
+ * High scores and stats: every level played, with its attempts, wins, losses, best stars,
+ * times and energy, the latest attempts, and a download of the whole play log as JSON.
+ */
+export class StatsScreen {
+  constructor(
+    private readonly el: HTMLElement,
+    /** Plays a level by its campaign code (only offered for campaign levels). */
+    private readonly playCampaign: (code: number) => void,
+  ) {}
+
+  get open(): boolean {
+    return this.el.style.display === 'flex';
+  }
+
+  show(): void {
+    this.el.style.display = 'flex';
+    this.render();
+  }
+
+  hide(): void {
+    this.el.style.display = 'none';
+  }
+
+  private render(): void {
+    const runs = allRuns();
+    const levels = summarize(runs, allBest());
+    const won = runs.filter((r) => r.outcome === 'won').length;
+    const lost = runs.filter((r) => r.outcome === 'lost').length;
+    const time = runs.reduce((a, r) => a + r.time, 0);
+    const campaignDone = CAMPAIGN.filter((s) => (allBest()[String(s.code)] ?? 0) > 0).length;
+    this.el.innerHTML =
+      '<div class="box">' +
+      '<h2>High scores &amp; stats <button id="stats-download" title="the play log as JSON: every attempt, per-level stats, and the tiers and campaign">download data (JSON)</button>' +
+      '<button id="stats-close">close [Esc]</button></h2>' +
+      `<p class="totals"><b>${totalStars()}</b> / ${CAMPAIGN.length * 3} stars · <b>${campaignDone}</b> / ${CAMPAIGN.length} campaign levels won · ` +
+      `<b>${runs.length}</b> attempts: ${won} won, ${lost} lost, ${runs.length - won - lost} left · ${hours(time)} played</p>` +
+      (levels.length ? this.table(levels) : '<p class="note">No levels played yet.</p>') +
+      (runs.length ? this.recent(runs) : '') +
+      '<p class="note">Kept in this browser only. Attempts are logged from v1.7.0 on: stars won earlier show, with no attempts. ' +
+      'A level left with nothing done in its first seconds isn’t counted.</p>' +
+      '</div>';
+    this.el.querySelector('#stats-close')!.addEventListener('click', () => this.hide());
+    this.el.querySelector('#stats-download')!.addEventListener('click', () => this.download());
+    this.el.querySelectorAll<HTMLButtonElement>('button[data-play]').forEach((b) =>
+      b.addEventListener('click', () => {
+        this.hide();
+        this.playCampaign(Number(b.dataset.play));
+      }),
+    );
+  }
+
+  private table(levels: LevelStats[]): string {
+    const head =
+      '<tr><th>level</th><th>tier</th><th>best</th><th title="attempts">tries</th><th>won</th><th title="lost to a beam / to Moths">lost</th>' +
+      '<th title="left the level before the end">left</th><th title="won / (won + lost)">win rate</th>' +
+      '<th title="attempts until the first win">1st win</th><th title="fastest win / par">best time</th>' +
+      '<th title="most energy left on a win">best energy</th><th title="mean energy lost per attempt to beams / to Moths">lost to beam / moth</th>' +
+      '<th>played</th><th></th></tr>';
+    const rows = levels
+      .map((l) => {
+        const lost = l.lost ? `${l.lost} <small>(${l.lostToBeam}/${l.lostToMoth})</small>` : '0';
+        const time = or(l.bestTime, (t) => `<span class="${t <= l.par ? 'ok' : ''}">${clock(t)}</span> <small>/ ${clock(l.par)}</small>`);
+        const play = l.campaign ? `<button data-play="${l.code}" title="play level ${l.campaign}">play</button>` : '';
+        return (
+          `<tr><td>${levelName(l.campaign, l.code)}</td><td>${ROMAN[l.tier - 1] ?? l.tier}</td>` +
+          `<td class="stars">${stars(l.bestStars)}</td><td>${l.tries}</td><td>${l.won}</td><td>${lost}</td><td>${l.quit}</td>` +
+          `<td>${pct(l.winRate)}</td><td>${or(l.triesToFirstWin, String)}</td><td>${time}</td>` +
+          `<td>${or(l.bestEnergy, String)}</td><td>${l.tries ? `${l.meanBurned.toFixed(1)} / ${l.meanLeeched.toFixed(1)}` : '—'}</td>` +
+          `<td>${l.tries ? clock(l.totalTime) : '—'}</td><td>${play}</td></tr>`
+        );
+      })
+      .join('');
+    return `<div class="scroll"><table>${head}${rows}</table></div>`;
+  }
+
+  private recent(runs: readonly Run[]): string {
+    const rows = runs
+      .slice(-RECENT)
+      .reverse()
+      .map((r) => {
+        const when = new Date(r.started).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
+        const how =
+          r.outcome === 'won'
+            ? `<span class="stars">${stars(r.stars)}</span>`
+            : r.outcome === 'lost'
+              ? `<span class="bad">lost to ${r.cause === 'moth' ? 'Moths' : 'a beam'}</span>`
+              : '<span class="note">left</span>';
+        return (
+          `<tr><td>${when}</td><td>${levelName(r.campaign, r.code)}</td><td>${how}</td><td>${clock(r.time)}</td>` +
+          `<td>${r.relaysDrained}/${r.relays} Relays</td><td>${r.energyEnd} energy</td></tr>`
+        );
+      })
+      .join('');
+    return `<h3>Latest attempts</h3><div class="scroll"><table class="recent">${rows}</table></div>`;
+  }
+
+  private download(): void {
+    const json = JSON.stringify(exportData(VERSION, allBest()), null, 1);
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `vantage-play-log-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}

@@ -17,9 +17,12 @@ import {
   specFromCode,
   starsFor,
   tierOf,
+  tierOfSpec,
 } from './core/levels';
 import { LevelBrowser, tierLabel, tierSummary } from './levelBrowser';
 import { LevelMaker } from './levelMaker';
+import { type Outcome, type Run, logRun, noActions } from './playLog';
+import { StatsScreen } from './statsScreen';
 import { isFairWorld, randomFairCode } from './core/fair';
 import { parseLevelCode } from './core/levelCode';
 import { STEPS, type TutorialSignal, advance, hatchTutorialMoth, tutorialHatchScale } from './tutorial';
@@ -214,16 +217,64 @@ let messageTimer = 0;
 /** A random level code that passes the fairness checks (the Keeper can't see everything). */
 const randomCode = () => randomFairCode(specFor(0).options, Math.random);
 
+/** The attempt being played, logged when it ends (won, lost or left). None in the tutorial or on the title. */
+let run: Run | null = null;
+
+function startRun(): void {
+  const ci = currentCampaignIndex();
+  const energy = world.player.energy;
+  run = tutorial
+    ? null
+    : {
+        code: levelCodeOf(spec),
+        campaign: ci >= 0 ? ci + 1 : null,
+        tier: Math.max(0, tierOfSpec(spec)) + 1,
+        build: VERSION,
+        started: new Date().toISOString(),
+        outcome: 'quit',
+        time: 0,
+        par: spec.par,
+        stars: 0,
+        energyStart: energy,
+        energyEnd: energy,
+        energyPeak: energy,
+        burned: 0,
+        leeched: 0,
+        relays: world.relays.length,
+        relaysDrained: 0,
+        relayTimes: [],
+        litTime: 0,
+        spotted: 0,
+        actions: noActions(),
+      };
+}
+
+/** Logs the attempt being played, if any, as it ends. */
+function endRun(outcome: Outcome, cause?: LossCause): void {
+  if (!run) return;
+  run.outcome = outcome;
+  if (cause) run.cause = cause;
+  run.time = world.time;
+  run.energyEnd = world.player.energy;
+  run.energyPeak = Math.max(run.energyPeak, world.player.energy);
+  run.stars = starsFor(world, spec);
+  logRun(run);
+  run = null;
+}
+
 /** `played` overrides the code's own spec (the dev level explorer plays any code at any tier). */
 function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
+  endRun('quit');
   seed = code;
   tutorial = asTutorial;
   spec = asTutorial ? TUTORIAL : (played ?? specFor(code));
   levelBrowser.hide();
   levelMaker.hide();
+  statsScreen.hide();
   menuTier = null;
   setTitle(false);
   showWorld(buildWorld(spec), paletteFor(code, spec.dials?.p));
+  startRun();
   // Every level starts in the Wisp's eyes, even if the last one ended in orbit view.
   if (mode !== 'first-person') setMode('first-person');
   endEl.style.display = 'none';
@@ -330,6 +381,7 @@ function skipIntro(): boolean {
 
 /** The title screen: the word in the land, the Keeper's beam sweeping it, the menu in front. */
 function showTitle(): void {
+  endRun('quit');
   const land = titleLand();
   const w = createWorld(land.terrain, 1, { relays: 0, keeperCell: land.keeperCell });
   // Bare land: no moss, and no body for the Wisp.
@@ -526,6 +578,7 @@ function act(intent: Intent): ActionResult {
   // A swarm about to be swatted: its motes fly in its own tint.
   const swatted = intent.type === 'harvest' ? mothsOn(world, intent.cell)[0] : undefined;
   const result = applyIntent(world, intent);
+  if (run) countAction(run, intent, result.ok, swatted !== undefined);
   if (!result.ok) {
     flash(result.reason, true);
     sfx.play('fail');
@@ -576,6 +629,11 @@ function act(intent: Intent): ActionResult {
     if (ev.type === 'relayDrained') {
       flash(ev.remaining > 0 ? `+${ev.energy} relay drained · ${ev.remaining} left` : 'the Keeper goes dark · take the summit');
     }
+    if (ev.type === 'relayDrained' && run) {
+      run.relaysDrained++;
+      run.relayTimes.push(world.time);
+    }
+    if (ev.type === 'won') endRun('won');
     if (ev.type === 'won') {
       // Let the light pour from the summit a moment before the scores.
       const won = world;
@@ -588,6 +646,15 @@ function act(intent: Intent): ActionResult {
   if (world.player.cell !== from) camY = playerEye(world).y;
   refresh();
   return result;
+}
+
+function countAction(r: Run, intent: Intent, ok: boolean, swat: boolean): void {
+  r.energyPeak = Math.max(r.energyPeak, world.player.energy);
+  if (!ok) r.actions.failed++;
+  else if (intent.type === 'harvest') r.actions[swat ? 'swat' : 'harvest']++;
+  else if (intent.type === 'place') {
+    if (intent.kind === 'shard' || intent.kind === 'husk' || intent.kind === 'seed') r.actions[intent.kind]++;
+  } else r.actions[intent.type]++;
 }
 
 /** After a transfer, turn to look back at the body we came from. */
@@ -719,6 +786,8 @@ function simulate(dt: number): void {
   while (simClock >= SIM_DT) {
     simClock -= SIM_DT;
     for (const ev of step(world, SIM_DT)) {
+      if (ev.type === 'drained' && run) run.burned += ev.energy;
+      if (ev.type === 'leeched' && run) run.leeched++;
       if (ev.type === 'drained') {
         flash('−1 the light burns', true);
         sfx.play('drained');
@@ -743,12 +812,18 @@ function simulate(dt: number): void {
         sfx.play('lose');
         music.stinger('lose');
         taunt('lost');
+        endRun('lost', ev.cause);
         showEnd(ev.cause);
       }
       if (ev.type !== 'leeched') changed = true;
     }
   }
   const lit = world.status === 'playing' && playerLit(world);
+  if (run && lit) {
+    run.litTime += dt;
+    if (!wasLit) run.spotted++;
+  }
+  if (run) run.energyPeak = Math.max(run.energyPeak, world.player.energy);
   if (lit && !wasLit) {
     taunt(sighted ? 'spotted' : 'firstSight');
     sighted = true;
@@ -935,7 +1010,8 @@ function openMenu(): void {
     `<p class="tier-note">${tierSummary(tier)}</p>` +
     `<div class="levels">${tiles}</div>` +
     `<p>${totalStars()} / ${CAMPAIGN.length * 3} stars · each level: win, keep ${ENERGY_STAR}+ energy, beat par</p>` +
-    '<p><button id="make-level">make a level</button> · <button id="browse-levels">browse levels</button></p>' +
+    '<p><button id="make-level">make a level</button> · <button id="browse-levels">browse levels</button> · ' +
+    '<button id="show-stats">high scores &amp; stats</button></p>' +
     controlsHtml() +
     (title
       ? ''
@@ -979,6 +1055,7 @@ function openMenu(): void {
   });
   menuEl.querySelector('#make-level')!.addEventListener('click', () => levelMaker.show());
   menuEl.querySelector('#browse-levels')!.addEventListener('click', () => levelBrowser.show());
+  menuEl.querySelector('#show-stats')!.addEventListener('click', () => statsScreen.show());
   menuEl.querySelectorAll<HTMLButtonElement>('button[data-tier]').forEach((b) =>
     b.addEventListener('click', () => {
       menuTier = Number(b.dataset.tier);
@@ -1023,6 +1100,7 @@ const levelBrowser = new LevelBrowser(
   () => seed,
   (s) => levelMaker.show(s),
 );
+const statsScreen = new StatsScreen(document.getElementById('stats')!, (code) => loadLevel(code));
 const levelMaker = new LevelMaker(document.getElementById('maker')!, (s) => loadLevel(s.code, false, s));
 
 function closeMenu(): void {
@@ -1182,6 +1260,10 @@ window.addEventListener('keydown', (e) => {
     if (key === 'escape') levelBrowser.hide();
     return;
   }
+  if (statsScreen.open) {
+    if (key === 'escape') statsScreen.hide();
+    return;
+  }
   if (menuOpen) {
     if (title && skipIntro()) return;
     // The title screen has no game behind its menu to go back to.
@@ -1228,6 +1310,9 @@ window.addEventListener('keydown', (e) => {
   else if (action === 'feed') act({ type: 'feed', cell });
   else if (action === 'transfer') act({ type: 'transfer', cell });
 });
+
+// Closing or leaving the page ends the attempt being played (a later visit starts a new one).
+window.addEventListener('pagehide', () => endRun('quit'));
 
 // Leaving the tab pauses a running level.
 document.addEventListener('visibilitychange', () => {

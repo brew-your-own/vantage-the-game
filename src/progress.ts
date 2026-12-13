@@ -22,6 +22,11 @@ export function bestStars(code: number | string): number {
   return progress[String(code)] ?? 0;
 }
 
+/** Best stars by level code, every level won in this browser. */
+export function allBest(): Readonly<Record<string, number>> {
+  return progress;
+}
+
 /** Records a result; returns true when it beat the previous best. */
 export function recordStars(code: number | string, stars: number): boolean {
   if (stars <= bestStars(code)) return false;

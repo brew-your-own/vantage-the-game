@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { CAMPAIGN } from '../src/core/levels';
+import { type Run, noActions, summarize, worthLogging } from '../src/playLog';
+
+const first = String(CAMPAIGN[0].code);
+const second = String(CAMPAIGN[1].code);
+
+function run(over: Partial<Run>): Run {
+  return {
+    code: first,
+    campaign: 1,
+    tier: 1,
+    build: 'test',
+    started: '2026-12-13T00:00:00.000Z',
+    outcome: 'lost',
+    cause: 'beam',
+    time: 100,
+    par: 300,
+    stars: 0,
+    energyStart: 12,
+    energyEnd: 0,
+    energyPeak: 20,
+    burned: 10,
+    leeched: 2,
+    relays: 3,
+    relaysDrained: 1,
+    relayTimes: [50],
+    litTime: 20,
+    spotted: 3,
+    actions: noActions(),
+    ...over,
+  };
+}
+
+describe('play log', () => {
+  it('summarizes attempts per level, campaign levels first', () => {
+    const log = [
+      run({ code: '123-h2', campaign: null, tier: 3, outcome: 'quit', cause: undefined }),
+      run({}),
+      run({ cause: 'moth' }),
+      run({ outcome: 'won', cause: undefined, time: 250, stars: 3, energyEnd: 14 }),
+      run({ outcome: 'won', cause: undefined, time: 350, stars: 1, energyEnd: 4 }),
+    ];
+    const [a, b] = summarize(log, {});
+    expect(a).toMatchObject({
+      code: first,
+      campaign: 1,
+      tries: 4,
+      won: 2,
+      lost: 2,
+      quit: 0,
+      lostToBeam: 1,
+      lostToMoth: 1,
+      winRate: 0.5,
+      bestStars: 3,
+      bestTime: 250,
+      bestEnergy: 14,
+      meanWinTime: 300,
+      triesToFirstWin: 3,
+      totalTime: 800,
+    });
+    expect(b).toMatchObject({ code: '123-h2', campaign: null, tier: 3, tries: 1, quit: 1, winRate: null, bestTime: null });
+  });
+
+  it('lists campaign levels won before the log, with no attempts', () => {
+    const [l] = summarize([], { [second]: 2 });
+    expect(l).toMatchObject({ code: second, campaign: 2, tries: 0, bestStars: 2, winRate: null });
+  });
+
+  it('skips a level left at once with nothing done', () => {
+    expect(worthLogging(run({ outcome: 'quit', time: 2 }))).toBe(false);
+    expect(worthLogging(run({ outcome: 'quit', time: 2, actions: { ...noActions(), harvest: 1 } }))).toBe(true);
+    expect(worthLogging(run({ outcome: 'lost', time: 2 }))).toBe(true);
+  });
+});
