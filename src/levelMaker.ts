@@ -229,6 +229,14 @@ export class LevelMaker {
     return this.spec ? tierOfSpec(this.spec) : FREE_TIER;
   }
 
+  /** Why the level can't be played yet (a locked campaign level, or a tier past topTier()), else null. Dev builds play anything. */
+  private lockedReason(spec: LevelSpec, tier: number): string | null {
+    if (import.meta.env.DEV) return null;
+    const ci = campaignIndexOf(spec);
+    if (ci >= 0) return unlocked(ci) ? null : `win campaign level ${ci} to unlock this level`;
+    return tier > topTier() ? `unlock tier ${tierLabel(tier)} in the campaign to play it` : null;
+  }
+
   /** The value the seed rolls for h, r or p (what the dial shows when left to the seed). */
   private rolledValue(key: DialKey): number {
     const seed = this.code?.seed ?? 1;
@@ -325,7 +333,10 @@ export class LevelMaker {
     const world = buildWorld(spec);
     this.drawMap(world, spec);
     this.renderStats(spec, world);
-    this.el.querySelector<HTMLButtonElement>('#maker-play')!.disabled = false;
+    const locked = this.lockedReason(spec, tier);
+    const play = this.el.querySelector<HTMLButtonElement>('#maker-play')!;
+    play.disabled = locked !== null;
+    play.title = locked ?? '';
     window.clearTimeout(this.estimateTimer);
     this.estimateTimer = window.setTimeout(() => this.estimate(spec, tier), ESTIMATE_DELAY_MS);
     this.el.querySelector<HTMLElement>('.maker-stage .hint')!.style.display = 'none';
