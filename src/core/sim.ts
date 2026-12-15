@@ -90,8 +90,8 @@ function turnBeam(world: World, lamp: Lamp, dt: number, events: SimEvent[]): voi
     return centreOn(lamp, lamp.seen, dt);
   }
   // A hunting Keeper that just lost the Wisp searches where it last saw it.
-  if (held && lamp.source.kind === 'keeper' && world.searchTime) {
-    lamp.search = { left: world.searchTime, dir: 1 };
+  if (held && lamp.source.kind === 'keeper' && world.rules.searchTime > 0) {
+    lamp.search = { left: world.rules.searchTime, dir: 1 };
     events.push({ type: 'searchStarted' });
   }
   if (lamp.search && lamp.seen !== undefined) return search(lamp, lamp.search, lamp.seen, dt);
@@ -164,7 +164,8 @@ function drainHusk(world: World, lamp: Lamp, cell: number, dt: number, rng: Rng,
     if (mossCell < 0) continue;
     const stack = world.stacks[cell];
     const husk = stack[stack.length - 1];
-    husk.drained = (husk.drained ?? 0) + 1;
+    if (husk?.kind !== 'husk') return; // turnBeam only holds a lamp on a Husk that is there
+    husk.drained += 1;
     const left = entityEnergy(husk);
     if (left <= 0) stack.pop();
     spawn(world, mossCell, 'moss');
@@ -184,7 +185,7 @@ function growSpires(world: World, dt: number, events: SimEvent[]): void {
     top.grow -= dt;
     if (top.grow <= 0) {
       top.grow = 0;
-      top.level = (top.level ?? 0) + 1;
+      top.level += 1;
       events.push({ type: 'spireGrew', cell, level: top.level });
     }
   });
@@ -200,8 +201,8 @@ function hatchMoss(world: World, burning: Lamp[], dt: number, rng: Rng, events: 
     const t = cellTop(world.terrain, cell);
     const p = { x: t.x, y: t.y + 0.05, z: t.z };
     if (!lamps.some((l) => inLampBeam(world, l, t) && lampCanSee(world, l, p, cell))) return;
-    top.lit = (top.lit ?? 0) + dt;
-    if (rng.next() < ECOLOGY.hatchRate * (world.hatchScale ?? 1) * dt) {
+    top.lit += dt;
+    if (rng.next() < ECOLOGY.hatchRate * world.rules.hatchScale * dt) {
       stack.pop();
       spawnMoth(world, cell, 1);
       events.push({ type: 'hatched', cell });

@@ -58,7 +58,7 @@ describe('Spires', () => {
     const before = supportY(w, c);
     const events = run(w, SPIRE_GROW_TIME + 0.1);
     expect(events.some((e) => e.type === 'spireGrew')).toBe(true);
-    expect(topOf(w, c)?.level).toBe(1);
+    expect(topOf(w, c)).toMatchObject({ kind: 'seed', level: 1 });
     expect(supportY(w, c)).toBeCloseTo(before + SPIRE_STEP);
     expect(columnTop(w, c)).toBeCloseTo(before + SPIRE_STEP);
     expect(totalEnergy(w)).toBe(total);

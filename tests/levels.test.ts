@@ -7,11 +7,15 @@ import {
   FREE_TIER,
   LEVELS_PER_TIER,
   TIERS,
+  TUTORIAL,
   buildWorld,
   campaignIndex,
+  energyShareOf,
+  levelCodeOf,
   specFor,
   starsFor,
   tierOf,
+  tierOfSpec,
 } from '../src/core/levels';
 import { solveLevel } from '../scripts/solver';
 import { DEFAULT_TERRAIN, generateTerrain } from '../src/core/terrain';
@@ -55,9 +59,22 @@ describe('the campaign', () => {
   it('every level starts hidden from the Keeper with all its Relays placed', () => {
     for (const spec of CAMPAIGN) {
       const w = createWorld(generateTerrain({ ...DEFAULT_TERRAIN, seed: spec.code }), spec.code, spec.options);
-      expect(w.relays).toHaveLength(spec.relays);
+      expect(w.relays).toHaveLength(spec.options.relays);
       expect(playerInLampSight(w)).toBe(false);
     }
+  });
+
+  it('a spec keeps its tier when copied, spread or sent through JSON', () => {
+    for (const s of [CAMPAIGN[0], CAMPAIGN[25], CAMPAIGN[49], specFor(999_999)]) {
+      const tier = tierOfSpec(s);
+      expect(tier).toBeGreaterThanOrEqual(0);
+      expect(tierOfSpec({ ...s, options: { ...s.options } })).toBe(tier);
+      const copy = JSON.parse(JSON.stringify(s));
+      expect(tierOfSpec(copy)).toBe(tier);
+      expect(levelCodeOf(copy)).toBe(levelCodeOf(s));
+      expect(energyShareOf(copy)).toBe(TIERS[tier].energyShare);
+    }
+    expect(tierOfSpec(TUTORIAL)).toBe(-1);
   });
 
   it('free codes get a default spec', () => {
@@ -68,7 +85,7 @@ describe('the campaign', () => {
 });
 
 describe('stars', () => {
-  const spec = { code: 1, relays: 3, par: 300, options: { relays: 3 } };
+  const spec = { code: 1, tier: null, par: 300, options: { relays: 3 } };
   it('none until won, then one per goal', () => {
     // No tier: the goal is ENERGY_SHARE (half) of the island's energy. Give the Wisp exactly that.
     const w = arena(0);
@@ -103,6 +120,6 @@ describe('stars', () => {
   });
 
   it('par: 30 s plus 25 s per Relay', () => {
-    expect(CAMPAIGN[20].par).toBe(30 + 25 * CAMPAIGN[20].relays);
+    expect(CAMPAIGN[20].par).toBe(30 + 25 * CAMPAIGN[20].options.relays);
   });
 });

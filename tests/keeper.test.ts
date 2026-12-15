@@ -187,7 +187,7 @@ describe('the beam', () => {
       run(w, 1.5);
       expect(keeperLamp(w).husk).toBe(husk);
       expect(keeperLamp(w).yaw).toBeCloseTo(Math.PI, 1);
-      expect(w.stacks[husk][0].drained).toBe(1);
+      expect(w.stacks[husk][0]).toMatchObject({ kind: 'husk', drained: 1 });
       run(w, 1.6);
       expect(w.stacks[husk]).toHaveLength(0);
       expect(moss()).toBe(3);

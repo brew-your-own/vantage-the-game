@@ -140,20 +140,19 @@ function feed(world: World, cell: number): ActionResult {
   const top = topOf(world, cell);
   if (top?.kind !== 'seed') return fail('nothing to feed');
   if (top.grow) return fail('still growing');
-  if ((top.level ?? 0) >= SPIRE_MAX_LEVEL) return fail('fully grown');
+  if (top.level >= SPIRE_MAX_LEVEL) return fail('fully grown');
   if (world.player.energy < SPIRE_FEED_COST) return fail(`needs ${SPIRE_FEED_COST} energy`);
   if (cell !== world.player.cell && !canAct(world, cell)) return fail('out of sight');
   world.player.energy -= SPIRE_FEED_COST;
-  top.fed = (top.fed ?? 0) + SPIRE_FEED_COST;
+  top.fed += SPIRE_FEED_COST;
   top.grow = SPIRE_GROW_TIME;
-  return { ok: true, events: [{ type: 'fed', cell, level: (top.level ?? 0) + 1 }] };
+  return { ok: true, events: [{ type: 'fed', cell, level: top.level + 1 }] };
 }
 
 /** Is the Relay on `cell` close enough to drain (see WorldOptions.relayReach)? */
 export function inRelayReach(world: World, cell: number): boolean {
-  if (world.relayReach === undefined) return true;
   const { cells } = world.terrain.grid;
-  return hexDistance(cells[cell], cells[world.player.cell]) <= world.relayReach;
+  return hexDistance(cells[cell], cells[world.player.cell]) <= world.rules.relayReach;
 }
 
 /**
@@ -163,7 +162,7 @@ export function inRelayReach(world: World, cell: number): boolean {
 function drainRelay(world: World, cell: number): ActionResult {
   const relay = relayAt(world, cell)!;
   if (relay.drained) return fail('already drained');
-  if (!inRelayReach(world, cell)) return fail(`too far: drain it from within ${world.relayReach} tiles`);
+  if (!inRelayReach(world, cell)) return fail(`too far: drain it from within ${world.rules.relayReach} tiles`);
   const eye = playerEye(world);
   const top = supportY(world, cell);
   if (eye.y <= top) return fail('climb higher than the Relay to drain it');

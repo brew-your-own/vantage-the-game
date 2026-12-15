@@ -35,7 +35,7 @@ function behindTheBeam(w: World): number {
 /** The arena with the Keeper's beam holding the Wisp, then the Wisp slipping out of it. */
 function slipAway(searchTime?: number): World {
   const w = arena(100);
-  w.searchTime = searchTime;
+  w.rules.searchTime = searchTime ?? 0;
   run(w, 1);
   expect(playerLitBy(w, keeperLamp(w))).toBe(true);
   w.player.cell = behindTheBeam(w);
@@ -78,7 +78,7 @@ describe('the hunting Keeper', () => {
     const lamp = keeperLamp(w);
     const faded = lampParams(w, lamp);
     expect(faded.halfAngle).toBeCloseTo(BEAM.halfAngle * 0.7);
-    w.keeperFade = 0;
+    w.rules.keeperFade = 0;
     expect(lampParams(w, lamp).halfAngle).toBeCloseTo(BEAM.halfAngle);
     expect(lampParams(w, lamp).speed).toBeCloseTo(BEAM.speed);
   });
@@ -90,8 +90,8 @@ describe('the hunting tiers', () => {
       const w = buildWorld(CAMPAIGN[t * LEVELS_PER_TIER]);
       const relayLamps = w.lamps.filter((l) => l.source.kind === 'relay');
       const hunts = t >= 3;
-      expect(!!w.searchTime, tier.name).toBe(hunts);
-      expect((w.keeperFade ?? 1) < 1, tier.name).toBe(hunts);
+      expect(w.rules.searchTime > 0, tier.name).toBe(hunts);
+      expect(w.rules.keeperFade < 1, tier.name).toBe(hunts);
       expect(relayLamps.every((l) => l.holds === hunts), tier.name).toBe(true);
     });
   });
@@ -117,7 +117,7 @@ describe('the simulation reports the hunt', () => {
 
   it('a beam spotting the Wisp, a search starting, and a search finding it again', () => {
     const w = arena(100);
-    w.searchTime = 5;
+    w.rules.searchTime = 5;
     expect(events(w, 1).filter((t) => t === 'spotted')).toHaveLength(1);
     w.player.cell = behindTheBeam(w);
     const hunt = events(w, 3);

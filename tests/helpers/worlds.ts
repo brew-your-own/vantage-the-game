@@ -1,6 +1,6 @@
 import { HexGrid } from '../../src/core/hex';
 import type { Terrain } from '../../src/core/terrain';
-import { type World, keeperLampAt, spawn } from '../../src/core/world';
+import { type World, keeperLampAt, rulesFor, spawn } from '../../src/core/world';
 
 export function flatTerrain(radius = 5, height = 1): Terrain {
   const grid = new HexGrid(radius);
@@ -26,6 +26,7 @@ export function flatWorld(energy = 10, terrain = flatTerrain()): World {
     time: 0,
     rngState: 1234,
     nextId: 1,
+    rules: rulesFor({}),
   };
   spawn(world, world.player.cell, 'husk');
   return world;
@@ -53,6 +54,7 @@ export function arena(energy = 5, yaw = 0): World {
     time: 0,
     rngState: 99,
     nextId: 1,
+    rules: rulesFor({}),
   };
   spawn(world, world.player.cell, 'husk');
   return world;

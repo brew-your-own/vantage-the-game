@@ -5,7 +5,7 @@ import { cellTop } from '../core/surface';
 import { wobble } from './access';
 import { isMossGeometry, mossLookFor, mossShape } from './crystalMoss';
 import { isSpireGeometry, slabsFor, spireShape } from './crystalSpire';
-import { ENERGY, type Entity, type EntityKind, type World, entityHeight, isSupport } from '../core/world';
+import { ENERGY, type Entity, type EntityKind, type SeedEntity, type World, entityHeight, isSupport } from '../core/world';
 import type { MossTint } from './palettes';
 
 const mat = (color: number, emissive = 0x000000) =>
@@ -167,7 +167,7 @@ SPIRE_CORE.color.setRGB(1.7, 0.85, 0.25);
 const SPIRE_HALO = new THREE.SpriteMaterial({ ...glowMaterial, color: 0xffb050, opacity: 0.5 });
 
 interface SpireView {
-  entity: Entity;
+  entity: SeedEntity;
   shell: THREE.Mesh;
   core: THREE.Mesh;
   halo: THREE.Sprite;
@@ -175,7 +175,7 @@ interface SpireView {
 }
 
 /** A Spire: a twisted crystal column with a soft light on top. Its height is set by EntityView.animate. */
-function spireView(entity: Entity): { group: THREE.Group; view: SpireView } {
+function spireView(entity: SeedEntity): { group: THREE.Group; view: SpireView } {
   const shape = spireShape(1);
   const shell = new THREE.Mesh(shape.shell, SPIRE_SHELL);
   const core = new THREE.Mesh(shape.core, SPIRE_CORE);
@@ -189,9 +189,9 @@ function spireView(entity: Entity): { group: THREE.Group; view: SpireView } {
 }
 
 /** Current visual height of a Spire, including progress on the level it is growing. */
-export function spireVisualHeight(e: Entity): number {
+export function spireVisualHeight(e: SeedEntity): number {
   const growing = e.grow ? 1 - e.grow / SPIRE_GROW_TIME : 0;
-  return ((e.level ?? 0) + growing) * SPIRE_STEP;
+  return (e.level + growing) * SPIRE_STEP;
 }
 
 const SHARD_GEOMETRY = shardGeometry();
@@ -204,7 +204,7 @@ function objectFor(e: Entity, motes: Mote[]): THREE.Object3D {
       // A Husk the beam is draining wastes away: thinner as its energy goes (same height,
       // since it still blocks sight as tall as before).
       const g = huskGroup();
-      const left = 1 - (e.drained ?? 0) / ENERGY.husk;
+      const left = 1 - e.drained / ENERGY.husk;
       g.scale.set(0.35 + 0.65 * left, 1, 0.35 + 0.65 * left);
       return g;
     }

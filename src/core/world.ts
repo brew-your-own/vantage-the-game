@@ -16,8 +16,6 @@ import { Rng } from './rng';
 import { cellTop } from './surface';
 import type { Terrain } from './terrain';
 
-export type EntityKind = 'moss' | 'shard' | 'husk' | 'seed';
-
 /** Energy stored in each kind of object. Creating one costs exactly this; harvesting returns it. */
 export const ENERGY: Readonly<Record<EntityKind, number>> = {
   moss: 1,
@@ -29,20 +27,44 @@ export const ENERGY: Readonly<Record<EntityKind, number>> = {
 /** Kinds the player can create. */
 export const PLACEABLE: readonly EntityKind[] = ['shard', 'husk', 'seed'];
 
-export interface Entity {
+interface EntityBase {
   readonly id: number;
-  readonly kind: EntityKind;
-  /** Seed/Spire: completed growth levels (0 = still a Seed). */
-  level?: number;
-  /** Seed/Spire: energy fed into it so far (each feed buys one level). */
-  fed?: number;
-  /** Seed/Spire: seconds left until the current growth level completes (0 = not growing). */
-  grow?: number;
-  /** Moss: seconds spent in the beam (for display; hatching is a per-second chance). */
-  lit?: number;
-  /** Husk: energy the Keeper's beam has drained out of it so far. */
-  drained?: number;
 }
+
+/** Lumen moss: lit long enough, it may hatch into a Moth. */
+export interface MossEntity extends EntityBase {
+  readonly kind: 'moss';
+  /** Seconds spent in the beam (for display; hatching is a per-second chance). */
+  lit: number;
+}
+
+/** A Shard: a block to stack. */
+export interface ShardEntity extends EntityBase {
+  readonly kind: 'shard';
+}
+
+/** A Husk: a body the Wisp can move into, or left behind as a decoy. */
+export interface HuskEntity extends EntityBase {
+  readonly kind: 'husk';
+  /** Energy the Keeper's beam has drained out of it so far. */
+  drained: number;
+}
+
+/** A Seed, and the Spire it grows into once fed. */
+export interface SeedEntity extends EntityBase {
+  readonly kind: 'seed';
+  /** Completed growth levels (0: still a Seed). */
+  level: number;
+  /** Energy fed into it so far (each feed buys one level). */
+  fed: number;
+  /** Seconds left until the level it is growing completes (0: not growing). */
+  grow: number;
+}
+
+/** An object on a tile. */
+export type Entity = MossEntity | ShardEntity | HuskEntity | SeedEntity;
+export type EntityKind = Entity['kind'];
+export type EntityOf<K extends EntityKind> = Extract<Entity, { kind: K }>;
 
 /** A Moth: drifts from tile to tile toward energy, eats moss, and drains the Wisp. */
 export interface Moth {
@@ -59,7 +81,9 @@ export interface Moth {
 
 /** Energy stored in an entity (a Spire holds everything fed into it). */
 export function entityEnergy(e: Entity): number {
-  return ENERGY[e.kind] + (e.fed ?? 0) - (e.drained ?? 0);
+  if (e.kind === 'seed') return ENERGY.seed + e.fed;
+  if (e.kind === 'husk') return ENERGY.husk - e.drained;
+  return ENERGY[e.kind];
 }
 
 /** Solid height an entity adds to its tile's column. */
@@ -68,7 +92,7 @@ export function entityHeight(e: Entity): number {
     case 'shard':
       return SHARD_HEIGHT;
     case 'seed':
-      return (e.level ?? 0) * SPIRE_STEP;
+      return e.level * SPIRE_STEP;
     case 'husk':
       return HUSK_HEIGHT;
     case 'moss':
@@ -81,12 +105,12 @@ export function entityHeight(e: Entity): number {
  * (a growing Spire still holds up its completed levels; nothing new can be put on it).
  */
 export function isSupport(e: Entity): boolean {
-  return e.kind === 'shard' || (e.kind === 'seed' && (e.level ?? 0) > 0);
+  return e.kind === 'shard' || (e.kind === 'seed' && e.level > 0);
 }
 
 /** Can the Wisp inhabit this entity? Husks, and grown Spires (it stands on top). */
 export function isBody(e: Entity | undefined): boolean {
-  return e?.kind === 'husk' || (e?.kind === 'seed' && (e.level ?? 0) > 0);
+  return e?.kind === 'husk' || (e?.kind === 'seed' && e.level > 0);
 }
 
 export interface Player {
@@ -221,6 +245,34 @@ export interface WorldOptions {
 
 export const DEFAULT_OPTIONS: WorldOptions = { relays: 4 };
 
+/** What a level's options set for play, with every default filled in (see WorldOptions). */
+export interface Rules {
+  /** Beam turning speed multiplier. */
+  beamScale: number;
+  /** Relays can only be drained from within this many tiles (Infinity: any distance). */
+  relayReach: number;
+  /** Moth hatching rate multiplier (the tutorial changes it as it goes). */
+  hatchScale: number;
+  /** Beam drain rate multiplier. */
+  drainScale: number;
+  /** Seconds the Keeper searches where it lost the Wisp (0: it sweeps on). */
+  searchTime: number;
+  /** How much the Keeper's beam fades as Relays are drained (1: fully, 0: not at all). */
+  keeperFade: number;
+}
+
+/** A level's rules from its options. */
+export function rulesFor(options: Partial<WorldOptions>): Rules {
+  return {
+    beamScale: options.beamScale ?? 1,
+    relayReach: options.relayReach ?? Infinity,
+    hatchScale: options.hatchScale ?? 1,
+    drainScale: options.drainScale ?? 1,
+    searchTime: options.searchTime ?? 0,
+    keeperFade: options.keeperFade ?? 1,
+  };
+}
+
 /**
  * Everything that changes during play. Each cell holds a stack of objects, bottom first:
  * zero or more Shards, optionally topped by one Husk, Seed or Moss.
@@ -240,18 +292,8 @@ export interface World {
   /** RNG state for gameplay randomness (Scatter, drain moss, later moths). */
   rngState: number;
   nextId: number;
-  /** Beam speed multiplier from WorldOptions; absent means 1. */
-  beamScale?: number;
-  /** Relay drain reach in tiles from WorldOptions; absent means any distance. */
-  relayReach?: number;
-  /** Hatching rate multiplier from WorldOptions; absent means 1. */
-  hatchScale?: number;
-  /** Beam drain rate multiplier from WorldOptions; absent means 1. */
-  drainScale?: number;
-  /** Seconds the Keeper searches where it lost the Wisp, from WorldOptions; absent means none. */
-  searchTime?: number;
-  /** How much the Keeper's beam fades as Relays are drained, from WorldOptions; absent means 1. */
-  keeperFade?: number;
+  /** The level's rules, resolved from its WorldOptions. */
+  readonly rules: Rules;
 }
 
 export const START_ENERGY = 10;
@@ -285,12 +327,7 @@ export function createWorld(terrain: Terrain, seed: number, options: WorldOption
     time: 0,
     rngState: (seed ^ 0x9e3779b9) >>> 0,
     nextId: 1,
-    beamScale: options.beamScale ?? 1,
-    relayReach: options.relayReach,
-    hatchScale: options.hatchScale,
-    drainScale: options.drainScale,
-    searchTime: options.searchTime,
-    keeperFade: options.keeperFade,
+    rules: rulesFor(options),
   };
   // Relay lamps start facing away from the Wisp, so the first moments are its own.
   const start = cellTop(terrain, startCell);
@@ -343,14 +380,14 @@ export function lampParams(world: World, lamp: Lamp): { halfAngle: number; speed
     const total = world.relays.length;
     const left = world.relays.filter((r) => !r.drained).length;
     const f = total === 0 ? 1 : left / total;
-    const fade = world.keeperFade ?? 1;
+    const fade = world.rules.keeperFade;
     width = 1 - fade * 0.6 * (1 - f);
     speed = 1 - fade * 0.5 * (1 - f);
   }
   return {
     halfAngle: BEAM.halfAngle * width * lamp.widthScale,
-    speed: BEAM.speed * speed * lamp.speedScale * (world.beamScale ?? 1),
-    drainScale: lamp.drainScale * (world.drainScale ?? 1),
+    speed: BEAM.speed * speed * lamp.speedScale * world.rules.beamScale,
+    drainScale: lamp.drainScale * world.rules.drainScale,
   };
 }
 
@@ -360,8 +397,20 @@ export function beamParams(world: World): { halfAngle: number; speed: number } {
   return { halfAngle, speed };
 }
 
-export function spawn(world: World, cell: number, kind: EntityKind): Entity {
-  const e = { id: world.nextId++, kind };
+/** A new entity of `kind`, as created (nothing grown, fed, lit or drained yet). */
+export function newEntity<K extends EntityKind>(id: number, kind: K): EntityOf<K> {
+  const fresh: { [T in EntityKind]: () => EntityOf<T> } = {
+    moss: () => ({ id, kind: 'moss', lit: 0 }),
+    shard: () => ({ id, kind: 'shard' }),
+    husk: () => ({ id, kind: 'husk', drained: 0 }),
+    seed: () => ({ id, kind: 'seed', level: 0, fed: 0, grow: 0 }),
+  };
+  return fresh[kind]() as EntityOf<K>;
+}
+
+/** Puts a new entity of `kind` on top of `cell`'s stack. */
+export function spawn<K extends EntityKind>(world: World, cell: number, kind: K): EntityOf<K> {
+  const e = newEntity(world.nextId++, kind);
   world.stacks[cell].push(e);
   return e;
 }

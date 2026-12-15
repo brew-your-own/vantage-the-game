@@ -92,7 +92,7 @@ export const STEPS: readonly TutorialStep[] = [
       `Aim at the Seed and press ${k('feed')} to feed it 1 energy: it grows into a Spire, two levels taller per feed. ` +
       `Feed it up to three times.`,
     done: (s) => s.type === 'fed',
-    satisfied: (w) => w.stacks.some((st) => st.some((e) => e.kind === 'seed' && (e.fed ?? 0) > 0)),
+    satisfied: (w) => w.stacks.some((st) => st.some((e) => e.kind === 'seed' && e.fed > 0)),
   },
   {
     title: 'Climb the Spire',
@@ -129,7 +129,7 @@ export const tutorialHatchScale = (step: number) => (step > MOTH_STEP ? 1 : 0);
 
 /** Sets the world up for a tutorial step: Moths hatch only once they have been taught. */
 export function enterStep(world: World, step: number): void {
-  world.hatchScale = tutorialHatchScale(step);
+  world.rules.hatchScale = tutorialHatchScale(step);
 }
 
 /**

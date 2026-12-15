@@ -47,7 +47,7 @@ export function applyStep(world: World, step: RouteStep): ReturnType<typeof appl
     const top = topOf(world, step.cell);
     if (top?.kind !== 'seed' || !top.grow) return { ok: false, reason: 'not growing' };
     top.grow = 0;
-    top.level = (top.level ?? 0) + 1;
+    top.level += 1;
     return { ok: true, events: [] };
   }
   if (step.type === 'hatch') {

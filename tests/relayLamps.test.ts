@@ -112,8 +112,8 @@ describe('Relay lamps', () => {
     // Moss in the Relay's beam, between it and the Wisp.
     const moss = at(w, 3, -1);
     spawn(w, moss, 'moss');
-    w.beamScale = 0; // the Keeper's beam stays pointing away
-    w.hatchScale = 50;
+    w.rules.beamScale = 0; // the Keeper's beam stays pointing away
+    w.rules.hatchScale = 50;
     w.player.energy = 1000;
     // (Moss drained out of the Wisp lands at random, some in the Keeper's beam: only this
     // tile, lit by the Relay alone, matters.)

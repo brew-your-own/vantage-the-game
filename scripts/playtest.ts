@@ -36,7 +36,7 @@ CAMPAIGN.forEach((spec, i) => {
     [
       pad(i + 1, 3),
       pad(spec.code, 5),
-      spec.relays,
+      spec.options.relays,
       pad(options.relayReach ?? '-', 5),
       pad((options.mossDensity ?? 0.1).toFixed(3), 5),
       '|',

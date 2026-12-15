@@ -107,7 +107,7 @@ function unlockAudio(): void {
   const out = sfx.output;
   if (out && !music.attached) {
     music.attach(out.ctx, out.out);
-    music.start(seed);
+    music.start(levelSeed);
   }
 }
 let paused = false;
@@ -183,7 +183,8 @@ let simClock = 0;
 type Screen = 'title' | 'flyover' | 'level';
 let screen: Screen = 'title';
 
-let seed = 0;
+/** The number part of the level being played's code: its generator seed (never the Seed object). */
+let levelSeed = 0;
 let spec: LevelSpec;
 /** Playing the tutorial: a guided level with its own options and step panel. */
 let tutorial = false;
@@ -267,7 +268,7 @@ function hidePanels(): void {
 function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
   recorder.end('quit');
   messages.clearHint();
-  seed = code;
+  levelSeed = code;
   tutorial = asTutorial;
   spec = asTutorial ? TUTORIAL : (played ?? specFor(code));
   hidePanels();
@@ -293,7 +294,7 @@ function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
   lastYaw = look.yaw;
   renderTutorial();
   // Typed or linked codes may be harsh; random ones never are.
-  if (!asTutorial && campaignIndexOf(spec) < 0 && !isFairWorld(world, spec.relays)) {
+  if (!asTutorial && campaignIndexOf(spec) < 0 && !isFairWorld(world, spec.options.relays)) {
     messages.show('a harsh level: the Keeper sees most of this land', { error: true, seconds: 4 });
   }
   // The first level of each tier announces the step up.
@@ -625,7 +626,7 @@ function simulate(dt: number): void {
   }
   // A hunting Keeper holds you and you can afford to scatter: say so, once a visit.
   const held = world.status === 'playing' && keeperLamp(world).lit;
-  if (held && !scatterHinted && world.searchTime && world.player.energy >= SCATTER_HINT_ENERGY) {
+  if (held && !scatterHinted && world.rules.searchTime && world.player.energy >= SCATTER_HINT_ENERGY) {
     scatterHinted = true;
     messages.show(`the Keeper hunts: ${K('scatter')} scatters you into cover and it loses you (−${SCATTER_COST})`, {
       hint: true,
@@ -640,7 +641,7 @@ function simulate(dt: number): void {
 function levelLabel(): string {
   if (tutorial) return 'tutorial';
   const i = currentCampaignIndex();
-  return i >= 0 ? `level ${i + 1}/${CAMPAIGN.length} · code ${seed}` : `level code ${levelCodeOf(spec)}`;
+  return i >= 0 ? `level ${i + 1}/${CAMPAIGN.length} · code ${levelSeed}` : `level code ${levelCodeOf(spec)}`;
 }
 
 /** The campaign index of the level being played: -1 for the tutorial, a free level, or none yet. */
@@ -731,7 +732,7 @@ function closeMenu(): void {
 const levelBrowser = new LevelBrowser(
   el('browser'),
   (s) => loadLevel(s.code, false, s),
-  () => seed,
+  () => levelSeed,
   (s) => levelMaker.show(s),
   (t) => startTierFlyover(t, CAMPAIGN[t * LEVELS_PER_TIER].code),
 );
@@ -860,7 +861,7 @@ function levelKey(key: string, action: GameAction | null): void {
   if (action === 'music') return toggleMusic();
   if (world.status === 'won') return wonKey(key);
   if (world.status === 'lost') {
-    if (key === 'enter') loadLevel(seed, tutorial, spec);
+    if (key === 'enter') loadLevel(levelSeed, tutorial, spec);
     return;
   }
   if (paused) {
@@ -896,7 +897,7 @@ function wonKey(key: string): void {
   const stepUp = i >= 0 && (i + 1) % LEVELS_PER_TIER === 0 && i + 1 < CAMPAIGN.length;
   if (key === 'enter' && stepUp) startTierFlyover(tierOf(i + 1), CAMPAIGN[i + 1].code);
   else if (key === 'enter' && !free) loadLevel(tutorial ? CAMPAIGN[0].code : nextCode());
-  else if (key === 'r') loadLevel(seed, tutorial, spec);
+  else if (key === 'r') loadLevel(levelSeed, tutorial, spec);
   else if (key === 'l' && free) levelMaker.show(spec);
 }
 

@@ -5,7 +5,8 @@ import { type World, type WorldOptions, createWorld, totalEnergy } from './world
 /** What makes a level: its code (terrain seed), its world options, and the par time. */
 export interface LevelSpec {
   code: number;
-  relays: number;
+  /** The tier it is played at (index), or null outside the tiers (the tutorial). */
+  tier: number | null;
   /** Seconds; finishing within par earns a star. */
   par: number;
   /** How the world is set up (Relays, reach, moss, beam, Moths). */
@@ -77,7 +78,7 @@ export const FREE_TIER = 1;
 
 const spec = (code: number, tier: number): LevelSpec => {
   const options = TIERS[tier].options;
-  return { code, relays: options.relays, par: parFor(options.relays, TIERS[tier].par), options };
+  return { code, tier, par: parFor(options.relays, TIERS[tier].par), options };
 };
 
 /** The hand-picked campaign, easiest first, in tiers of LEVELS_PER_TIER. */
@@ -101,7 +102,7 @@ export function ownTier(seed: number): number {
 }
 
 /** The tier (index) of a spec, or -1 when its options are not a tier's (the tutorial). */
-export const tierOfSpec = (s: LevelSpec) => TIERS.findIndex((t) => t.options === s.options);
+export const tierOfSpec = (s: LevelSpec) => s.tier ?? -1;
 
 /** The level a code stands for. A bare campaign code is that campaign level. */
 export function specFromCode(code: LevelCode): LevelSpec {
@@ -163,4 +164,4 @@ export const TUTORIAL_OPTIONS: WorldOptions = {
   startEnergy: 15,
   relayReach: 10,
 };
-export const TUTORIAL: LevelSpec = { code: 493, relays: 1, par: 600, options: TUTORIAL_OPTIONS };
+export const TUTORIAL: LevelSpec = { code: 493, tier: null, par: 600, options: TUTORIAL_OPTIONS };

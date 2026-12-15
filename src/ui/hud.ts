@@ -53,7 +53,7 @@ export function describeTarget(world: World, cell: number): string {
   const relay = relayAt(world, cell);
   if (relay && mothsOn(world, cell).length === 0) {
     if (relay.drained) return 'a drained Relay';
-    const how = inRelayReach(world, cell) ? 'H from higher up' : `get within ${world.relayReach} tiles to drain it`;
+    const how = inRelayReach(world, cell) ? 'H from higher up' : `get within ${world.rules.relayReach} tiles to drain it`;
     return `a Relay (worth ${RELAY_ENERGY}) · ${how}`;
   }
   const moths = mothsOn(world, cell);
@@ -68,7 +68,7 @@ export function describeTarget(world: World, cell: number): string {
   const parts = [];
   if (shards) parts.push(`${shards} shard${shards > 1 ? 's' : ''}`);
   if (top.kind === 'seed') {
-    const level = top.level ?? 0;
+    const level = top.level;
     parts.push(level === 0 && !top.grow ? 'seed · F to feed' : `spire L${level}${top.grow ? ' (growing)' : ''}`);
   } else if (top.kind !== 'shard') {
     parts.push(top.kind);
@@ -146,7 +146,7 @@ export class Hud {
     }
     const relayBeam = next.source.kind === 'relay';
     const sweep = (2 * Math.PI) / lampParams(world, next).speed;
-    const hunts = !!world.searchTime;
+    const hunts = world.rules.searchTime > 0;
     const keeper = keeperLamp(world);
     if (lit && playerLitBy(world, keeper)) {
       beamEl.textContent = hunts

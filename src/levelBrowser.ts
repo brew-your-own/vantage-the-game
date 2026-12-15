@@ -193,7 +193,7 @@ export class LevelBrowser {
       this.queue.add(() => {
         const spec = specAt(code, this.exploreTier);
         const world = buildWorld(spec);
-        grid.appendChild(this.exploreCard(spec, world, isFairWorld(world, spec.relays)));
+        grid.appendChild(this.exploreCard(spec, world, isFairWorld(world, spec.options.relays)));
       });
     }
   }
@@ -204,7 +204,7 @@ export class LevelBrowser {
     const info =
       `<b>${spec.code}</b><span class="${fair ? 'ok' : 'bad'}">${fair ? 'fair' : 'unfair'}</span>` +
       `<small>hidden ${hiddenTiles(world)} · start ${playerInLampSight(world) ? 'seen' : 'hidden'}<br>` +
-      `Relays ${world.relays.length}/${spec.relays} · peak ${peak}` +
+      `Relays ${world.relays.length}/${spec.options.relays} · peak ${peak}` +
       (ci >= 0 ? `<br>campaign ${ci + 1} (tier ${ROMAN[tierOf(ci)]})` : '') +
       '</small>';
     const card = this.card(spec, info, world);

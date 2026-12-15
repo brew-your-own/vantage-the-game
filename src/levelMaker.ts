@@ -357,10 +357,10 @@ export class LevelMaker {
   private renderStats(spec: LevelSpec, world: World): void {
     const ci = campaignIndexOf(spec);
     const fromCampaign = ci < 0 ? campaignIndex(spec.code) : -1;
-    const fair = isFairWorld(world, spec.relays);
+    const fair = isFairWorld(world, spec.options.relays);
     const hidden = hiddenTiles(world);
     const seen = playerInLampSight(world);
-    const relays = `${world.relays.length} / ${spec.relays}` + (spec.options.relayLamps ? `, ${spec.options.relayLamps} with a beam` : '');
+    const relays = `${world.relays.length} / ${spec.options.relays}` + (spec.options.relayLamps ? `, ${spec.options.relayLamps} with a beam` : '');
     const best = bestStars(levelCodeOf(spec));
     const palette = paletteFor(spec.code, spec.dials?.p);
     const heights = world.terrain.heights;
@@ -375,7 +375,7 @@ export class LevelMaker {
         ? row('campaign', `campaign level ${fromCampaign + 1}’s seed with dials: a level of its own, with its own stars`)
         : '') +
       row('fairness', fair ? 'fair' : 'unfair: the Keeper sees too much', fair ? 'ok' : 'bad') +
-      row('Relays placed', relays, world.relays.length >= spec.relays ? '' : 'bad') +
+      row('Relays placed', relays, world.relays.length >= spec.options.relays ? '' : 'bad') +
       row('your start', seen ? 'in the Keeper’s sight' : 'hidden', seen ? 'bad' : '') +
       row('hiding places', `${hidden} tiles (${MIN_HIDDEN}+ needed)`, hidden >= MIN_HIDDEN ? '' : 'bad') +
       row('heights', `Keeper on ${heights[world.keeper.cell]} · highest ground ${Math.max(...heights)}`) +

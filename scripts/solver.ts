@@ -76,9 +76,11 @@ const BUILDS: Build[] = [
 function apply(w: World, intent: Intent): boolean {
   const r = applyIntent(w, intent);
   if (r.ok && intent.type === 'feed') {
-    const top = topOf(w, intent.cell)!;
-    top.grow = 0;
-    top.level = (top.level ?? 0) + 1;
+    const top = topOf(w, intent.cell);
+    if (top?.kind === 'seed') {
+      top.grow = 0;
+      top.level += 1;
+    }
   }
   return r.ok;
 }
@@ -133,7 +135,7 @@ function score(w: World): number {
     if (apply(cloneWorld(w), { type: 'harvest', cell: r.cell })) s += 100;
     else nearest = Math.min(nearest, hexDistance(cells[r.cell], here));
   }
-  if (nearest < Infinity) s -= 0.5 * Math.max(0, nearest - (w.relayReach ?? 99));
+  if (nearest < Infinity) s -= 0.5 * Math.max(0, nearest - Math.min(w.rules.relayReach, 99));
   if (keeperDark(w) && canAct(w, w.keeper.cell, 'surface')) s += 100;
   // Standing where the Keeper can see means being caught on its next sweep. (A Relay's beam
   // only brushes past: the bot takes that, like a player would.)
@@ -340,7 +342,11 @@ export function playLevel(
     }
     run(pace);
     if (intent.type === 'feed') {
-      while (w.status === 'playing' && topOf(w, intent.cell)?.grow && !held()) run(0.05);
+      const growing = () => {
+        const top = topOf(w, intent.cell);
+        return top?.kind === 'seed' && top.grow > 0;
+      };
+      while (w.status === 'playing' && growing() && !held()) run(0.05);
     }
   }
   return {

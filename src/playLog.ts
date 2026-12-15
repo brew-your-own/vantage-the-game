@@ -340,7 +340,7 @@ export function exportData(build: string, best: Readonly<Record<string, number>>
       code: s.code,
       tier: Math.floor(i / LEVELS_PER_TIER) + 1,
       par: s.par,
-      relays: s.relays,
+      relays: s.options.relays,
       bestStars: best[String(s.code)] ?? 0,
     })),
     levels: summarize(log, best),

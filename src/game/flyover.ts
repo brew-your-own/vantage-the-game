@@ -47,7 +47,7 @@ export function flyoverShot(world: World, focus: Focus, seconds: number): LitSho
       const relay = world.relays.reduce((a, b) =>
         hexDistance(cells[a.cell], cells[world.player.cell]) <= hexDistance(cells[b.cell], cells[world.player.cell]) ? a : b,
       );
-      const reach = world.relayReach ?? 0;
+      const reach = Number.isFinite(world.rules.relayReach) ? world.rules.relayReach : 0;
       const tiles = new Uint8Array(cells.length);
       cells.forEach((c, i) => (tiles[i] = hexDistance(c, cells[relay.cell]) <= reach ? 1 : 0));
       return { points: [top(relay.cell, RELAY_HEIGHT)], radius: reach * 1.2, seconds, tiles };
