@@ -139,6 +139,8 @@ export interface Lamp {
   search?: { left: number; dir: 1 | -1 };
   /** Seconds spent draining since this lamp last took a unit of energy. */
   drainClock: number;
+  /** The beam lit the Wisp at the end of the last step (sim.ts keeps it; a dark lamp lights nothing). */
+  lit?: boolean;
 }
 
 /**
@@ -411,10 +413,15 @@ export function spawnMoth(world: World, cell: number, energy: number): Moth {
   return m;
 }
 
+/** Eye position of a Wisp in a body on `cell` (on top of that cell's Shards). */
+export function eyeOn(world: World, cell: number): { x: number; y: number; z: number } {
+  const top = cellTop(world.terrain, cell);
+  return { x: top.x, y: supportY(world, cell) + EYE_HEIGHT, z: top.z };
+}
+
 /** Eye position of the Wisp in its current body. */
 export function playerEye(world: World): { x: number; y: number; z: number } {
-  const top = cellTop(world.terrain, world.player.cell);
-  return { x: top.x, y: supportY(world, world.player.cell) + EYE_HEIGHT, z: top.z };
+  return eyeOn(world, world.player.cell);
 }
 
 /** Total energy in the world: the player's reserve plus everything in objects and Moths. */

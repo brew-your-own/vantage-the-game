@@ -127,6 +127,11 @@ export const MOTH_STEP = STEPS.findIndex((s) => s.needsMoth);
  */
 export const tutorialHatchScale = (step: number) => (step > MOTH_STEP ? 1 : 0);
 
+/** Sets the world up for a tutorial step: Moths hatch only once they have been taught. */
+export function enterStep(world: World, step: number): void {
+  world.hatchScale = tutorialHatchScale(step);
+}
+
 /**
  * The step after `index` once `signal` (if any) has happened in `world`: completes the
  * current step, then skips any steps the world already satisfies.

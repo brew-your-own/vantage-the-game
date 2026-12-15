@@ -30,6 +30,12 @@ export type SimEvent =
   | { type: 'mothAte'; cell: number }
   | { type: 'mothLaid'; cell: number; moss: number }
   | { type: 'spireGrew'; cell: number; level: number }
+  /** A beam found the Wisp while no beam lit it (`by`: the first beam that did). */
+  | { type: 'spotted'; by: Lamp['source']['kind'] }
+  /** A hunting Keeper lost the Wisp and starts searching where it last saw it. */
+  | { type: 'searchStarted' }
+  /** A searching Keeper found the Wisp again. */
+  | { type: 'refound' }
   | { type: 'lost'; cause: LossCause };
 
 /**
@@ -41,10 +47,14 @@ export function step(world: World, dt: number): SimEvent[] {
   const events: SimEvent[] = [];
   const rng = new Rng(world.rngState);
   world.time += dt;
-  // A dark lamp (the Keeper's once every Relay is drained) doesn't turn, drain or hatch.
+  // A dark lamp (the Keeper's once every Relay is drained) doesn't turn, drain, hatch or light.
+  const wasLit = world.lamps.some((l) => l.lit);
   const burning = world.lamps.filter((l) => lampOn(world, l));
-  for (const lamp of burning) turnBeam(world, lamp, dt);
-  for (const lamp of burning) beamDrain(world, lamp, dt, rng, events);
+  for (const lamp of world.lamps) if (!burning.includes(lamp)) lamp.lit = false;
+  for (const lamp of burning) turnBeam(world, lamp, dt, events);
+  for (const lamp of burning) lamp.lit = beamDrain(world, lamp, dt, rng, events);
+  const spotter = burning.find((l) => l.lit);
+  if (!wasLit && spotter && world.status === 'playing') events.push({ type: 'spotted', by: spotter.source.kind });
   growSpires(world, dt, events);
   hatchMoss(world, burning, dt, rng, events);
   moveMoths(world, dt, rng, events);
@@ -55,6 +65,11 @@ export function step(world: World, dt: number): SimEvent[] {
 
 const TAU = Math.PI * 2;
 
+/** Turns a lamp's beam on at `speed` radians per second (its own sweeping speed by default). */
+export function sweepLamp(world: World, lamp: Lamp, dt: number, speed = lampParams(world, lamp).speed): void {
+  lamp.yaw = (lamp.yaw + speed * dt) % TAU;
+}
+
 /**
  * A holding beam sweeps until it finds the Wisp, then holds it, centring on it (at
  * BEAM.trackSpeed) for as long as the Wisp stays inside the beam. Once the Wisp is out of the
@@ -62,19 +77,23 @@ const TAU = Math.PI * 2;
  * on. It holds an empty Husk it finds the same way, while it drains it. A beam that doesn't
  * hold just sweeps.
  */
-function turnBeam(world: World, lamp: Lamp, dt: number): void {
-  const sweep = () => (lamp.yaw = (lamp.yaw + lampParams(world, lamp).speed * dt) % TAU);
+function turnBeam(world: World, lamp: Lamp, dt: number, events: SimEvent[]): void {
+  const sweep = () => sweepLamp(world, lamp, dt);
   if (!lamp.holds) return void sweep();
   const held = lamp.locked;
   lamp.locked = playerLitBy(world, lamp);
   if (lamp.locked) {
+    if (!held && lamp.search) events.push({ type: 'refound' });
     lamp.husk = undefined;
     lamp.search = undefined;
     lamp.seen = bearingFrom(world, lamp, playerEye(world));
     return centreOn(lamp, lamp.seen, dt);
   }
   // A hunting Keeper that just lost the Wisp searches where it last saw it.
-  if (held && lamp.source.kind === 'keeper' && world.searchTime) lamp.search = { left: world.searchTime, dir: 1 };
+  if (held && lamp.source.kind === 'keeper' && world.searchTime) {
+    lamp.search = { left: world.searchTime, dir: 1 };
+    events.push({ type: 'searchStarted' });
+  }
   if (lamp.search && lamp.seen !== undefined) return search(lamp, lamp.search, lamp.seen, dt);
   if (lamp.husk !== undefined && !huskInBeam(world, lamp, lamp.husk)) lamp.husk = undefined;
   lamp.husk ??= findLitHusk(world, lamp);
@@ -114,12 +133,12 @@ function drainWisp(world: World, cause: LossCause, events: SimEvent[]): boolean 
   return true;
 }
 
-/** A beam drains the Wisp while it lights it, or else the Husk it holds. */
-function beamDrain(world: World, lamp: Lamp, dt: number, rng: Rng, events: SimEvent[]): void {
+/** A beam drains the Wisp while it lights it, or else the Husk it holds. Returns whether it lights the Wisp. */
+function beamDrain(world: World, lamp: Lamp, dt: number, rng: Rng, events: SimEvent[]): boolean {
   if (!playerLitBy(world, lamp)) {
-    if (lamp.husk !== undefined) return drainHusk(world, lamp, lamp.husk, dt, rng, events);
-    lamp.drainClock = 0;
-    return;
+    if (lamp.husk !== undefined) drainHusk(world, lamp, lamp.husk, dt, rng, events);
+    else lamp.drainClock = 0;
+    return false;
   }
   lamp.drainClock += dt * lampParams(world, lamp).drainScale;
   while (lamp.drainClock >= BEAM.drainInterval && world.status === 'playing') {
@@ -132,6 +151,7 @@ function beamDrain(world: World, lamp: Lamp, dt: number, rng: Rng, events: SimEv
     spawn(world, mossCell, 'moss');
     events.push({ type: 'drained', energy: 1, mossCell, by: lamp.source.kind });
   }
+  return true;
 }
 
 /** The beam drains a held Husk one unit at a time into moss; an empty Husk is gone. */

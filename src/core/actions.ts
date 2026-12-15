@@ -32,9 +32,11 @@ export type Intent =
   | { type: 'scatter' };
 
 export type ActionEvent =
-  | { type: 'harvested'; cell: number; kind: EntityKind | 'moth'; energy: number }
+  /** `moth`: the id of the Moth swatted, when it was one. */
+  | { type: 'harvested'; cell: number; kind: EntityKind | 'moth'; energy: number; moth?: number }
   | { type: 'fed'; cell: number; level: number }
-  | { type: 'placed'; cell: number; kind: EntityKind; energy: number }
+  /** `scatter`: the Husk a Scatter grew to land in, not one the player placed. */
+  | { type: 'placed'; cell: number; kind: EntityKind; energy: number; scatter?: true }
   | { type: 'transferred'; from: number; to: number }
   | { type: 'relayDrained'; cell: number; energy: number; remaining: number }
   | { type: 'won' }
@@ -104,7 +106,7 @@ function harvest(world: World, cell: number): ActionResult {
     const moth = moths.reduce((a, b) => (b.energy > a.energy ? b : a));
     world.moths.splice(world.moths.indexOf(moth), 1);
     world.player.energy += moth.energy;
-    return { ok: true, events: [{ type: 'harvested', cell, kind: 'moth', energy: moth.energy }] };
+    return { ok: true, events: [{ type: 'harvested', cell, kind: 'moth', energy: moth.energy, moth: moth.id }] };
   }
   if (cell === world.player.cell) return fail('cannot harvest where you stand');
   const top = topOf(world, cell);
@@ -233,7 +235,7 @@ function scatter(world: World): ActionResult {
   return {
     ok: true,
     events: [
-      { type: 'placed', cell: to, kind: 'husk', energy: SCATTER_COST },
+      { type: 'placed', cell: to, kind: 'husk', energy: SCATTER_COST, scatter: true },
       { type: 'scattered', from, to },
     ],
   };

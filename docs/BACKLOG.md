@@ -43,7 +43,7 @@ Status: `[ ]` open · `[x]` done.
 
 ## Architecture
 
-- [ ] **A1. Make the screen state explicit.**
+- [x] **A1. Make the screen state explicit.**
   `src/main.ts` (1,672 lines, 47 top-level `let`s) spreads the screen state across separate
   booleans: `title`, `flyover`, `menuOpen`, `paused`, `tutorial`, `mode` and `world.status`.
   The keydown handler (`main.ts:1446`) works out which screen is active through a long
@@ -52,7 +52,7 @@ Status: `[ ]` open · `[x]` done.
   overlays such as the menu, stats, browser, maker and lines panel), with input routed to
   the active screen.
 
-- [ ] **A2. Event subscribers instead of the `if` ladder.**
+- [x] **A2. Event subscribers instead of the `if` ladder.**
   `act()` (`main.ts:726`) tests each event type five or six times in a row: for sound
   effects, music, taunts, messages, the play log and effects. `simulate()` (`main.ts:956`)
   does the same.
@@ -60,26 +60,31 @@ Status: `[ ]` open · `[x]` done.
   Audio, Keeper taunts, messages, effects and the run recorder each subscribe. This shrinks
   `main.ts` the most for the least risk, so do it first.
 
-- [ ] **A3. Move play-log recording into a `RunRecorder`.**
+- [x] **A3. Move play-log recording into a `RunRecorder`.**
   Logging is mixed into the game loop: `countAction`, the `run.*` updates inside
   `simulate()`, `run.searches`/`run.refound` found by comparing `keeper.search` before and
   after each step, and the `wasLit` check for being spotted.
   *Proposal:* a `RunRecorder` that consumes events (it pairs with A2).
 
-- [ ] **A4. Let the simulation emit the facts the game loop works out today.**
+- [x] **A4. Let the simulation emit the facts the game loop works out today.**
   New `SimEvent`s: `searchStarted`, `refound` and `spotted` (entering a beam). Then
   `main.ts`, the play log and the playtest bot all count them the same way.
 
-- [ ] **A5. Keep the game's rules in the core.**
+- [x] **A5. Keep the game's rules in the core.**
   `updateFlyover` (`main.ts:441`) and the title loop re-implement the beam's turning
   (`lamp.yaw += speed * dt`). The tutorial changes `world.hatchScale` directly
   (`main.ts:615`). Expose core helpers for these (for example `sweepLamp(world, lamp, dt)`,
   `setHatchScale`) instead.
 
-- [ ] **A6. Split up the rest of `main.ts`.**
+- [x] **A6. Split up the rest of `main.ts`.**
   Candidates: the HUD and beam UI (`updateHud`, `updateBeamUi`, `describeTarget`), the menu
   (`openMenu`, `controlsHtml`, `creditsHtml`), the flyover, the title screen and the energy
   motes. Once A1–A3 are done, this is mostly moving code.
+  *Done:* `main.ts` went from 1,672 to about 1,040 lines. The pieces now live in `src/game/`
+  (events, run recorder, reactions, flyover, title screen), `src/ui/` (HUD, menu, messages,
+  end screens) and `src/audio/keeperSpeech.ts`. What's left in `main.ts` is the wiring, the
+  screen state, level loading, actions, input routing and the frame loop. Next candidates:
+  input routing, and a level "session" object for `world`/`spec`/`tutorial`.
 
 ## Data model
 
@@ -120,8 +125,8 @@ Status: `[ ]` open · `[x]` done.
 
 ## Smaller points
 
-- [ ] **S1.** Remove the stale `// M8: adaptive music on top of M7…` header in `main.ts`.
-- [ ] **S2.** `faceNearestMoss` writes out hex distance by hand; use `hexDistance`.
+- [x] **S1.** Remove the stale `// M8: adaptive music on top of M7…` header in `main.ts`.
+- [x] **S2.** `faceNearestMoss` writes out hex distance by hand; use `hexDistance`.
 - [ ] **S3.** Add tests for the input routing and the menu and screen flow. They have none
   today, and A1 makes them testable.
 - [ ] **S4.** `gamelogs/` is untracked: add it to `.gitignore` if the logs aren't meant to

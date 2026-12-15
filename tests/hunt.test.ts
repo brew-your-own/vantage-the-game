@@ -107,3 +107,36 @@ describe('beam drain events', () => {
     expect(drained.every((e) => e.type === 'drained' && e.by === 'keeper')).toBe(true);
   });
 });
+
+describe('the simulation reports the hunt', () => {
+  const events = (w: World, seconds: number) => {
+    const out: string[] = [];
+    for (let t = 0; t < seconds - 1e-9; t += 0.05) out.push(...step(w, 0.05).map((e) => e.type));
+    return out;
+  };
+
+  it('a beam spotting the Wisp, a search starting, and a search finding it again', () => {
+    const w = arena(100);
+    w.searchTime = 5;
+    expect(events(w, 1).filter((t) => t === 'spotted')).toHaveLength(1);
+    w.player.cell = behindTheBeam(w);
+    const hunt = events(w, 3);
+    expect(hunt.filter((t) => t === 'searchStarted')).toHaveLength(1);
+    expect(hunt).toContain('refound');
+    // Found again by the same beam: spotted again, once.
+    expect(hunt.filter((t) => t === 'spotted')).toHaveLength(1);
+    expect(keeperLamp(w).lit).toBe(true);
+  });
+
+  it('no search without searchTime, and a dark lamp lights nothing', () => {
+    const w = arena(100);
+    expect(events(w, 1)).toContain('spotted');
+    w.player.cell = behindTheBeam(w);
+    expect(events(w, 1)).not.toContain('searchStarted');
+    expect(keeperLamp(w).lit).toBe(false);
+    w.player.cell = at(w, 3, 0);
+    w.relays.push({ cell: at(w, -4, 0), drained: true });
+    expect(events(w, 40)).not.toContain('spotted');
+    expect(keeperLamp(w).lit).toBe(false);
+  });
+});
