@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type ActionResult, type Intent, SCATTER_COST, applyIntent, occludersOf } from './core/actions';
 import { cellTop } from './core/surface';
-import { keeperSightTiles, lampVisibleTiles } from './core/keeper';
+import { type BeamReport, beamReport, keeperSightTiles, lampVisibleTiles } from './core/keeper';
 import {
   CAMPAIGN,
   LEVELS_PER_TIER,
@@ -46,6 +46,7 @@ import { Sfx } from './audio/sfx';
 import { Music } from './audio/music/music';
 import { type Mood, NEUTRAL_MOOD, moodOf, smoothMood } from './audio/music/mood';
 import { MoodPanel } from './audio/music/moodPanel';
+import { perf } from './perf';
 import { KeeperVoice } from './audio/voice';
 import { KeeperSpeech } from './audio/keeperSpeech';
 import { LinesPanel } from './audio/linesPanel';
@@ -197,6 +198,8 @@ let terrainMesh: THREE.Mesh | null = null;
 /** Tiles whose ground is in view from the current body (cached until the world changes). */
 let visible: Uint8Array = new Uint8Array(0);
 let target: Target | null = null;
+/** The beams as the Wisp stands, as of the last step or change (the HUD reads it every frame). */
+let beams: BeamReport;
 let mode: 'first-person' | 'orbit' = 'first-person';
 
 /** A random level code that passes the fairness checks (the Keeper can't see everything). */
@@ -455,18 +458,28 @@ function renderTutorial(): void {
  */
 function refresh(sight = true): void {
   const eye = playerEye(world);
+  perf.count(sight ? 'refresh (full)' : 'refresh (light)');
   if (sight) {
-    visible = visibleCells(world.terrain, eye, occludersOf(world), world.player.cell);
-    overlay.update(world.terrain, visible);
-    keeperView.setLampVisibility(lampVisibleTiles(world));
-    relayLamps.setVisibility(world);
-    updateKeeperOverlay();
+    perf.time('refresh: sight', () => {
+      visible = visibleCells(world.terrain, eye, occludersOf(world), world.player.cell);
+      overlay.update(world.terrain, visible);
+      keeperView.setLampVisibility(lampVisibleTiles(world));
+      relayLamps.setVisibility(world);
+      updateKeeperOverlay();
+    });
   }
-  entities.rebuild(world);
-  relayView.rebuild(world);
+  perf.time('refresh: meshes', () => {
+    entities.rebuild(world);
+    relayView.rebuild(world);
+  });
   marker.position.set(eye.x, eye.y, eye.z);
   updateBodyVisibility();
   hud.energy(world, energyGoal);
+  updateBeams();
+}
+
+function updateBeams(): void {
+  beams = perf.time('beam report', () => beamReport(world));
 }
 
 function updateKeeperOverlay(): void {
@@ -614,9 +627,11 @@ function simulate(dt: number): void {
   simClock += dt;
   let changed = false;
   let sightChanged = false;
+  let stepped = false;
   while (simClock >= SIM_DT) {
+    stepped = true;
     simClock -= SIM_DT;
-    for (const ev of step(world, SIM_DT)) {
+    for (const ev of perf.time('sim: step', () => step(world, SIM_DT))) {
       bus.emit(ev);
       // A grown Spire, or a Husk drained away, changes what can be seen.
       if (ev.type === 'spireGrew' || (ev.type === 'huskDrained' && ev.left <= 0)) sightChanged = true;
@@ -636,6 +651,8 @@ function simulate(dt: number): void {
   // Moss and Moths don't block sight; only a growing Spire or a Husk drained away changes what can be seen.
   if (sightChanged) refresh(true);
   else if (changed) refresh(false);
+  // The beams turned: what they mean for the Wisp changed (refresh did it already if it ran).
+  else if (stepped) updateBeams();
 }
 
 function levelLabel(): string {
@@ -940,8 +957,16 @@ setMode('first-person');
 const clock = new THREE.Clock();
 const listenDir = new THREE.Vector3();
 let camY = 0;
-view.renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.1);
+const loop = () => frame(Math.min(clock.getDelta(), 0.1));
+view.renderer.setAnimationLoop(loop);
+
+/** One frame: camera, simulation, scene, sound, HUD, render. */
+function frame(dt: number): void {
+  perf.frame();
+  perf.time('frame', () => frameParts(dt));
+}
+
+function frameParts(dt: number): void {
   if (screen === 'flyover') {
     if (flyover.update(dt, world, view.camera)) endTierFlyover();
   } else if (screen === 'title') {
@@ -957,42 +982,66 @@ view.renderer.setAnimationLoop(() => {
   } else {
     orbit.update();
   }
-  if (screen === 'level' && !menu.open && !paused) simulate(dt);
+  if (screen === 'level' && !menu.open && !paused) perf.time('simulate (with refreshes)', () => simulate(dt));
   if (tutorial) ensureTutorialMoth();
   if (tutorial && tutorialStep === 0) {
     lookTravel += Math.abs(look.yaw - lastYaw);
     lastYaw = look.yaw;
     if (lookTravel > 1.5) tutorialSignal({ type: 'looked' });
   }
-  keeperView.update(world, clock.elapsedTime);
-  entities.animate(clock.elapsedTime);
-  mothView.update(world, clock.elapsedTime);
-  relayView.animate(clock.elapsedTime);
-  relayLamps.update(world, clock.elapsedTime);
-  relayArcs.update(world, clock.elapsedTime);
-  fx.update(dt);
+  perf.time('views: keeper', () => keeperView.update(world, clock.elapsedTime));
+  perf.time('views: entities', () => entities.animate(clock.elapsedTime));
+  perf.time('views: moths', () => mothView.update(world, clock.elapsedTime));
+  perf.time('views: relays', () => relayView.animate(clock.elapsedTime));
+  perf.time('views: relay lamps', () => relayLamps.update(world, clock.elapsedTime));
+  perf.time('views: relay arcs', () => relayArcs.update(world, clock.elapsedTime));
+  perf.time('views: fx', () => fx.update(dt));
   const cam = view.camera;
   sfx.setListener(cam.position, cam.getWorldDirection(listenDir));
   sfx.setArcs(screen === 'title' || paused || menu.open ? [] : relayArcs.sounds(cam.position));
   if (screen === 'level') {
-    sfx.setBeam(beamHum(world, paused || menu.open));
-    updateTarget();
-    view.heat = hud.frame({
-      world,
-      spec,
-      target,
-      mode,
-      lookLocked: look.locked,
-      key: K,
-      levelLabel: levelLabel(),
-      muted: sfx.muted,
+    perf.time('target', updateTarget);
+    view.heat = perf.time('hud', () => {
+      sfx.setBeam(beamHum(world, beams, paused || menu.open));
+      return hud.frame({
+        world,
+        beams,
+        spec,
+        target,
+        mode,
+        lookLocked: look.locked,
+        key: K,
+        levelLabel: levelLabel(),
+        muted: sfx.muted,
+      });
     });
   }
   updateMusic(dt);
   speech.update(dt);
   messages.update(dt);
-  view.render();
-});
+  perf.time('render', () => view.render());
+}
+
+/**
+ * Dev: plays `seconds` of a campaign level idle, frame by frame at a fixed 60 fps (the live
+ * loop paused), with energy to spare, and reports where the time went. Deterministic apart
+ * from the timings, so runs can be compared before and after a change.
+ */
+function bench({ level = 46, seconds = 30, energy = 400 } = {}) {
+  view.renderer.setAnimationLoop(null);
+  loadLevel(CAMPAIGN[level - 1].code);
+  world.player.energy = energy;
+  look.yaw = 0;
+  look.pitch = -0.3;
+  perf.reset();
+  perf.enabled = true;
+  for (let f = 0; f < seconds * 60; f++) frame(1 / 60);
+  perf.count('entity objects at end', entities.group.children.length);
+  perf.enabled = false;
+  const report = perf.report();
+  view.renderer.setAnimationLoop(loop);
+  return { level, seconds, status: world.status, moths: world.moths.length, ...report };
+}
 
 // Dev-only handle for automated checks in the browser console.
 if (import.meta.env.DEV) {
@@ -1033,5 +1082,7 @@ if (import.meta.env.DEV) {
     energyIn,
     flashScreen,
     keeperView,
+    perf,
+    bench,
   };
 }

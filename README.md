@@ -76,10 +76,12 @@ npm run playtest # a bot plays every campaign level: climbs, energy, beam and Mo
 npm run balance  # Moth pressure on an idle Wisp, per campaign level
 npm run pick-tutorial  # list level codes whose tutorial route works
 npm run voice-lines    # rewrite voice/README.md after changing the Keeper's lines
+npm run perf           # time the simulation and the HUD's beam work on the Peaks levels
 ```
 
 In dev builds, B opens a panel for auditioning the adaptive music (remappable in the menu,
-where it is listed only in dev builds).
+where it is listed only in dev builds). `__vantage.bench({ level: 46, seconds: 20 })` in the browser console
+replays a fixed scene frame by frame and reports where each frame's time goes.
 
 ## Deployment
 

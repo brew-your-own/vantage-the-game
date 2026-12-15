@@ -7,6 +7,7 @@ import { isMossGeometry, mossLookFor, mossShape } from './crystalMoss';
 import { isSpireGeometry, slabsFor, spireShape } from './crystalSpire';
 import { ENERGY, type Entity, type EntityKind, type SeedEntity, type World, entityHeight, isSupport } from '../core/world';
 import type { MossTint } from './palettes';
+import { perf } from '../perf';
 
 const mat = (color: number, emissive = 0x000000) =>
   new THREE.MeshLambertMaterial({ color, emissive, flatShading: true });
@@ -215,49 +216,84 @@ function objectFor(e: Entity, motes: Mote[]): THREE.Object3D {
   }
 }
 
-/** Scene objects for every entity in the world. Rebuilt whenever the world changes. */
+/**
+ * What an entity's scene object shows: when this changes the object is built again (a Seed
+ * turning Spire, a Husk drained thinner); otherwise it is kept and only moved.
+ */
+function lookOf(e: Entity): string {
+  if (e.kind === 'seed') return e.level > 0 || e.grow > 0 ? 'spire' : 'seed';
+  if (e.kind === 'husk') return `husk ${e.drained}`;
+  return e.kind;
+}
+
+/** An entity's scene object, with the parts EntityView.animate moves. */
+interface Item {
+  obj: THREE.Object3D;
+  look: string;
+  motes: Mote[];
+  spire: SpireView | null;
+}
+
+/**
+ * Scene objects for every entity in the world. Kept in step with it by `rebuild`, which
+ * builds objects only for new entities (or ones whose look changed) and removes the gone.
+ */
 export class EntityView {
   readonly group = new THREE.Group();
   /** Object for the player's current body, hidden in first person. */
   playerBody: THREE.Object3D | null = null;
-  private spires: SpireView[] = [];
-  private motes: Mote[] = [];
+  /** Scene objects by entity id, for the world last shown. */
+  private readonly items = new Map<number, Item>();
+  private world: World | null = null;
+  private lastTime = 0;
 
+  /** Brings the scene in line with the world: new objects built, gone ones removed, the rest moved. */
   rebuild(world: World): void {
-    for (const child of this.group.children) disposeNonShared(child);
-    this.group.clear();
+    // Another world (a new level): its ids mean other entities.
+    if (world !== this.world) {
+      this.clear();
+      this.world = world;
+    }
+    const seen = new Set<number>();
     this.playerBody = null;
-    this.spires = [];
-    this.motes = [];
     world.stacks.forEach((stack, cell) => {
       const base = cellTop(world.terrain, cell);
       let y = base.y;
       stack.forEach((e, i) => {
-        let obj: THREE.Object3D;
-        if (e.kind === 'seed' && ((e.level ?? 0) > 0 || e.grow)) {
-          const spire = spireView(e);
-          this.spires.push(spire.view);
-          obj = spire.group;
-        } else {
-          obj = objectFor(e, this.motes);
+        seen.add(e.id);
+        const look = lookOf(e);
+        let item = this.items.get(e.id);
+        if (item && item.look !== look) {
+          this.remove(e.id, item);
+          item = undefined;
         }
-        obj.position.set(base.x, y, base.z);
+        if (!item) {
+          item = buildItem(e, look);
+          this.items.set(e.id, item);
+          this.group.add(item.obj);
+          perf.count('entity objects built');
+        }
+        item.obj.position.set(base.x, y, base.z);
+        item.obj.visible = true;
         if (isSupport(e)) y += entityHeight(e);
-        this.group.add(obj);
         // Hide our own Husk in first person (a Spire under us stays visible).
-        if (cell === world.player.cell && i === stack.length - 1 && e.kind === 'husk') this.playerBody = obj;
+        if (cell === world.player.cell && i === stack.length - 1 && e.kind === 'husk') this.playerBody = item.obj;
       });
     });
-    this.animate(0);
+    for (const [id, item] of this.items) if (!seen.has(id)) this.remove(id, item);
+    this.animate(this.lastTime);
   }
 
   /** Per-frame updates: Spires grow a slab at a time between simulation steps; moss motes bob. */
   animate(time: number): void {
-    for (const m of this.motes) {
-      m.obj.position.y = m.base + wobble(m.bob * Math.sin(time * 1.6 + m.phase));
-      m.obj.rotation.y = wobble(time * 1.5 + m.phase);
-    }
-    for (const s of this.spires) {
+    this.lastTime = time;
+    for (const item of this.items.values()) {
+      for (const m of item.motes) {
+        m.obj.position.y = m.base + wobble(m.bob * Math.sin(time * 1.6 + m.phase));
+        m.obj.rotation.y = wobble(time * 1.5 + m.phase);
+      }
+      const s = item.spire;
+      if (!s) continue;
       const slabs = slabsFor(spireVisualHeight(s.entity));
       if (slabs === s.slabs) continue;
       const shape = spireShape(slabs);
@@ -267,6 +303,27 @@ export class EntityView {
       s.halo.position.y = shape.height + 0.12;
     }
   }
+
+  private remove(id: number, item: Item): void {
+    disposeNonShared(item.obj);
+    this.group.remove(item.obj);
+    this.items.delete(id);
+  }
+
+  private clear(): void {
+    for (const item of this.items.values()) disposeNonShared(item.obj);
+    this.group.clear();
+    this.items.clear();
+  }
+}
+
+function buildItem(e: Entity, look: string): Item {
+  if (e.kind === 'seed' && look === 'spire') {
+    const spire = spireView(e);
+    return { obj: spire.group, look, motes: [], spire: spire.view };
+  }
+  const motes: Mote[] = [];
+  return { obj: objectFor(e, motes), look, motes, spire: null };
 }
 
 function disposeNonShared(obj: THREE.Object3D): void {

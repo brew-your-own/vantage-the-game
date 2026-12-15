@@ -13,7 +13,8 @@
     "balance": "tsx scripts/balance.ts",
     "playtest": "tsx scripts/playtest.ts",
     "pick-tutorial": "tsx scripts/pickTutorial.ts",
-    "voice-lines": "tsx scripts/voiceLines.ts"
+    "voice-lines": "tsx scripts/voiceLines.ts",
+    "perf": "tsx scripts/perf.ts"
   },
   "dependencies": {
     "three": "^0.187.0"

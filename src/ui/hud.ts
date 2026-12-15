@@ -1,6 +1,6 @@
 import { SCATTER_COST, inRelayReach } from '../core/actions';
 import { RELAY_ENERGY, SPIRE_FEED_COST } from '../core/constants';
-import { beamEta, lampEta, lampSeesBodyAt, playerLit, playerLitBy } from '../core/keeper';
+import type { BeamReport } from '../core/keeper';
 import type { LevelSpec } from '../core/levels';
 import { ENERGY, type World, entityEnergy, keeperDark, keeperLamp, lampParams, mothsOn, relayAt, topOf } from '../core/world';
 import type { GameAction } from '../input/keymap';
@@ -15,6 +15,8 @@ export interface Target {
 /** What the HUD shows, read fresh every frame. */
 export interface HudState {
   world: World;
+  /** The beams, as of the last step or action (beamReport). */
+  beams: BeamReport;
   spec: LevelSpec;
   target: Target | null;
   mode: 'first-person' | 'orbit';
@@ -38,10 +40,10 @@ export interface HudElements {
 export const clockText = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 /** Beam hum loudness: rises as a beam approaches, full when lit; silent when `quiet` (menus, pause). */
-export function beamHum(world: World, quiet: boolean): number {
+export function beamHum(world: World, beams: BeamReport, quiet: boolean): number {
   if (world.status !== 'playing' || quiet || keeperDark(world)) return 0;
-  if (playerLit(world)) return 1;
-  const eta = beamEta(world);
+  if (beams.lit) return 1;
+  const { eta } = beams;
   return eta !== null && eta < 8 ? 0.35 * (1 - eta / 8) : 0;
 }
 
@@ -108,7 +110,7 @@ export class Hud {
   /** Every frame in a level: the Relays line, the beam line and glow, and the bottom lines. Returns the burn's heat (0–1). */
   frame(s: HudState): number {
     this.relays(s.world, s.spec);
-    const heat = this.beam(s.world, s.key);
+    const heat = this.beam(s.world, s.beams, s.key);
     this.lines(s);
     return heat;
   }
@@ -120,7 +122,7 @@ export class Hud {
     this.el.relays.className = world.time > spec.par ? 'over' : '';
   }
 
-  private beam(world: World, K: (a: GameAction) => string): number {
+  private beam(world: World, beams: BeamReport, K: (a: GameAction) => string): number {
     const { beam: beamEl, lit: litEl } = this.el;
     if (world.status !== 'playing') {
       beamEl.textContent = '';
@@ -133,33 +135,27 @@ export class Hud {
       beamEl.className = 'safe';
       return 0;
     }
-    const lit = playerLit(world);
+    const { lit, eta } = beams;
     // The burn shows more the less energy is left.
     const weak = Math.max(0, Math.min(1, 1 - world.player.energy / 10));
     litEl.style.opacity = lit ? String(0.5 + 0.35 * weak + wobble(0.15 * Math.sin(world.time * 8))) : '0';
     // The beam that will reach the Wisp first (the Keeper's, or a Relay's), and when.
-    let next = keeperLamp(world);
-    let eta: number | null = null;
-    for (const lamp of world.lamps) {
-      const e = lampEta(world, lamp);
-      if (e !== null && (eta === null || e < eta)) [next, eta] = [lamp, e];
-    }
+    const next = world.lamps[beams.next];
     const relayBeam = next.source.kind === 'relay';
     const sweep = (2 * Math.PI) / lampParams(world, next).speed;
     const hunts = world.rules.searchTime > 0;
     const keeper = keeperLamp(world);
-    if (lit && playerLitBy(world, keeper)) {
+    if (lit && beams.keeperLit) {
       beamEl.textContent = hunts
         ? `THE BEAM HOLDS YOU · it will search where it lost you: get into cover, or ${K('scatter')} to scatter`
         : `THE BEAM HOLDS YOU · get out of it: transfer past its edge or into cover, or ${K('scatter')} to scatter`;
       beamEl.className = 'lit';
     } else if (lit) {
-      const holder = world.lamps.find((l) => l.source.kind === 'relay' && l.holds && playerLitBy(world, l));
-      beamEl.textContent = holder
+      beamEl.textContent = beams.relayHolds
         ? 'A RELAY’S BEAM HOLDS YOU · get out of its reach or into cover'
         : 'A RELAY’S BEAM IS ON YOU · it drains as it sweeps past: get out of its reach or into cover';
       beamEl.className = 'lit';
-    } else if (keeper.search && lampSeesBodyAt(world, keeper, world.player.cell)) {
+    } else if (keeper.search && beams.searchSees) {
       beamEl.textContent = 'THE KEEPER IS SEARCHING FOR YOU · it can see you here: get into cover';
       beamEl.className = 'warn';
     } else if (keeper.search) {

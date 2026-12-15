@@ -178,3 +178,39 @@ export function lampVisibleTiles(world: World, lamp: Lamp = keeperLamp(world)): 
   }
   return out;
 }
+
+/**
+ * What the beams mean for the Wisp right now. It changes only when the beams turn (a
+ * simulation step) or the world changes (an action), so the game works it out then, and
+ * the HUD and the beam's hum read it every frame.
+ */
+export interface BeamReport {
+  /** Lit by any beam; by the Keeper's; held by a Relay's beam that holds. */
+  lit: boolean;
+  keeperLit: boolean;
+  relayHolds: boolean;
+  /** The lamp whose beam reaches the Wisp first (index in world.lamps), and seconds until it does (0: lit; null: none can). */
+  next: number;
+  eta: number | null;
+  /** A searching Keeper can see the Wisp where it is. */
+  searchSees: boolean;
+}
+
+export function beamReport(world: World): BeamReport {
+  const keeper = keeperLamp(world);
+  let lit = false;
+  let relayHolds = false;
+  let keeperLit = false;
+  let next = 0;
+  let eta: number | null = null;
+  world.lamps.forEach((lamp, i) => {
+    const on = playerLitBy(world, lamp);
+    lit ||= on;
+    if (lamp === keeper) keeperLit = on;
+    else if (on && lamp.holds) relayHolds = true;
+    const e = lampEta(world, lamp);
+    if (e !== null && (eta === null || e < eta)) [next, eta] = [i, e];
+  });
+  const searchSees = !!keeper.search && lampSeesBodyAt(world, keeper, world.player.cell);
+  return { lit, keeperLit, relayHolds, next, eta, searchSees };
+}

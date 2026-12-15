@@ -5,6 +5,7 @@ import { cellTop } from '../core/surface';
 import { type Lamp, type World, lampOn, lampParams } from '../core/world';
 import { access, wobble } from './access';
 import { BEAM_HALF_ANGLE, BeamVolume } from './beamVolume';
+import { perf } from '../perf';
 
 /** Relay beams are teal, so they never read as the Keeper's gold. Additive, linear light. */
 const BEAM_NEAR = new THREE.Color(0.045, 0.22, 0.25);
@@ -75,8 +76,13 @@ export class RelayLampView {
       mesh.rotation.y = -lamp.yaw;
       mesh.scale.z = Math.tan(lampParams(world, lamp).halfAngle) / Math.tan(BEAM_HALF_ANGLE);
       beam.opacity = 0.85 + wobble(0.15 * Math.sin(time * 2.3 + lamp.cell));
-      beam.update(world.terrain, access.reducedMotion ? 0 : time + lamp.cell);
+      perf.time('relay lamps: beam volumes', () => beam.update(world.terrain, access.reducedMotion ? 0 : time + lamp.cell));
     }
+    perf.time('relay lamps: lit tiles', () => this.updateTiles(world));
+  }
+
+  private updateTiles(world: World): void {
+    if (!this.tiles) return;
     this.lit.copy(LIT_COLOR);
     const count = world.terrain.grid.count;
     for (let i = 0; i < count; i++) {
