@@ -347,3 +347,30 @@ GPU time is measured with WebGL timer queries (`EXT_disjoint_timer_query_webgl2`
 2. P4: turn off the canvas's antialias and measure, then consider a resolution scale.
 3. A8, A9, A10: done.
 4. Q1, Q2, Q3: done.
+
+# From play
+
+Found in the play log of 2026-12-15 (v1.8.0, the campaign finished). Not started: for a
+future session.
+
+- [ ] **G1. After level 50, the next level drops to tier II.**
+  Winning the last campaign level and pressing Enter loads "a new level":
+  `nextLevelCode` (`src/game/session.ts`) falls back to `randomCode()` when there is no
+  next campaign level, and any code outside the campaign plays at `FREE_TIER`, which is
+  Uplands (`src/core/levels.ts`). In the log: level 50 (Peaks) was followed by code
+  254882 at tier II, won with 3 stars in 84 s and no energy lost.
+  *Fix:* after the campaign, pick a random code that is fair at Peaks and play it at Peaks,
+  with the tier carried as a dial (e.g. `254882-s5`, through `specFromCode`), so its stars,
+  link, play log and stats record it as a Peaks level. The win screen's
+  "[Enter] a new level" can say which tier. Note: `randomCode` in `main.ts` checks fairness
+  with `specFor(0).options`, which is `FREE_TIER`'s options; the fairness check must use the
+  tier the code will be played at (`randomFairCode(options, …)` already takes them).
+
+- [ ] **G2. The random-level key (N) follows the tier of the level being played.**
+  Today N always loads a random code at `FREE_TIER` (Uplands). Decided 2026-12-15: it should
+  give a random fair level at the tier of the level on screen (a campaign level's tier, or
+  a free level's own tier dial), played at that tier with the tier as a dial, as in G1.
+  Where there is no level (the title screen) or in the tutorial, it stays at `FREE_TIER`.
+  Shares its code with G1: one helper, e.g. `randomLevelAt(tier)`, returning the spec.
+  Tests: `nextLevelCode` after the last campaign level, and the tier N picks from a campaign
+  level, a free level with an `s` dial, the tutorial and the title.
