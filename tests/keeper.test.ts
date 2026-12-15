@@ -202,6 +202,48 @@ describe('the beam', () => {
     }
   });
 
+  it('a crowded island never loses drained energy', () => {
+    const rate = ECOLOGY.hatchRate;
+    ECOLOGY.hatchRate = 0;
+    try {
+      // Moss everywhere but `free` tiles (moss doesn't block the beam). With one free tile,
+      // 64 random draws on 91 tiles often miss it, so some seeds take the full-scan path.
+      for (const free of [1, 0]) {
+        for (let seed = 1; seed <= 20; seed++) {
+          const w = arena(5, 0);
+          w.rngState = seed;
+          const empties = w.stacks.flatMap((s, i) => (s.length === 0 && i !== w.keeper.cell ? [i] : []));
+          for (const c of empties.slice(free)) spawn(w, c, 'moss');
+          const total = totalEnergy(w);
+          run(w, 3);
+          expect(totalEnergy(w)).toBe(total);
+          // One free tile takes exactly one drained unit; with none, the Wisp keeps it all.
+          expect(w.player.energy).toBe(free ? 4 : 5);
+        }
+      }
+    } finally {
+      ECOLOGY.hatchRate = rate;
+    }
+  });
+
+  it('beamEta survives a held Husk harvested between steps', () => {
+    const w = arena(5, Math.PI);
+    const husk = w.terrain.grid.indexOf(-3, 0);
+    spawn(w, husk, 'husk');
+    const rate = ECOLOGY.hatchRate;
+    ECOLOGY.hatchRate = 0;
+    try {
+      run(w, 1.5);
+      expect(keeperLamp(w).husk).toBe(husk);
+      // What harvest() does; lamp.husk is only cleared by the next step.
+      w.stacks[husk].pop();
+      expect(() => beamEta(w)).not.toThrow();
+      expect(beamEta(w)).toBeGreaterThan(0);
+    } finally {
+      ECOLOGY.hatchRate = rate;
+    }
+  });
+
   it('a Husk left behind in the beam is a decoy: the beam drains it instead of following', () => {
     const w = arena(50, -0.5);
     run(w, 5);

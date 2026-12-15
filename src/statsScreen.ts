@@ -9,11 +9,15 @@ const RECENT = 15;
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const hours = (s: number) => (s >= 3600 ? `${(s / 3600).toFixed(1)} h` : `${Math.round(s / 60)} min`);
-const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+/** Stars out of 3; clamped, so an odd value from a loaded log can't break the screen. */
+const stars = (n: number) => {
+  const k = Math.max(0, Math.min(3, Math.floor(n) || 0));
+  return '★'.repeat(k) + '☆'.repeat(3 - k);
+};
 const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
 const or = (x: number | null, f: (x: number) => string) => (x === null ? '—' : f(x));
 const escape = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const levelName = (campaign: number | null, code: string) => (campaign ? `${campaign}` : `code ${code}`);
+const levelName = (campaign: number | null, code: string) => (campaign ? `${campaign}` : `code ${escape(code)}`);
 
 /**
  * High scores and stats: every level played, with its attempts, wins, losses, best stars,

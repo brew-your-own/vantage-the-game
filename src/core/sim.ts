@@ -124,10 +124,12 @@ function beamDrain(world: World, lamp: Lamp, dt: number, rng: Rng, events: SimEv
   lamp.drainClock += dt * lampParams(world, lamp).drainScale;
   while (lamp.drainClock >= BEAM.drainInterval && world.status === 'playing') {
     lamp.drainClock -= BEAM.drainInterval;
-    if (!drainWisp(world, 'beam', events)) break;
-    // The drained unit falls back to the land as moss.
+    // The drained unit falls back to the land as moss. With no empty tile left for it, the
+    // Wisp keeps it (energy is never lost).
     const mossCell = randomEmptyCell(world, rng);
-    if (mossCell >= 0) spawn(world, mossCell, 'moss');
+    if (mossCell < 0 && world.player.energy > 0) continue;
+    if (!drainWisp(world, 'beam', events)) break;
+    spawn(world, mossCell, 'moss');
     events.push({ type: 'drained', energy: 1, mossCell, by: lamp.source.kind });
   }
 }
@@ -137,13 +139,15 @@ function drainHusk(world: World, lamp: Lamp, cell: number, dt: number, rng: Rng,
   lamp.drainClock += dt * lampParams(world, lamp).drainScale;
   while (lamp.drainClock >= BEAM.drainInterval) {
     lamp.drainClock -= BEAM.drainInterval;
+    // With no empty tile for the drained unit to fall on as moss, the Husk keeps it.
+    const mossCell = randomEmptyCell(world, rng);
+    if (mossCell < 0) continue;
     const stack = world.stacks[cell];
     const husk = stack[stack.length - 1];
     husk.drained = (husk.drained ?? 0) + 1;
     const left = entityEnergy(husk);
     if (left <= 0) stack.pop();
-    const mossCell = randomEmptyCell(world, rng);
-    if (mossCell >= 0) spawn(world, mossCell, 'moss');
+    spawn(world, mossCell, 'moss');
     events.push({ type: 'huskDrained', cell, left, mossCell });
     if (left <= 0) {
       lamp.husk = undefined;
@@ -279,13 +283,21 @@ function layMoss(world: World, moth: Moth, rng: Rng, mossCells: number[], events
   events.push({ type: 'mothLaid', cell: moth.cell, moss: laid });
 }
 
+/**
+ * A random empty tile (no objects, no structure), or -1 when there is none. Random draws
+ * first (the usual case, and the draw order levels were tuned with), then a full scan, so a
+ * crowded island never makes a drained unit vanish.
+ */
 function randomEmptyCell(world: World, rng: Rng): number {
   const n = world.terrain.grid.count;
+  const empty = (c: number) => world.stacks[c].length === 0 && !isStructure(world, c);
   for (let attempt = 0; attempt < 64; attempt++) {
     const c = rng.int(0, n - 1);
-    if (world.stacks[c].length === 0 && !isStructure(world, c)) return c;
+    if (empty(c)) return c;
   }
-  return -1;
+  const left: number[] = [];
+  for (let c = 0; c < n; c++) if (empty(c)) left.push(c);
+  return left.length ? rng.pick(left) : -1;
 }
 
 /** World Y at which a Moth on `cell` hovers: a little above whatever stands there. */

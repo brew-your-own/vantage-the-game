@@ -145,9 +145,11 @@ export function lampEta(world: World, lamp: Lamp): number | null {
   if (inLampBeam(world, lamp, eye)) return 0;
   const beam = lampParams(world, lamp);
   // Busy draining a Husk, the beam waits until the Husk is empty, then sweeps on from there.
-  const husk = lamp.husk;
-  const stack = husk === undefined ? [] : world.stacks[husk];
-  const hold = husk === undefined ? 0 : (entityEnergy(stack[stack.length - 1]) * BEAM.drainInterval - lamp.drainClock) / beam.drainScale;
+  // lamp.husk is only cleared on the next step, so the Husk may already be gone (harvested
+  // between steps): then the beam isn't held.
+  const stack = lamp.husk === undefined ? [] : world.stacks[lamp.husk];
+  const top = stack[stack.length - 1];
+  const hold = top?.kind === 'husk' ? (entityEnergy(top) * BEAM.drainInterval - lamp.drainClock) / beam.drainScale : 0;
   return hold + wrap(bearingFrom(world, lamp, eye) - beam.halfAngle - lamp.yaw) / beam.speed;
 }
 

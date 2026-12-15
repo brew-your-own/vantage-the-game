@@ -94,7 +94,8 @@ function load(): Run[] | null {
   try {
     const raw = window.localStorage.getItem(KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? (parsed as Run[]) : [];
+    // Drops anything stored before imports were checked that the stats screen can't show.
+    return Array.isArray(parsed) ? parsed.filter(isRun) : [];
   } catch {
     return null;
   }
@@ -143,17 +144,33 @@ function save(next: Run[]): void {
 /** One attempt, the same in any copy of the log. */
 const runKey = (r: Run) => `${r.started}|${r.code}|${r.outcome}|${r.time}`;
 
-/** Does it look like an attempt (the fields the stats need)? */
-function isRun(x: unknown): x is Run {
+/** A level code as the log stores it: digits, maybe a dash and dials (a letter and a digit each). */
+const LOGGED_CODE = /^\d+(?:-(?:[a-z]\d)*)?$/;
+
+const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+
+/**
+ * Is it an attempt, with every field the stats screen shows of the right type? Logs come
+ * from files anyone can edit, and what is kept here is shown again on every visit, so
+ * anything else is refused.
+ */
+export function isRun(x: unknown): x is Run {
   const r = x as Run;
   return (
     !!r &&
     typeof r === 'object' &&
     typeof r.code === 'string' &&
+    LOGGED_CODE.test(r.code) &&
+    (r.campaign === null || (Number.isInteger(r.campaign) && r.campaign > 0)) &&
+    Number.isInteger(r.tier) &&
+    r.tier > 0 &&
     typeof r.started === 'string' &&
     (r.outcome === 'won' || r.outcome === 'lost' || r.outcome === 'quit') &&
-    typeof r.time === 'number' &&
-    typeof r.stars === 'number' &&
+    (r.cause === undefined || r.cause === 'beam' || r.cause === 'moth') &&
+    Number.isInteger(r.stars) &&
+    r.stars >= 0 &&
+    r.stars <= 3 &&
+    [r.time, r.par, r.energyEnd, r.burned, r.leeched, r.relays, r.relaysDrained].every(isCount) &&
     !!r.actions &&
     typeof r.actions === 'object'
   );
@@ -194,7 +211,8 @@ export function starsInFile(data: unknown): Record<string, number> {
   const best: Record<string, number> = {};
   if (!file || file.format !== 'vantage-play-log') return best;
   const add = (code: unknown, n: unknown) => {
-    if ((typeof code !== 'string' && typeof code !== 'number') || typeof n !== 'number' || !(n > 0)) return;
+    if ((typeof code !== 'string' && typeof code !== 'number') || !LOGGED_CODE.test(String(code))) return;
+    if (typeof n !== 'number' || !(n > 0)) return;
     best[String(code)] = Math.max(best[String(code)] ?? 0, Math.min(3, Math.floor(n)));
   };
   if (file.bestStars && typeof file.bestStars === 'object') {

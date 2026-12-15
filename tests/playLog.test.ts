@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN } from '../src/core/levels';
-import { type Run, mergeLog, noActions, starsInFile, summarize, worthLogging } from '../src/playLog';
+import { type Run, isRun, mergeLog, noActions, starsInFile, summarize, worthLogging } from '../src/playLog';
 
 const first = String(CAMPAIGN[0].code);
 const second = String(CAMPAIGN[1].code);
@@ -81,6 +81,31 @@ describe('play log', () => {
     const { result, runs } = mergeLog([a, b], file);
     expect(result).toEqual({ ok: true, added: 1, skipped: 2, total: 3 });
     expect(runs.map((r) => r.started)).toEqual([a.started, c.started, b.started]);
+  });
+
+  it('refuses attempts the stats screen could not show safely', () => {
+    const bad: Partial<Run>[] = [
+      { code: '<img src=x onerror=alert(1)>' },
+      { code: '12 ' },
+      { campaign: '<b>1</b>' as unknown as number },
+      { cause: '<i>' as unknown as 'beam' },
+      { stars: 4 },
+      { stars: -1 },
+      { stars: 1.5 },
+      { energyEnd: '<b>' as unknown as number },
+      { relaysDrained: NaN },
+      { tier: 0 },
+    ];
+    for (const over of bad) expect(isRun(run(over)), JSON.stringify(over)).toBe(false);
+    expect(isRun(run({}))).toBe(true);
+    expect(isRun(run({ code: '123-h2k1', campaign: null, outcome: 'quit', cause: undefined }))).toBe(true);
+    const file = { format: 'vantage-play-log', runs: bad.map(run) };
+    expect(mergeLog([], file).result).toEqual({ ok: true, added: 0, skipped: bad.length, total: 0 });
+  });
+
+  it('ignores stars for codes that are not level codes', () => {
+    const file = { format: 'vantage-play-log', bestStars: { '<b>9</b>': 3, '12': 2 } };
+    expect(starsInFile(file)).toEqual({ '12': 2 });
   });
 
   it('refuses a file that is not a play log', () => {
