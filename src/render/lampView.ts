@@ -1,16 +1,14 @@
 import * as THREE from 'three';
-import { HEX_SIZE, TOP_INSET } from '../core/constants';
 import { lampPoint, lampVisibleTiles, tileLit } from '../core/keeper';
-import { cellTop } from '../core/surface';
 import { type Lamp, type World, lampOn, lampParams } from '../core/world';
 import { access, wobble } from './access';
 import { BEAM_HALF_ANGLE, BeamVolume } from './beamVolume';
+import { DARK, disposeInstanced, litTileMesh } from './litTiles';
 import { perf } from '../perf';
 
 /** Relay beams are teal, so they never read as the Keeper's gold. Additive, linear light. */
 const BEAM_NEAR = new THREE.Color(0.045, 0.22, 0.25);
 const LIT_COLOR = new THREE.Color(0.08, 0.38, 0.42);
-const DARK = new THREE.Color(0, 0, 0);
 
 /** The Relays' own lamps (later tiers): their beams and the tiles they light. */
 export class RelayLampView {
@@ -24,7 +22,7 @@ export class RelayLampView {
   /** Call when the level loads. */
   build(world: World): void {
     for (const { beam } of this.beams) beam.dispose();
-    this.tiles?.dispose();
+    if (this.tiles) disposeInstanced(this.tiles);
     this.group.clear();
     this.beams = [];
     this.tiles = null;
@@ -40,23 +38,8 @@ export class RelayLampView {
       this.beams.push({ lamp, beam });
     }
 
-    const disc = new THREE.CircleGeometry(HEX_SIZE * TOP_INSET * 0.98, 6);
-    disc.rotateZ(Math.PI / 6);
-    disc.rotateX(-Math.PI / 2);
-    const count = world.terrain.grid.count;
-    this.tiles = new THREE.InstancedMesh(
-      disc,
-      new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
-      count,
-    );
-    const m = new THREE.Matrix4();
-    for (let i = 0; i < count; i++) {
-      const p = cellTop(world.terrain, i);
-      // A touch above the Keeper's lit discs, so where both beams fall both show.
-      this.tiles.setMatrixAt(i, m.makeTranslation(p.x, p.y + 0.02, p.z));
-      this.tiles.setColorAt(i, DARK);
-    }
-    this.tiles.frustumCulled = false;
+    // A touch above the Keeper's lit discs, so where both beams fall both show.
+    this.tiles = litTileMesh(world.terrain, 0.02);
     this.group.add(this.tiles);
     this.setVisibility(world);
   }

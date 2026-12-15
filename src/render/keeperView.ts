@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { HEX_SIZE, KEEPER_HEIGHT, PLINTH_HEIGHT, TOP_INSET } from '../core/constants';
+import { KEEPER_HEIGHT, PLINTH_HEIGHT } from '../core/constants';
 import { tileLit } from '../core/keeper';
 import { cellTop } from '../core/surface';
 import { type World, beamParams, keeperDark, keeperLamp } from '../core/world';
 import { access, wobble } from './access';
 import { BEAM_HALF_ANGLE, BeamVolume } from './beamVolume';
+import { DARK, disposeInstanced, litTileMesh } from './litTiles';
 import { MOSAIC_GOLD, MOSAIC_HOOD, MOSAIC_TONES, mosaicPrism, trim } from './mosaic';
 
 const BEAM_LENGTH = 34;
 // Additive, in linear light (the scene is blended before its final sRGB encode).
 const LIT_COLOR = new THREE.Color(0.62, 0.47, 0.12);
-const DARK = new THREE.Color(0, 0, 0);
 /** The lamp's own glow at full strength. */
 const LAMP_COLOR = new THREE.Color(0xfff1b0);
 /** Seconds the lamp gutters before the tower shatters, when the last Relay is drained. */
@@ -87,24 +87,9 @@ export class KeeperView {
 
     if (this.tiles) {
       scene.remove(this.tiles);
-      this.tiles.dispose();
+      disposeInstanced(this.tiles);
     }
-    const disc = new THREE.CircleGeometry(HEX_SIZE * TOP_INSET * 0.98, 6);
-    disc.rotateZ(Math.PI / 6);
-    disc.rotateX(-Math.PI / 2);
-    const count = world.terrain.grid.count;
-    this.tiles = new THREE.InstancedMesh(
-      disc,
-      new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
-      count,
-    );
-    const m = new THREE.Matrix4();
-    for (let i = 0; i < count; i++) {
-      const p = cellTop(world.terrain, i);
-      this.tiles.setMatrixAt(i, m.makeTranslation(p.x, p.y + 0.015, p.z));
-      this.tiles.setColorAt(i, DARK);
-    }
-    this.tiles.frustumCulled = false;
+    this.tiles = litTileMesh(world.terrain, 0.015);
     scene.add(this.tiles);
   }
 

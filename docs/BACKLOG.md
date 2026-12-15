@@ -6,7 +6,8 @@ performance and smaller points.
 
 Status: `[ ]` open · `[x]` done.
 
-**Where it stands** (2026-12-15): all 23 items are done. 256 tests pass (197 at the review),
+**Where it stands** (2026-12-15): all 23 items of the first review are done; the second
+review's items are at the end. 256 tests pass (197 at the review),
 `tsc` is clean. `main.ts` went from 1,672 lines and 47 top-level `let`s to 1,060 lines and 14.
 
 | Items | Commit |
@@ -215,13 +216,104 @@ is more likely to be the limit than these numbers.
 Done: bugs, then events and the run recorder, then the screen state and splitting
 `main.ts`, then the data model, P1–P2 and S3–S4, then A7 and S5, then P3. Nothing is left.
 
-## Where to look next
+Dev tools added along the way: `npm run perf` (headless timings), and in dev builds
+`__vantage.bench`, `__vantage.beamShadows`, `__vantage.liveLoop` and `__vantage.drawFrame`
+(draw one frozen frame, for still comparisons).
 
-Not items yet, only what the work above showed:
+# Second review
 
-- **GPU time.** After P3 a frame on level 46 takes about 1.5 ms of CPU, and the bench is
-  limited by the GPU on the machine measured. GPU time isn't measured anywhere yet; that is
-  where frame time would go next.
-- **The dev tools added along the way.** `npm run perf` (headless timings), and in dev
-  builds `__vantage.bench`, `__vantage.beamShadows`, `__vantage.liveLoop` and
-  `__vantage.drawFrame` (draw one frozen frame, for still comparisons).
+From a second review on 2026-12-15 (at `0ba0a7f`; 256 tests passing), this time measuring
+the GPU too. Measured on level 46, on the same machine as before:
+
+| | Per frame |
+|---|---|
+| CPU | ~1.5 ms |
+| GPU, as shipped (2515×2006 pixels) | 3.2–4.3 ms |
+| GPU, effects off (no bloom or haze) | 2.7–3.0 ms |
+| GPU, at 0.7× resolution (half the pixels) | 1.6–2.0 ms |
+| Draw calls / triangles | 29–45 / 15–20k |
+
+GPU time is measured with WebGL timer queries (`EXT_disjoint_timer_query_webgl2`) around
+`__vantage.drawFrame`, median of 40 frames, three alternating rounds.
+
+## Bugs
+
+- [x] **B5. GPU memory leaks on every level load.**
+  `KeeperView.build` and `RelayLampView.build` disposed their lit-tile `InstancedMesh` with
+  `dispose()`, which in three.js frees only the instance buffers, not the geometry or the
+  material. So each load leaked the Keeper's tiles, and on levels with Relay lamps theirs
+  too. (The review's "3 per load" was 3 per pair of loads, alternating level 1 and
+  level 46: the Keeper's tiles twice, the Relay lamps' once.)
+  *Done:* both views build their tiles with `litTileMesh` and free them with
+  `disposeInstanced` (`src/render/litTiles.ts`), which frees the geometry and material too.
+  `tests/viewDisposal.test.ts` checks that rebuilding each view frees everything; it fails
+  on the old code. In the browser, `renderer.info.memory.geometries` now stays flat across
+  reloads (16 on level 1, 29 on level 46, title round trips included). Level 1 sits at 21
+  instead of 16 once level 46 has been visited, and stays there: those 5 are all still in
+  the scene (likely weather or sky objects level 46's palette created), so they are kept,
+  not leaked.
+
+## Performance
+
+- [ ] **P4. GPU time follows the pixel count.**
+  Halving the pixels halves GPU time; draw calls and triangles are low. The machine
+  measured has room to spare, but on high-resolution laptops and weaker integrated GPUs the
+  cost grows with the screen. `antialias: true` on the page's canvas is likely wasted:
+  everything is drawn into the composer's own 4× multisampled target first.
+  *Options:* turn off the canvas's antialias and measure; a resolution scale that lowers
+  itself when frames run slow, or a quality setting.
+
+- [ ] **P5. Relay meshes are rebuilt on every world change.**
+  `RelayView.rebuild` (called from `refresh`) throws away and rebuilds every Relay mesh,
+  the pattern P1 fixed for entities. Few Relays, so it costs little.
+
+## Architecture
+
+- [ ] **A8. A common lifecycle for the render views.**
+  Each view names its methods differently (`build`, `rebuild`, `update`, `animate`,
+  `setVisibility`, `dispose`); `frameParts` calls seven of them one by one, and each frees
+  its resources its own way, which is where B5 hides.
+  *Proposal:* `build(world)` for a new level, `update(world, time)` every frame,
+  `dispose()` to free everything, and `main.ts` going through a list of views.
+
+- [ ] **A9. Move the rest of the logic out of `main.ts` (1,060 lines).**
+  Candidates: camera and targeting (`updateTarget`, `pickMoth`, `faceToward`,
+  `faceNearestMoss`, `motesTarget`, about 110 lines), the tutorial glue (`tutorialSignal`,
+  `ensureTutorialMoth`, `renderTutorial`), the fullscreen, mute, music and voice toggles,
+  and the dev handle (about 80 lines).
+
+- [ ] **A10. Finish the folder layout.**
+  `levelMaker.ts` (418 lines), `levelBrowser.ts` and `statsScreen.ts` still sit at the top
+  of `src/` beside `src/ui/`, and so do the storage modules (`playLog`, `progress`,
+  `settings`).
+
+## Code quality
+
+- [ ] **Q1. Add a formatter and a lint config.**
+  Only `tsc` (strict) runs. The code is consistent because it is kept tidy by hand; a
+  formatter and a small lint config (unhandled promises, for one) would keep it so.
+
+- [ ] **Q2. Build HTML through an escaping helper.**
+  21 `innerHTML` assignments in 9 modules build pages from strings. B2 came from exactly
+  this; no other live case was found, but each value relies on being escaped by hand.
+  *Proposal:* a small `html` template tag that escapes everything inserted into it.
+
+- [ ] **Q3. Name the shared mutable state.**
+  `access`, `settings`, `perf` and `BeamVolume.mode` are module-level and mutable; the
+  renderers read `access` directly, so the dependency shows in no signature. Fine at this
+  size; worth passing explicitly if it grows.
+
+## Smaller points
+
+- [ ] **S6.** Test the UI: no test imports from `src/ui/`. The HUD's pure parts
+  (`beamHum`, `describeTarget`, the beam warnings) are easy to test.
+- [ ] **S7.** About 60 exports are used only in their own file (most are types; none is
+  dead code), and there are 42 non-null assertions (`x!.y`).
+
+## Suggested order
+
+1. B5: done.
+2. P4: turn off the canvas's antialias and measure, then consider a resolution scale.
+3. A8: a common view lifecycle, which also makes leaks like B5 harder to write.
+4. A9 and A10: move code out of `main.ts`, and the panels into `src/ui/`.
+5. Q1, then Q2.
