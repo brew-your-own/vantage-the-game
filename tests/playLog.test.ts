@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN } from '../src/core/levels';
-import { type Run, isRun, mergeLog, noActions, starsInFile, summarize, worthLogging } from '../src/playLog';
+import { type Run, isRun, mergeLog, noActions, starsInFile, summarize, worthLogging } from '../src/storage/playLog';
 
 const first = String(CAMPAIGN[0].code);
 const second = String(CAMPAIGN[1].code);

@@ -7,7 +7,8 @@ import { isMossGeometry, mossLookFor, mossShape } from './crystalMoss';
 import { isSpireGeometry, slabsFor, spireShape } from './crystalSpire';
 import { ENERGY, type Entity, type EntityKind, type SeedEntity, type World, entityHeight, isSupport } from '../core/world';
 import type { MossTint } from './palettes';
-import { perf } from '../perf';
+import type { WorldView } from './view';
+import { perf } from '../dev/perf';
 
 const mat = (color: number, emissive = 0x000000) =>
   new THREE.MeshLambertMaterial({ color, emissive, flatShading: true });
@@ -238,7 +239,8 @@ interface Item {
  * Scene objects for every entity in the world. Kept in step with it by `rebuild`, which
  * builds objects only for new entities (or ones whose look changed) and removes the gone.
  */
-export class EntityView {
+export class EntityView implements WorldView {
+  readonly name = 'entities';
   readonly group = new THREE.Group();
   /** Object for the player's current body, hidden in first person. */
   playerBody: THREE.Object3D | null = null;
@@ -247,11 +249,15 @@ export class EntityView {
   private world: World | null = null;
   private lastTime = 0;
 
+  build(world: World): void {
+    this.refresh(world);
+  }
+
   /** Brings the scene in line with the world: new objects built, gone ones removed, the rest moved. */
-  rebuild(world: World): void {
+  refresh(world: World): void {
     // Another world (a new level): its ids mean other entities.
     if (world !== this.world) {
-      this.clear();
+      this.dispose();
       this.world = world;
     }
     const seen = new Set<number>();
@@ -281,11 +287,11 @@ export class EntityView {
       });
     });
     for (const [id, item] of this.items) if (!seen.has(id)) this.remove(id, item);
-    this.animate(this.lastTime);
+    this.update(world, this.lastTime);
   }
 
   /** Per-frame updates: Spires grow a slab at a time between simulation steps; moss motes bob. */
-  animate(time: number): void {
+  update(_world: World, time: number): void {
     this.lastTime = time;
     for (const item of this.items.values()) {
       for (const m of item.motes) {
@@ -310,10 +316,11 @@ export class EntityView {
     this.items.delete(id);
   }
 
-  private clear(): void {
+  dispose(): void {
     for (const item of this.items.values()) disposeNonShared(item.obj);
     this.group.clear();
     this.items.clear();
+    this.world = null;
   }
 }
 

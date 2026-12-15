@@ -1,9 +1,23 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Some views draw a glow texture on a canvas when their module loads; outside a browser
+// they get a canvas that draws nothing (these tests count objects, not pixels).
+vi.hoisted(() => {
+  const g = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {}, fillStyle: '' };
+  const canvas = () => ({ width: 0, height: 0, getContext: () => g });
+  (globalThis as { document?: unknown }).document ??= { createElement: canvas };
+});
 import { CAMPAIGN, buildWorld } from '../src/core/levels';
 import { KeeperView } from '../src/render/keeperView';
 import { RelayLampView } from '../src/render/lampView';
 import { disposeInstanced, litTileMesh } from '../src/render/litTiles';
+import { ActionFx } from '../src/render/actionFx';
+import { EntityView } from '../src/render/entityMeshes';
+import { MothView } from '../src/render/mothView';
+import { RelayArcs } from '../src/render/relayArcs';
+import { RelayView } from '../src/render/relayView';
+import { WorldViews } from '../src/render/view';
 
 /** Records whether each GPU resource of `mesh` gets freed. */
 function watch(mesh: THREE.InstancedMesh) {
@@ -31,10 +45,11 @@ describe('lit tiles free everything they hold', () => {
   it("the Keeper's view frees its old tiles when a level loads", () => {
     const view = new KeeperView();
     const scene = new THREE.Scene();
-    view.build(buildWorld(CAMPAIGN[0]), scene);
+    scene.add(view.group);
+    view.build(buildWorld(CAMPAIGN[0]));
     const [old] = instanced(scene);
     const freed = watch(old);
-    view.build(buildWorld(CAMPAIGN[1]), scene);
+    view.build(buildWorld(CAMPAIGN[1]));
     expect(freed).toEqual({ buffers: true, geometry: true, material: true });
     expect(instanced(scene)).toHaveLength(1);
   });
@@ -48,5 +63,61 @@ describe('lit tiles free everything they hold', () => {
     view.build(buildWorld(CAMPAIGN[46]));
     expect(freed).toEqual({ buffers: true, geometry: true, material: true });
     expect(instanced(view.group)).toHaveLength(1);
+  });
+});
+
+describe('every world view keeps to the lifecycle', () => {
+  /** GPU resources reachable from `root`, so a view's leftovers can be counted. */
+  const resources = (root: THREE.Object3D) => {
+    const geometries = new Set<THREE.BufferGeometry>();
+    root.traverse((o) => {
+      if ((o as THREE.Mesh).geometry) geometries.add((o as THREE.Mesh).geometry);
+    });
+    return geometries;
+  };
+  const make = () => [new KeeperView(), new EntityView(), new MothView(), new RelayView(), new RelayLampView(), new RelayArcs(), new ActionFx()];
+
+  it('builds, refreshes, updates and frees each view on a later-tier level', () => {
+    const world = buildWorld(CAMPAIGN[45]);
+    const views = new WorldViews(make());
+    views.build(world);
+    views.refresh(world, true);
+    views.update(world, 1, 1 / 60);
+    for (const v of views.list) expect(v.name).toBeTruthy();
+    expect(views.groups.every((g) => g instanceof THREE.Object3D)).toBe(true);
+    // Something to draw on a level with Relays, entities and Moths.
+    expect(views.groups.reduce((n, g) => n + resources(g).size, 0)).toBeGreaterThan(10);
+  });
+
+  it('a new level leaves only its own objects', () => {
+    const views = new WorldViews(make());
+    const level46 = buildWorld(CAMPAIGN[45]);
+    views.build(level46);
+    views.update(level46, 1, 1 / 60);
+    // An effect still in flight when the level changes (only build() clears those).
+    (views.list.find((v) => v instanceof ActionFx) as ActionFx).summit({ x: 0, y: 0, z: 0 });
+    const once = new WorldViews(make());
+    const level1 = buildWorld(CAMPAIGN[0]);
+    once.build(level1);
+    once.update(level1, 1, 1 / 60);
+    views.build(level1);
+    views.update(level1, 1, 1 / 60);
+    // After level 46, level 1 holds what a fresh set of views holds on level 1, no more.
+    const count = (vs: WorldViews) => vs.groups.map((g) => g.children.length);
+    expect(count(views)).toEqual(count(once));
+  });
+
+  it('dispose empties every view', () => {
+    const views = new WorldViews(make());
+    const world = buildWorld(CAMPAIGN[45]);
+    views.build(world);
+    views.update(world, 1, 1 / 60);
+    views.dispose();
+    for (const v of views.list) {
+      const left: THREE.Object3D[] = [];
+      v.group.traverse((o) => o instanceof THREE.Mesh || o instanceof THREE.InstancedMesh ? left.push(o) : undefined);
+      // The Keeper keeps its tower (built once, for every level); the others empty out.
+      if (v.name !== 'keeper') expect(left, v.name).toEqual([]);
+    }
   });
 });

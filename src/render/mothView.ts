@@ -4,6 +4,7 @@ import { mothHoverY } from '../core/sim';
 import { hash2 } from '../core/rng';
 import { cellTop } from '../core/surface';
 import type { Moth, World } from '../core/world';
+import type { WorldView } from './view';
 
 /** Seconds a Moth's glide between tiles takes on screen. */
 const GLIDE = 0.6;
@@ -110,9 +111,27 @@ function createSwarm(id: number): SwarmObject {
  * pair of eyes in the same tint and a pulsing aura. The cloud grows denser and wider with the
  * Moth's energy, so a fat one looks like the threat it is.
  */
-export class MothView {
+export class MothView implements WorldView {
+  readonly name = 'moths';
   readonly group = new THREE.Group();
   private readonly objects = new Map<number, SwarmObject>();
+
+  /** Another world: its ids mean other Moths. */
+  build(): void {
+    this.dispose();
+  }
+
+  dispose(): void {
+    for (const id of [...this.objects.keys()]) this.drop(id);
+  }
+
+  private drop(id: number): void {
+    const obj = this.objects.get(id)!;
+    this.group.remove(obj.root);
+    obj.motes.geometry.dispose();
+    for (const m of obj.materials) m.dispose();
+    this.objects.delete(id);
+  }
 
   update(world: World, time: number): void {
     const alive = new Set<number>();
@@ -126,14 +145,7 @@ export class MothView {
       }
       this.place(world, moth, obj, time);
     }
-    for (const [id, obj] of this.objects) {
-      if (!alive.has(id)) {
-        this.group.remove(obj.root);
-        obj.motes.geometry.dispose();
-        for (const m of obj.materials) m.dispose();
-        this.objects.delete(id);
-      }
-    }
+    for (const id of [...this.objects.keys()]) if (!alive.has(id)) this.drop(id);
   }
 
   /** World position of a Moth right now (used for picking too). */

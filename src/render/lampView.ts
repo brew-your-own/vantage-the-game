@@ -4,14 +4,16 @@ import { type Lamp, type World, lampOn, lampParams } from '../core/world';
 import { access, wobble } from './access';
 import { BEAM_HALF_ANGLE, BeamVolume } from './beamVolume';
 import { DARK, disposeInstanced, litTileMesh } from './litTiles';
-import { perf } from '../perf';
+import type { WorldView } from './view';
+import { perf } from '../dev/perf';
 
 /** Relay beams are teal, so they never read as the Keeper's gold. Additive, linear light. */
 const BEAM_NEAR = new THREE.Color(0.045, 0.22, 0.25);
 const LIT_COLOR = new THREE.Color(0.08, 0.38, 0.42);
 
 /** The Relays' own lamps (later tiers): their beams and the tiles they light. */
-export class RelayLampView {
+export class RelayLampView implements WorldView {
+  readonly name = 'relay lamps';
   readonly group = new THREE.Group();
   private beams: { lamp: Lamp; beam: BeamVolume }[] = [];
   private tiles: THREE.InstancedMesh | null = null;
@@ -19,14 +21,8 @@ export class RelayLampView {
   private sight: Uint8Array[] = [];
   private readonly lit = new THREE.Color();
 
-  /** Call when the level loads. */
   build(world: World): void {
-    for (const { beam } of this.beams) beam.dispose();
-    if (this.tiles) disposeInstanced(this.tiles);
-    this.group.clear();
-    this.beams = [];
-    this.tiles = null;
-    this.sight = [];
+    this.dispose();
     const lamps = world.lamps.filter((l) => l.source.kind === 'relay');
     if (lamps.length === 0) return;
 
@@ -41,12 +37,21 @@ export class RelayLampView {
     // A touch above the Keeper's lit discs, so where both beams fall both show.
     this.tiles = litTileMesh(world.terrain, 0.02);
     this.group.add(this.tiles);
-    this.setVisibility(world);
+    this.refresh(world, true);
   }
 
-  /** Call when objects change (shadows move). */
-  setVisibility(world: World): void {
-    this.sight = this.beams.map(({ lamp }) => lampVisibleTiles(world, lamp));
+  /** Shadows move when what can be seen changes. */
+  refresh(world: World, sight: boolean): void {
+    if (sight) this.sight = this.beams.map(({ lamp }) => lampVisibleTiles(world, lamp));
+  }
+
+  dispose(): void {
+    for (const { beam } of this.beams) beam.dispose();
+    if (this.tiles) disposeInstanced(this.tiles);
+    this.group.clear();
+    this.beams = [];
+    this.tiles = null;
+    this.sight = [];
   }
 
   /** Call every frame. */

@@ -2,10 +2,10 @@
  * Plans a level with the bot off the main thread (about half a second to a second), so the
  * level maker stays responsive. In: { id, code, options, dials }. Out: { id, won, climbs }.
  */
-import { solveFrom } from '../scripts/solver';
-import type { Dials } from './core/levelCode';
-import { buildWorld } from './core/levels';
-import type { WorldOptions } from './core/world';
+import { solveFrom } from '../../scripts/solver';
+import type { Dials } from '../core/levelCode';
+import { buildWorld } from '../core/levels';
+import type { WorldOptions } from '../core/world';
 
 export interface DifficultyRequest {
   id: number;

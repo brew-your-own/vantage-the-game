@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { World } from '../core/world';
+import type { WorldView } from './view';
 
 /** Seconds a mote of harvested energy takes to fly into the Wisp. */
 export const MOTE_FLIGHT = 0.6;
@@ -47,7 +49,8 @@ const MAX_LIFE = 4;
  * harvested object into the Wisp, a streak of light along a transfer, a Relay's core
  * imploding, and a burst of light from the summit when the level is won.
  */
-export class ActionFx {
+export class ActionFx implements WorldView {
+  readonly name = 'fx';
   readonly group = new THREE.Group();
   private particles: Particle[] = [];
   /** Seconds of effects time; every effect measures its age from this one clock. */
@@ -181,7 +184,7 @@ export class ActionFx {
   }
 
   /** Call every frame. */
-  update(dt: number): void {
+  update(_world: World, _time: number, dt: number): void {
     this.now += dt;
     this.particles = this.particles.filter((p) => {
       p.ttl -= dt;
@@ -192,8 +195,12 @@ export class ActionFx {
     });
   }
 
-  /** Drops everything in flight (a new level). */
-  clear(): void {
+  /** A new world: drops everything in flight. */
+  build(): void {
+    this.dispose();
+  }
+
+  dispose(): void {
     for (const p of this.particles) {
       this.group.remove(p.sprite);
       p.sprite.material.dispose();

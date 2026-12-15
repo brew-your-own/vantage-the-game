@@ -3,6 +3,7 @@ import { access, wobble } from './access';
 import { RELAY_HEIGHT } from '../core/constants';
 import { cellTop } from '../core/surface';
 import type { World } from '../core/world';
+import type { WorldView } from './view';
 import { MOSAIC_GOLD, mosaicPrism, trim } from './mosaic';
 
 const CAP = trim(MOSAIC_GOLD);
@@ -10,16 +11,18 @@ const LIVE = new THREE.MeshBasicMaterial({ color: 0xffd36a });
 const DEAD = new THREE.MeshLambertMaterial({ color: 0x3a3a44, flatShading: true });
 
 /** Relays: stained-glass obelisks with a glowing core that dies when drained. */
-export class RelayView {
+export class RelayView implements WorldView {
+  readonly name = 'relays';
   readonly group = new THREE.Group();
   private cores: { core: THREE.Mesh; drained: boolean }[] = [];
 
-  rebuild(world: World): void {
-    this.group.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.geometry.dispose();
-    });
-    this.group.clear();
-    this.cores = [];
+  build(world: World): void {
+    this.refresh(world);
+  }
+
+  /** Rebuilds every Relay (there are few): a drained one changes its core. */
+  refresh(world: World): void {
+    this.dispose();
     for (const relay of world.relays) {
       const top = cellTop(world.terrain, relay.cell);
       const g = new THREE.Group();
@@ -37,11 +40,20 @@ export class RelayView {
     }
   }
 
-  animate(time: number): void {
+  update(_world: World, time: number): void {
     for (const { core, drained } of this.cores) {
       core.rotation.y = drained || access.reducedMotion ? 0 : time * 1.5;
       const s = drained ? 0.8 : 1 + wobble(0.15 * Math.sin(time * 4));
       core.scale.setScalar(s);
     }
+  }
+
+  /** The shared materials stay; each Relay's geometry goes. */
+  dispose(): void {
+    this.group.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
+    });
+    this.group.clear();
+    this.cores = [];
   }
 }

@@ -4,7 +4,7 @@ import { CAMPAIGN, TUTORIAL, TUTORIAL_OPTIONS } from '../src/core/levels';
 import { DEFAULT_TERRAIN, generateTerrain } from '../src/core/terrain';
 import { createWorld } from '../src/core/world';
 import { step as simStep } from '../src/core/sim';
-import { MOTH_STEP, STEPS, type TutorialSignal, advance, tutorialHatchScale } from '../src/tutorial';
+import { MOTH_STEP, STEPS, type TutorialSignal, advance, tutorialHatchScale } from '../src/game/tutorial';
 import { MAX_CLIMBS, applyStep, tutorialRoute } from '../scripts/tutorialRoute';
 
 const SLOW = 30_000;

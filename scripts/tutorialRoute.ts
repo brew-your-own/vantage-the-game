@@ -13,7 +13,7 @@ import { cellTop } from '../src/core/surface';
 import { DEFAULT_TERRAIN, generateTerrain } from '../src/core/terrain';
 import { castRay, visibleCells } from '../src/core/visibility';
 import { type World, type WorldOptions, createWorld, isStructure, playerEye, topOf } from '../src/core/world';
-import { hatchTutorialMoth } from '../src/tutorial';
+import { hatchTutorialMoth } from '../src/game/tutorial';
 
 /** Shards in each tower the tutorial asks for. */
 export const TOWER_SHARDS = 2;

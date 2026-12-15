@@ -4,6 +4,7 @@ import { lampPoint } from '../core/keeper';
 import { Rng } from '../core/rng';
 import { cellTop } from '../core/surface';
 import { type World, keeperLamp } from '../core/world';
+import type { WorldView } from './view';
 import { access } from './access';
 
 /** Points along each arc. */
@@ -51,7 +52,8 @@ interface Arc {
  * Keeper's lamp, with pulses of light running along it to the Keeper. Draining a Relay snaps
  * its arc: it flares, breaks in the middle and pulls back to both ends.
  */
-export class RelayArcs {
+export class RelayArcs implements WorldView {
+  readonly name = 'relay arcs';
   readonly group = new THREE.Group();
   private arcs: Arc[] = [];
   private readonly rng = new Rng(0xa2c5);

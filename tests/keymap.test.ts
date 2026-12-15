@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, DEFAULT_KEYS, actionFor, parseKeyMap, rebind } from '../src/input/keymap';
-import { migrateKeys } from '../src/settings';
+import { migrateKeys } from '../src/storage/settings';
 
 describe('key remapping', () => {
   it('defaults give every action its own key', () => {

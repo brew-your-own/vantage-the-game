@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { keeperSightTiles, lampVisibleTiles } from '../core/keeper';
+import { keeperSightTiles } from '../core/keeper';
 import { type LevelSpec, buildWorld } from '../core/levels';
 import { type World, lampParams, playerEye } from '../core/world';
 import { EntityView, applyMossTint } from './entityMeshes';
@@ -13,6 +13,7 @@ import { RelayView } from './relayView';
 import { GameScene } from './scene';
 import { buildTerrainGeometry } from './terrainMesh';
 import { createTerrainMaterial } from './terrainShading';
+import { WorldViews } from './view';
 
 /**
  * A level in 3D inside the level maker, to look at without playing it: orbit freely (drag to
@@ -26,11 +27,8 @@ export class LevelViewer {
   private world: World | null = null;
   private terrain: THREE.Mesh | null = null;
   private readonly material = createTerrainMaterial();
-  private readonly arcs = new RelayArcs();
-  private readonly keeper = new KeeperView();
-  private readonly relayLamps = new RelayLampView();
-  private readonly relays = new RelayView();
-  private readonly entities = new EntityView();
+  /** The level's objects, without the Moths and effects (nothing moves but the beams). */
+  private readonly views = new WorldViews([new KeeperView(), new EntityView(), new RelayView(), new RelayLampView(), new RelayArcs()]);
   private readonly marker = createWispMarker();
   private readonly sight = new VisibilityOverlay(0xff3020, 0.45);
   private frame = 0;
@@ -55,13 +53,8 @@ export class LevelViewer {
     view.scene.add(this.terrain);
     const bounds = this.terrain.geometry.boundingSphere!;
     view.setIsland(bounds.center, bounds.radius);
-    this.keeper.build(world, view.scene);
-    this.keeper.setLampVisibility(lampVisibleTiles(world));
-    this.relayLamps.build(world);
-    this.relays.rebuild(world);
-    this.arcs.build(world);
+    this.views.build(world);
     view.dressing.setTerrain(world.terrain);
-    this.entities.rebuild(world);
     const eye = playerEye(world);
     this.marker.position.set(eye.x, eye.y, eye.z);
     this.sight.update(world.terrain, keeperSightTiles(world));
@@ -82,7 +75,7 @@ export class LevelViewer {
 
   private createScene(): void {
     const view = new GameScene(this.stage);
-    view.scene.add(this.relays.group, this.entities.group, this.keeper.group, this.relayLamps.group, this.arcs.group, this.marker, this.sight.mesh);
+    view.scene.add(...this.views.groups, this.marker, this.sight.mesh);
     this.sight.mesh.visible = false;
     this.orbit = new OrbitControls(view.camera, view.renderer.domElement);
     this.orbit.enableDamping = true;
@@ -106,11 +99,7 @@ export class LevelViewer {
     const w = this.world!;
     for (const lamp of w.lamps) lamp.yaw += lampParams(w, lamp).speed * dt;
     const t = now / 1000;
-    this.keeper.update(w, t);
-    this.relayLamps.update(w, t);
-    this.arcs.update(w, t);
-    this.relays.animate(t);
-    this.entities.animate(t);
+    this.views.update(w, t, dt);
     this.orbit!.update();
     this.view!.render();
     this.frame = requestAnimationFrame(this.loop);

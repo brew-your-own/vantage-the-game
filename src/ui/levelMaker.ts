@@ -1,7 +1,7 @@
-import { rateDifficulty } from './core/difficulty';
-import { MIN_HIDDEN, hiddenTiles, isFairWorld, randomFairCode } from './core/fair';
-import { keeperSightTiles, playerInLampSight } from './core/keeper';
-import { type DialKey, type Dials, type LevelCode, dialInfo, hillDial, parseLevelCode, reliefDial, rolledPalette, terrainFor } from './core/levelCode';
+import { rateDifficulty } from '../core/difficulty';
+import { MIN_HIDDEN, hiddenTiles, isFairWorld, randomFairCode } from '../core/fair';
+import { keeperSightTiles, playerInLampSight } from '../core/keeper';
+import { type DialKey, type Dials, type LevelCode, dialInfo, hillDial, parseLevelCode, reliefDial, rolledPalette, terrainFor } from '../core/levelCode';
 import {
   FREE_TIER,
   LEVELS_PER_TIER,
@@ -16,15 +16,15 @@ import {
   specFromCode,
   tierOf,
   tierOfSpec,
-} from './core/levels';
-import { DEFAULT_TERRAIN } from './core/terrain';
-import { type World, totalEnergy } from './core/world';
+} from '../core/levels';
+import { DEFAULT_TERRAIN } from '../core/terrain';
+import { type World, totalEnergy } from '../core/world';
 import type { DifficultyReply, DifficultyRequest } from './difficultyWorker';
-import { tierLabel, tierSummary } from './ui/tiers';
-import { bestStars, unlocked } from './progress';
-import { drawLevelMap } from './render/levelMap';
-import type { LevelViewer } from './render/levelViewer';
-import { PALETTES, paletteFor } from './render/palettes';
+import { tierLabel, tierSummary } from './tiers';
+import { bestStars, unlocked } from '../storage/progress';
+import { drawLevelMap } from '../render/levelMap';
+import type { LevelViewer } from '../render/levelViewer';
+import { PALETTES, paletteFor } from '../render/palettes';
 
 /** Size of the map from above, in CSS pixels. */
 const MAP_PX = 260;
@@ -345,7 +345,7 @@ export class LevelMaker {
     this.estimateTimer = window.setTimeout(() => this.estimate(spec, tier), ESTIMATE_DELAY_MS);
     this.el.querySelector<HTMLElement>('.maker-stage .hint')!.style.display = 'none';
     if (!this.viewer) {
-      const { LevelViewer } = await import('./render/levelViewer');
+      const { LevelViewer } = await import('../render/levelViewer');
       this.viewer = new LevelViewer(this.el.querySelector('#maker-3d')!);
     }
     // The level may have changed, or the maker closed, while the viewer loaded.

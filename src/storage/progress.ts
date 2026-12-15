@@ -1,4 +1,4 @@
-import { CAMPAIGN } from './core/levels';
+import { CAMPAIGN } from '../core/levels';
 
 /** Best stars per level code, kept in this browser only. Storage may be unavailable. */
 const KEY = 'vantage.progress.v1';

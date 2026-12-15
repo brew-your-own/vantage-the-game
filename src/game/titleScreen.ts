@@ -53,10 +53,10 @@ export class TitleScreen {
     this.view.haze = !on;
     this.view.heat = 0;
     document.body.classList.toggle('title', on);
-    this.keeperView.group.scale.setScalar(on ? TITLE_KEEPER_SCALE : 1);
+    this.keeperView.body.scale.setScalar(on ? TITLE_KEEPER_SCALE : 1);
     this.intro?.dispose();
     this.intro = null;
-    this.keeperView.group.visible = true;
+    this.keeperView.body.visible = true;
     this.keeperView.beamFade = 1;
     document.body.classList.remove('intro');
   }

@@ -5,7 +5,7 @@ import { step } from '../src/core/sim';
 import type { World } from '../src/core/world';
 import { EventBus } from '../src/game/events';
 import { RunRecorder } from '../src/game/runRecorder';
-import type { Run } from '../src/playLog';
+import type { Run } from '../src/storage/playLog';
 import { arena, at } from './helpers/worlds';
 
 function recorded(world: World) {

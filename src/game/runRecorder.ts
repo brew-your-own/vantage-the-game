@@ -2,7 +2,7 @@ import type { ActionResult, Intent } from '../core/actions';
 import { type LevelSpec, levelCodeOf, starsFor, tierOfSpec } from '../core/levels';
 import type { LossCause } from '../core/sim';
 import type { World } from '../core/world';
-import { type Outcome, type Run, logRun, noActions } from '../playLog';
+import { type Outcome, type Run, logRun, noActions } from '../storage/playLog';
 import type { Handlers } from './events';
 
 /** What was tried, for the refusal counts: harvest, shard, husk, seed, feed, transfer or scatter. */

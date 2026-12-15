@@ -1,11 +1,11 @@
-import { hiddenTiles, isFairWorld } from './core/fair';
-import { keeperSightTiles, playerInLampSight } from './core/keeper';
-import { CAMPAIGN, LEVELS_PER_TIER, type LevelSpec, TIERS, buildWorld, campaignIndex, specAt, tierOf } from './core/levels';
-import type { World } from './core/world';
-import { bestStars, unlocked } from './progress';
-import { drawLevelMap } from './render/levelMap';
-import { paletteFor } from './render/palettes';
-import { ROMAN, tierLabel, tierSummary } from './ui/tiers';
+import { hiddenTiles, isFairWorld } from '../core/fair';
+import { keeperSightTiles, playerInLampSight } from '../core/keeper';
+import { CAMPAIGN, LEVELS_PER_TIER, type LevelSpec, TIERS, buildWorld, campaignIndex, specAt, tierOf } from '../core/levels';
+import type { World } from '../core/world';
+import { bestStars, unlocked } from '../storage/progress';
+import { drawLevelMap } from '../render/levelMap';
+import { paletteFor } from '../render/palettes';
+import { ROMAN, tierLabel, tierSummary } from './tiers';
 
 const MAP_PX = 132;
 /** Codes per page in the explorer. */

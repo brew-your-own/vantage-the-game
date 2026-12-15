@@ -1,8 +1,8 @@
-import { type ActionEvent, occludersOf } from './core/actions';
-import { hexDistance } from './core/hex';
-import { canSeeCell } from './core/visibility';
-import { type World, keeperDark, playerEye, spawnMoth, topOf } from './core/world';
-import type { GameAction } from './input/keymap';
+import { type ActionEvent, occludersOf } from '../core/actions';
+import { hexDistance } from '../core/hex';
+import { canSeeCell } from '../core/visibility';
+import { type World, keeperDark, playerEye, spawnMoth, topOf } from '../core/world';
+import type { GameAction } from '../input/keymap';
 
 /** Things the tutorial listens for: rule events, plus looking around and the sight overlay. */
 export type TutorialSignal = ActionEvent | { type: 'looked' } | { type: 'keeperSight' };

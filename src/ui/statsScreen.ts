@@ -1,7 +1,7 @@
-import { CAMPAIGN } from './core/levels';
-import { type LevelStats, type Run, allRuns, exportData, importLog, starsInFile, summarize } from './playLog';
-import { allBest, mergeBest, totalStars } from './progress';
-import { VERSION } from './version';
+import { CAMPAIGN } from '../core/levels';
+import { type LevelStats, type Run, allRuns, exportData, importLog, starsInFile, summarize } from '../storage/playLog';
+import { allBest, mergeBest, totalStars } from '../storage/progress';
+import { VERSION } from '../version';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 /** Recent attempts listed under the table. */

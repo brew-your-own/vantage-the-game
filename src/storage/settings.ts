@@ -1,4 +1,4 @@
-import { type KeyMap, parseKeyMap } from './input/keymap';
+import { type KeyMap, parseKeyMap } from '../input/keymap';
 
 /** Player settings, kept in this browser. Storage may be unavailable: defaults then apply. */
 const KEY = 'vantage.settings.v1';

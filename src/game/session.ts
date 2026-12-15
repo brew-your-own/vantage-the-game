@@ -13,6 +13,7 @@ import {
 import { isFairWorld } from '../core/fair';
 import type { World } from '../core/world';
 import { tierLabel, tierSummary } from '../ui/tiers';
+import { STEPS, type TutorialSignal, advance, enterStep } from './tutorial';
 
 /**
  * The level being played, from loading it to leaving it. A new level is a new session:
@@ -50,6 +51,45 @@ export function startSession(code: number, asTutorial = false, played?: LevelSpe
     lookTravel: 0,
     lastYaw: 0,
   };
+}
+
+/** How far the view must turn on the tutorial's first step (radians). */
+const LOOK_AROUND = 1.5;
+
+/**
+ * Moves the tutorial on after `signal` (or after a change in the world), setting the world up
+ * for the new step. True if the step changed.
+ */
+export function stepTutorial(s: Session, signal?: TutorialSignal): boolean {
+  if (!s.tutorial) return false;
+  const next = advance(s.tutorialStep, s.world, signal);
+  if (next === s.tutorialStep) return false;
+  s.tutorialStep = next;
+  enterStep(s.world, next);
+  return true;
+}
+
+/** The tutorial's first step is looking around: counts how far the view turns. True once it has. */
+export function trackLook(s: Session, yaw: number): boolean {
+  if (!s.tutorial || s.tutorialStep !== 0) return false;
+  s.lookTravel += Math.abs(yaw - s.lastYaw);
+  s.lastYaw = yaw;
+  return s.lookTravel > LOOK_AROUND;
+}
+
+/**
+ * On the Moth step a Moth hatches in view as the step starts (`entering`; others may be out
+ * of sight), and again whenever none is left to swat.
+ */
+export function wantsTutorialMoth(s: Session, entering: boolean): boolean {
+  if (!s.tutorial || !STEPS[s.tutorialStep]?.needsMoth) return false;
+  return entering || s.world.moths.length === 0;
+}
+
+/** The tutorial step to show, or null when there is none (not the tutorial, or finished). */
+export function tutorialPanelStep(s: Session | null): number | null {
+  if (!s?.tutorial || s.world.status !== 'playing' || s.tutorialStep >= STEPS.length) return null;
+  return s.tutorialStep;
 }
 
 /** What the HUD calls the level. */

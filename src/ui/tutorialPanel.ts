@@ -1,0 +1,9 @@
+import { type KeyName, STEPS } from '../game/tutorial';
+
+/** Shows tutorial step `step` in `el` (its number, title and text, with the player's keys), or hides it for null. */
+export function renderTutorialPanel(el: HTMLElement, step: number | null, key: KeyName): void {
+  el.style.display = step === null ? 'none' : 'block';
+  if (step === null) return;
+  const s = STEPS[step];
+  el.innerHTML = `<span class="step">tutorial ${step + 1}/${STEPS.length}</span><b>${s.title}</b><br>` + s.text(key);
+}

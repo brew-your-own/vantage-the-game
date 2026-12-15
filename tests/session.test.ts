@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, LEVELS_PER_TIER, TIERS, TUTORIAL, energyStarFor, levelCodeOf, specFor } from '../src/core/levels';
-import { nextLevelCode, sessionLabel, sessionUrl, startNotices, startSession, titleUrl } from '../src/game/session';
+import {
+  nextLevelCode,
+  sessionLabel,
+  sessionUrl,
+  startNotices,
+  startSession,
+  stepTutorial,
+  titleUrl,
+  trackLook,
+  tutorialPanelStep,
+  wantsTutorialMoth,
+} from '../src/game/session';
+import { MOTH_STEP } from '../src/game/tutorial';
+import { spawnMoth } from '../src/core/world';
 
 const random = () => 777;
 
@@ -96,5 +109,48 @@ describe('the page address', () => {
   it('the title: no level at all', () => {
     const url = new URL(titleUrl('https://example.test/vantage/?tutorial&level=12&debug=1'));
     expect([...url.searchParams.keys()]).toEqual(['debug']);
+  });
+});
+
+describe('the tutorial in its session', () => {
+  it('moves on only in the tutorial, and sets the world up for the step', () => {
+    const level = startSession(CAMPAIGN[0].code);
+    expect(stepTutorial(level, { type: 'looked' })).toBe(false);
+    const t = startSession(TUTORIAL.code, true);
+    expect(t.tutorialStep).toBe(0);
+    expect(stepTutorial(t, { type: 'looked' })).toBe(true);
+    expect(t.tutorialStep).toBeGreaterThan(0);
+    // A signal the step isn't waiting for changes nothing.
+    const before = t.tutorialStep;
+    expect(stepTutorial(t, { type: 'looked' })).toBe(false);
+    expect(t.tutorialStep).toBe(before);
+  });
+
+  it('counts the first step done once the view has turned far enough', () => {
+    const t = startSession(TUTORIAL.code, true);
+    expect(trackLook(t, 0.5)).toBe(false);
+    expect(trackLook(t, 1.0)).toBe(false);
+    expect(trackLook(t, 1.6)).toBe(true);
+    expect(trackLook(startSession(CAMPAIGN[0].code), 3)).toBe(false);
+  });
+
+  it('wants a Moth only on the Moth step: on entering it, or when none is left', () => {
+    const t = startSession(TUTORIAL.code, true);
+    expect(wantsTutorialMoth(t, true)).toBe(false);
+    t.tutorialStep = MOTH_STEP;
+    expect(wantsTutorialMoth(t, true)).toBe(true);
+    t.world.moths.length = 0;
+    expect(wantsTutorialMoth(t, false)).toBe(true);
+    spawnMoth(t.world, t.world.player.cell, 1);
+    expect(wantsTutorialMoth(t, false)).toBe(false);
+  });
+
+  it('shows a step only while the tutorial is being played', () => {
+    expect(tutorialPanelStep(null)).toBeNull();
+    expect(tutorialPanelStep(startSession(CAMPAIGN[0].code))).toBeNull();
+    const t = startSession(TUTORIAL.code, true);
+    expect(tutorialPanelStep(t)).toBe(0);
+    t.world.status = 'won';
+    expect(tutorialPanelStep(t)).toBeNull();
   });
 });

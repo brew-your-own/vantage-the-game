@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type ActionResult, type Intent, SCATTER_COST, applyIntent, occludersOf } from './core/actions';
 import { cellTop } from './core/surface';
-import { type BeamReport, beamReport, keeperSightTiles, lampVisibleTiles } from './core/keeper';
+import { type BeamReport, beamReport, keeperSightTiles } from './core/keeper';
 import {
   CAMPAIGN,
   LEVELS_PER_TIER,
@@ -18,43 +18,52 @@ import {
   starsFor,
   tierOf,
 } from './core/levels';
-import { LevelBrowser } from './levelBrowser';
-import { LevelMaker } from './levelMaker';
-import { StatsScreen } from './statsScreen';
+import { LevelBrowser } from './ui/levelBrowser';
+import { LevelMaker } from './ui/levelMaker';
+import { StatsScreen } from './ui/statsScreen';
 import { randomFairCode } from './core/fair';
 import { parseLevelCode } from './core/levelCode';
-import { STEPS, type TutorialSignal, advance, enterStep, hatchTutorialMoth } from './tutorial';
-import { type LossCause, type SimEvent, step } from './core/sim';
-import { castRay, visibleCells } from './core/visibility';
+import { STEPS, type TutorialSignal, hatchTutorialMoth } from './game/tutorial';
+import { aimAt, nearestMoss, pitchToward, yawToward } from './game/aim';
+import { type LossCause, step } from './core/sim';
+import { visibleCells } from './core/visibility';
 import { RELAY_HEIGHT } from './core/constants';
-import { hexDistance } from './core/hex';
 import { tierChanges } from './core/tierChanges';
 import { type World, columnTop, eyeOn, keeperLamp, playerEye } from './core/world';
-import { markTutorialDone, recordStars } from './progress';
+import { markTutorialDone, recordStars } from './storage/progress';
 import { LookControls } from './input/controls';
 import { EntityView, applyMossTint } from './render/entityMeshes';
+import { WorldViews } from './render/view';
 import { MothView, mothTint } from './render/mothView';
 import { ActionFx, MOTE_FLIGHT, MOTE_STAGGER } from './render/actionFx';
 import { KeeperView } from './render/keeperView';
 import { RelayLampView } from './render/lampView';
 import { RelayView } from './render/relayView';
 import { type LevelPalette, paletteFor } from './render/palettes';
-import { WAVE } from './core/titleIntro';
 import { VERSION } from './version';
-import { Sfx } from './audio/sfx';
-import { Music } from './audio/music/music';
+import { GameAudio } from './audio/gameAudio';
 import { type Mood, NEUTRAL_MOOD, moodOf, smoothMood } from './audio/music/mood';
 import { MoodPanel } from './audio/music/moodPanel';
-import { perf } from './perf';
-import { BeamVolume, type HorizonMode } from './render/beamVolume';
-import { KeeperVoice } from './audio/voice';
+import { perf } from './dev/perf';
 import { KeeperSpeech } from './audio/keeperSpeech';
 import { LinesPanel } from './audio/linesPanel';
 import { type GameAction, actionFor, keyLabel } from './input/keymap';
 import { type Command, routeKey } from './input/router';
 import { type Flow, type FlowEvent, START, nextFlow, quiet, simulating } from './game/flow';
-import { type Session, nextLevelCode, sessionLabel, sessionUrl, startNotices, startSession, titleUrl } from './game/session';
-import { loadSettings, saveSettings } from './settings';
+import {
+  type Session,
+  nextLevelCode,
+  sessionLabel,
+  sessionUrl,
+  startNotices,
+  startSession,
+  stepTutorial,
+  titleUrl,
+  trackLook,
+  tutorialPanelStep,
+  wantsTutorialMoth,
+} from './game/session';
+import { loadSettings } from './storage/settings';
 import { TargetHighlight, VisibilityOverlay, createWispMarker } from './render/overlays';
 import { access } from './render/access';
 import { GameScene } from './render/scene';
@@ -70,6 +79,9 @@ import { Hud, type Target, beamHum } from './ui/hud';
 import { Messages } from './ui/messages';
 import { Menu } from './ui/menu';
 import { lostHtml, tutorialDoneHtml, wonHtml } from './ui/endScreens';
+import { Fullscreen } from './ui/fullscreen';
+import { renderTutorialPanel } from './ui/tutorialPanel';
+import { installDevHandle } from './dev/devHandle';
 
 // URL: ?level=<level code> (the old ?seed= is still accepted), or ?tutorial.
 // Internally a level code is the generator seed; players only ever see "level code",
@@ -85,18 +97,12 @@ const flashEl = el('flashfx');
 const view = new GameScene(container);
 const canvas = view.renderer.domElement;
 const settings = loadSettings();
-const sfx = new Sfx();
-sfx.muted = settings.muted;
-const music = new Music();
-music.enabled = settings.music;
-const voice = new KeeperVoice();
-voice.enabled = settings.voice;
-voice.muted = settings.muted;
+const audio = new GameAudio(settings, TITLE_MUSIC);
+const { sfx, music, voice } = audio;
 /** Settings panel to browse and play the Keeper's lines. */
 const linesPanel = new LinesPanel(el('lines'), voice);
 /** Speech needs a user gesture first; until then the Keeper keeps quiet. */
-let audioUnlocked = false;
-const speech = new KeeperSpeech(voice, el('taunt'), () => settings.voice && audioUnlocked && !quiet(flow));
+const speech = new KeeperSpeech(voice, el('taunt'), () => settings.voice && audio.unlocked && !quiet(flow));
 const messages = new Messages(el('message'));
 const hud = new Hud({ hud: el('hud'), energy: el('energy'), relays: el('relays'), beam: el('beam'), lit: el('lit') });
 /** Smoothed mood the music follows. */
@@ -104,22 +110,6 @@ let mood: Mood = NEUTRAL_MOOD;
 /** Dev-only sliders for the music mood (the musicPanel key, B by default). */
 const moodPanel = import.meta.env.DEV ? new MoodPanel((s) => music.stinger(s)) : null;
 
-/** Starts audio on a user gesture; the music joins once the context exists. */
-function unlockAudio(): void {
-  audioUnlocked = true;
-  sfx.unlock();
-  const out = sfx.output;
-  if (out && !music.attached) {
-    music.attach(out.ctx, out.out);
-    music.start(musicSeed);
-  }
-}
-/** The seed of the music playing (the level's code, or the title's). */
-let musicSeed = TITLE_MUSIC;
-function startMusic(seed: number): void {
-  musicSeed = seed;
-  music.start(seed);
-}
 const K = (a: GameAction) => keyLabel(settings.keys[a]);
 
 const look = new LookControls(canvas);
@@ -154,6 +144,8 @@ const relayView = new RelayView();
 const relayLamps = new RelayLampView();
 const relayArcs = new RelayArcs();
 const fx = new ActionFx();
+// Everything that draws the world, in the order it is drawn and updated.
+const views = new WorldViews([keeperView, entities, mothView, relayView, relayLamps, relayArcs, fx], (label, fn) => perf.time(label, fn));
 // A drained Relay's energy reaching the Keeper: the lamp flares and the arc snaps.
 relayArcs.onSnap = () => {
   keeperView.flare();
@@ -165,13 +157,7 @@ view.scene.add(
   overlay.mesh,
   keeperOverlay.mesh,
   marker,
-  entities.group,
-  keeperView.group,
-  mothView.group,
-  relayView.group,
-  relayLamps.group,
-  relayArcs.group,
-  fx.group,
+  ...views.groups,
 );
 
 const title = new TitleScreen(view, keeperView);
@@ -276,7 +262,7 @@ function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
   go({ type: 'level' });
   if (!s.tutorial) recorder.start(s.world, s.spec, s.energyGoal ?? 0, s.campaignIndex);
   mood = NEUTRAL_MOOD;
-  startMusic(code);
+  audio.startMusic(code);
   speech.reset(code);
   refresh();
   speech.say('start', world.time);
@@ -305,7 +291,7 @@ function startTierFlyover(t: number, code: number): void {
   refresh();
   flyover.start(world, t, code, island, view.camera, settings.reducedMotion);
   updateBodyVisibility();
-  startMusic(code);
+  audio.startMusic(code);
 }
 
 /** Ends the flyover, if one is playing, and starts its level. */
@@ -330,10 +316,7 @@ function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number)
   const bounds = terrainMesh.geometry.boundingSphere!;
   island = { center: bounds.center.clone(), radius: bounds.radius };
   view.setIsland(bounds.center, bounds.radius);
-  keeperView.build(world, view.scene);
-  relayLamps.build(world);
-  relayArcs.build(world);
-  fx.clear();
+  views.build(world);
   hud.pendingEnergy = 0;
   view.dressing.setTerrain(world.terrain);
   simClock = 0;
@@ -351,7 +334,7 @@ function showTitle(): void {
   showWorld(w, TITLE_PALETTE, (cell) => (letters.has(cell) ? TITLE_LETTER : null));
   title.open(land, terrainMesh!.geometry);
   mood = NEUTRAL_MOOD;
-  startMusic(TITLE_MUSIC);
+  audio.startMusic(TITLE_MUSIC);
   speech.silence();
   refresh();
   title.draw();
@@ -359,58 +342,30 @@ function showTitle(): void {
   go({ type: 'title' });
 }
 
+/** The tutorial starts the Wisp looking at moss it can harvest. */
 function faceNearestMoss(): void {
-  const { grid } = world.terrain;
-  const here = grid.cells[world.player.cell];
-  let best = -1;
-  let bestD = Infinity;
-  world.stacks.forEach((stack, i) => {
-    if (visible[i] !== 1 || stack.length !== 1 || stack[0].kind !== 'moss') return;
-    const d = hexDistance(grid.cells[i], here);
-    // Not right next to us: up close a tile shows mostly its side.
-    if (d >= 2 && d < bestD) {
-      bestD = d;
-      best = i;
-    }
-  });
+  const best = nearestMoss(world, visible);
   if (best < 0) return;
-  faceToward(best);
-  const eye = playerEye(world);
-  const t = cellTop(world.terrain, best);
-  look.pitch = Math.atan2(t.y - eye.y, Math.hypot(t.x - eye.x, t.z - eye.z));
+  look.yaw = yawToward(world, best);
+  look.pitch = pitchToward(world, best);
 }
 
 /** Moves the tutorial on after a signal (or a world change), and redraws its panel. */
 function tutorialSignal(signal?: TutorialSignal): void {
   const s = session;
-  if (!s?.tutorial) return;
-  const next = advance(s.tutorialStep, world, signal);
-  if (next === s.tutorialStep) return;
-  s.tutorialStep = next;
-  enterStep(world, next);
-  if (next < STEPS.length) sfx.play('click');
+  if (!s || !stepTutorial(s, signal)) return;
+  if (s.tutorialStep < STEPS.length) sfx.play('click');
   ensureTutorialMoth(true);
   renderTutorial();
 }
 
-/**
- * On the Moth step, a Moth hatches in view as the step starts (others may be out of
- * sight), and again whenever none is left to swat.
- */
+/** Hatches the tutorial's Moth when its step wants one. */
 function ensureTutorialMoth(entering = false): void {
-  if (!session?.tutorial || !STEPS[session.tutorialStep]?.needsMoth) return;
-  if (!entering && world.moths.length > 0) return;
-  if (hatchTutorialMoth(world) >= 0) refresh(false);
+  if (session && wantsTutorialMoth(session, entering) && hatchTutorialMoth(world) >= 0) refresh(false);
 }
 
 function renderTutorial(): void {
-  const s = session;
-  const show = !!s?.tutorial && !flow.menu && world.status === 'playing' && s.tutorialStep < STEPS.length;
-  tutorialEl.style.display = show ? 'block' : 'none';
-  if (!s || !show) return;
-  const step = STEPS[s.tutorialStep];
-  tutorialEl.innerHTML =
-    `<span class="step">tutorial ${s.tutorialStep + 1}/${STEPS.length}</span><b>${step.title}</b><br>` + step.text(K);
+  renderTutorialPanel(tutorialEl, flow.menu ? null : tutorialPanelStep(session), K);
 }
 
 /**
@@ -424,15 +379,10 @@ function refresh(sight = true): void {
     perf.time('refresh: sight', () => {
       visible = visibleCells(world.terrain, eye, occludersOf(world), world.player.cell);
       overlay.update(world.terrain, visible);
-      keeperView.setLampVisibility(lampVisibleTiles(world));
-      relayLamps.setVisibility(world);
       updateKeeperOverlay();
     });
   }
-  perf.time('refresh: meshes', () => {
-    entities.rebuild(world);
-    relayView.rebuild(world);
-  });
+  perf.time('refresh: views', () => views.refresh(world, sight));
   marker.position.set(eye.x, eye.y, eye.z);
   updateBodyVisibility();
   hud.energy(world, session?.energyGoal ?? null);
@@ -519,64 +469,19 @@ function act(intent: Intent): ActionResult {
     bus.emit(ev);
     tutorialSignal(ev);
   }
-  if (intent.type === 'transfer') faceToward(from);
+  // After a transfer, turn to look back at the body we came from.
+  if (intent.type === 'transfer') look.yaw = yawToward(world, from);
   // Moving to another body snaps the camera; only lifts in place are eased.
   if (world.player.cell !== from) camY = playerEye(world).y;
   refresh();
   return result;
 }
 
-/** After a transfer, turn to look back at the body we came from. */
-function faceToward(cell: number): void {
-  const eye = playerEye(world);
-  const c = cellTop(world.terrain, cell);
-  look.yaw = Math.atan2(-(c.x - eye.x), -(c.z - eye.z));
-}
-
+/** What the view points at (first person only), highlighted. */
 function updateTarget(): void {
-  if (flow.mode !== 'first-person') {
-    target = null;
-    highlight.hide();
-    return;
-  }
-  const eye = playerEye(world);
-  const dir = look.direction();
-  const hit = castRay(world.terrain, eye, dir, occludersOf(world), world.player.cell);
-  // Moths in the air are targets too: the nearest one along the view ray wins if it is
-  // in front of whatever the ray hits. Its tile is the target (even our own tile).
-  const moth = pickMoth(eye, dir, hit?.distance ?? Infinity);
-  if (moth !== null) {
-    target = { cell: moth, canAct: moth === world.player.cell || visible[moth] === 1 };
-    highlight.show(world.terrain, moth, target.canAct);
-    return;
-  }
-  if (!hit || hit.kind === 'slope' || hit.cell === world.player.cell) {
-    target = null;
-    highlight.hide();
-    return;
-  }
-  target = { cell: hit.cell, canAct: visible[hit.cell] === 1 };
-  highlight.show(world.terrain, hit.cell, target.canAct);
-}
-
-type V3 = { x: number; y: number; z: number };
-
-/** Cell of the nearest Moth within 0.45 of the view ray and closer than `maxDistance`, or null. */
-function pickMoth(eye: V3, dir: V3, maxDistance: number): number | null {
-  let best: number | null = null;
-  let bestT = maxDistance;
-  for (const m of world.moths) {
-    const p = MothView.position(world, m, clock.elapsedTime);
-    const vx = p.x - eye.x, vy = p.y - eye.y, vz = p.z - eye.z;
-    const t = vx * dir.x + vy * dir.y + vz * dir.z;
-    if (t <= 0 || t >= bestT) continue;
-    const d2 = vx * vx + vy * vy + vz * vz - t * t;
-    if (d2 < 0.45 * 0.45) {
-      best = m.cell;
-      bestT = t;
-    }
-  }
-  return best;
+  target = flow.mode === 'first-person' ? aimAt(world, visible, playerEye(world), look.direction(), (m) => MothView.position(world, m, clock.elapsedTime)) : null;
+  if (target) highlight.show(world.terrain, target.cell, target.canAct);
+  else highlight.hide();
 }
 
 /** The scatter hint shows once a visit, the first time a hunting Keeper holds a Wisp that can afford it. */
@@ -682,7 +587,7 @@ const menu = new Menu(el('menu'), {
   toggleMute,
   toggleMusic,
   toggleVoice,
-  toggleFullscreen,
+  toggleFullscreen: () => fullscreen.toggle(),
   applySettings: applyAccess,
   rebound: () => sfx.play('click'),
 });
@@ -721,67 +626,26 @@ const statsScreen = new StatsScreen(
 );
 const levelMaker = new LevelMaker(el('maker'), (s) => loadLevel(s.code, false, s));
 
-/** Fullscreen for the whole page. Browsers allow it only from a click, so it isn't kept between visits. */
-function toggleFullscreen(): void {
-  const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-  done.catch(() => messages.show('fullscreen unavailable'));
+// Esc or the browser can leave fullscreen too: the menu's button follows.
+const fullscreen = new Fullscreen(el('fullscreen') as HTMLButtonElement, () => menu.refresh(), () => messages.show('fullscreen unavailable'));
+
+/** A switch flipped: the menu shows it if open, else a message says it. */
+function switched(message: string): void {
+  if (menu.open) menu.refresh();
+  else messages.show(message);
 }
-
-/** Corner arrows pointing out (enter fullscreen) or in (leave it). */
-const FULLSCREEN_ICON = {
-  enter: '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/>',
-  exit: '<path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/>',
-};
-
-const fullscreenEl = el('fullscreen') as HTMLButtonElement;
-document.body.classList.toggle('no-fullscreen', !document.fullscreenEnabled);
-fullscreenEl.addEventListener('click', () => {
-  toggleFullscreen();
-  fullscreenEl.blur(); // keeps Space and Enter for the game
-});
-
-/** The in-game button's icon and label follow the page's state. */
-function renderFullscreenButton(): void {
-  const on = !!document.fullscreenElement;
-  const label = on ? 'leave fullscreen' : 'fullscreen';
-  fullscreenEl.title = label;
-  fullscreenEl.setAttribute('aria-label', label);
-  fullscreenEl.innerHTML =
-    '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" ' +
-    `stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${on ? FULLSCREEN_ICON.exit : FULLSCREEN_ICON.enter}</svg>`;
-}
-renderFullscreenButton();
-
-// Esc or the browser can leave fullscreen too: keep both buttons in step.
-document.addEventListener('fullscreenchange', () => {
-  renderFullscreenButton();
-  menu.refresh();
-});
 
 function toggleMusic(): void {
-  music.enabled = !music.enabled;
-  settings.music = music.enabled;
-  saveSettings(settings);
-  if (menu.open) menu.refresh();
-  else messages.show(`music ${music.enabled ? 'on' : 'off'}`);
+  switched(`music ${audio.toggleMusic() ? 'on' : 'off'}`);
 }
 
 function toggleVoice(): void {
-  settings.voice = !settings.voice;
-  voice.enabled = settings.voice;
-  if (!settings.voice) speech.silence();
-  saveSettings(settings);
+  if (!audio.toggleVoice()) speech.silence();
   menu.refresh();
 }
 
 function toggleMute(): void {
-  sfx.muted = !sfx.muted;
-  voice.muted = sfx.muted;
-  if (sfx.muted) voice.stop();
-  settings.muted = sfx.muted;
-  saveSettings(settings);
-  if (menu.open) menu.refresh();
-  else messages.show(`sound ${sfx.muted ? 'off' : 'on'}`);
+  switched(`sound ${audio.toggleMute() ? 'off' : 'on'}`);
 }
 
 /** Puts pause on the page (or takes it off). */
@@ -797,7 +661,7 @@ function showPause(): void {
 // Keys: routeKey (src/input/router.ts) decides what a key does from the game's state; this
 // carries it out.
 window.addEventListener('keydown', (e) => {
-  unlockAudio();
+  audio.unlock();
   const command = routeKey({
     key: e.key,
     action: actionFor(settings.keys, e.key),
@@ -887,7 +751,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('pointerdown', () => {
-  unlockAudio();
+  audio.unlock();
   if (flow.screen === 'flyover') return endTierFlyover();
   title.skip();
 });
@@ -946,20 +810,9 @@ function frameParts(dt: number): void {
   const s = session;
   if (s?.tutorial) {
     ensureTutorialMoth();
-    // The tutorial's first step is looking around.
-    if (s.tutorialStep === 0) {
-      s.lookTravel += Math.abs(look.yaw - s.lastYaw);
-      s.lastYaw = look.yaw;
-      if (s.lookTravel > 1.5) tutorialSignal({ type: 'looked' });
-    }
+    if (trackLook(s, look.yaw)) tutorialSignal({ type: 'looked' });
   }
-  perf.time('views: keeper', () => keeperView.update(world, clock.elapsedTime));
-  perf.time('views: entities', () => entities.animate(clock.elapsedTime));
-  perf.time('views: moths', () => mothView.update(world, clock.elapsedTime));
-  perf.time('views: relays', () => relayView.animate(clock.elapsedTime));
-  perf.time('views: relay lamps', () => relayLamps.update(world, clock.elapsedTime));
-  perf.time('views: relay arcs', () => relayArcs.update(world, clock.elapsedTime));
-  perf.time('views: fx', () => fx.update(dt));
+  views.update(world, clock.elapsedTime, dt);
   const cam = view.camera;
   sfx.setListener(cam.position, cam.getWorldDirection(listenDir));
   sfx.setArcs(flow.screen === 'title' || quiet(flow) ? [] : relayArcs.sounds(cam.position));
@@ -986,75 +839,36 @@ function frameParts(dt: number): void {
   perf.time('render', () => view.render());
 }
 
-/**
- * Dev: plays `seconds` of a campaign level idle, frame by frame at a fixed 60 fps (the live
- * loop paused), with energy to spare, and reports where the time went. Deterministic apart
- * from the timings, so runs can be compared before and after a change.
- */
-function bench({ level = 46, seconds = 30, energy = 400 } = {}) {
-  view.renderer.setAnimationLoop(null);
-  loadLevel(CAMPAIGN[level - 1].code);
-  world.player.energy = energy;
-  look.yaw = 0;
-  look.pitch = -0.3;
-  perf.reset();
-  perf.enabled = true;
-  for (let f = 0; f < seconds * 60; f++) frame(1 / 60);
-  perf.count('entity objects at end', entities.group.children.length);
-  perf.enabled = false;
-  const report = perf.report();
-  view.renderer.setAnimationLoop(loop);
-  return { level, seconds, status: world.status, moths: world.moths.length, ...report };
-}
-
-// Dev-only handle for automated checks in the browser console.
+// Dev-only handle for automated checks in the browser console (src/dev/devHandle.ts).
 if (import.meta.env.DEV) {
-  (window as unknown as Record<string, unknown>).__vantage = {
+  installDevHandle({
     look,
     view,
     orbit,
+    audio,
+    settings,
+    title,
+    fx,
+    keeperView,
+    recorder,
     world: () => world,
     target: () => target,
-    screen: () => flow.screen,
     flow: () => flow,
     session: () => session,
+    visible: () => visible,
+    mood: () => mood,
+    entityCount: () => entities.group.children.length,
     act,
     loadLevel,
-    spec: () => session?.spec,
-    run: () => recorder.current,
-    sfx,
-    music,
-    voice,
-    taunt: (trigger: Parameters<KeeperSpeech['say']>[0]) => speech.say(trigger, world.time),
-    tutorial: () => ({ active: !!session?.tutorial, step: session?.tutorialStep ?? 0 }),
-    titleCam: title.cam,
-    titleWave: WAVE,
-    titleIntro: (t?: number, freeze = false) => title.devIntro(t, freeze),
     showTitle,
     showWin,
-    flyover: (t: number) => startTierFlyover(t, CAMPAIGN[t * LEVELS_PER_TIER].code),
-    mood: () => mood,
-    settings,
+    startTierFlyover,
     refresh,
-    step: (seconds: number) => {
-      const events: SimEvent[] = [];
-      for (let t = 0; t < seconds; t += SIM_DT) events.push(...step(world, SIM_DT));
-      refresh(false);
-      return events;
-    },
-    visibleCount: () => visible.reduce((a, v) => a + v, 0),
-    visible: () => visible,
-    fx,
     energyIn,
     flashScreen,
-    keeperView,
-    perf,
-    bench,
-    /** Shadows in the beams: 'cached' (the game) or 'exact' (sampled every frame, as before). */
-    beamShadows: (mode?: HorizonMode) => (mode ? (BeamVolume.mode = mode) : BeamVolume.mode),
-    /** Stops (or restarts) the live loop, to draw chosen frames with `drawFrame`. */
-    liveLoop: (on: boolean) => view.renderer.setAnimationLoop(on ? loop : null),
-    /** Draws one frame, `dt` seconds on (0: the scene as it stands, time stopped). */
-    drawFrame: (dt = 0) => frame(dt),
-  };
+    say: (...args) => speech.say(...args),
+    frame,
+    loop,
+    simDt: SIM_DT,
+  });
 }

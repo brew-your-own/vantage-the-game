@@ -269,23 +269,37 @@ GPU time is measured with WebGL timer queries (`EXT_disjoint_timer_query_webgl2`
 
 ## Architecture
 
-- [ ] **A8. A common lifecycle for the render views.**
-  Each view names its methods differently (`build`, `rebuild`, `update`, `animate`,
-  `setVisibility`, `dispose`); `frameParts` calls seven of them one by one, and each frees
-  its resources its own way, which is where B5 hides.
-  *Proposal:* `build(world)` for a new level, `update(world, time)` every frame,
-  `dispose()` to free everything, and `main.ts` going through a list of views.
+- [x] **A8. A common lifecycle for the render views.**
+  Each view named its methods differently (`build`, `rebuild`, `update`, `animate`,
+  `setVisibility`, `dispose`); `frameParts` called seven of them one by one, and each freed
+  its resources its own way, which is where B5 hid.
+  *Done:* every world view implements `WorldView` (`src/render/view.ts`): `build(world)` for
+  a new world, `refresh?(world, sight)` after a change, `update(world, time, dt)` every
+  frame, `dispose()`. `WorldViews` goes through them in order, timing each for `perf`;
+  `main.ts` and the level maker's preview both use it. The Keeper's lit tiles moved into
+  its own group (the title now scales `body`, the tower alone). Tests in
+  `tests/viewDisposal.test.ts` run every view through the lifecycle, and check a new level
+  leaves only its own objects (that test fails if a view's `build` forgets to clear).
 
-- [ ] **A9. Move the rest of the logic out of `main.ts` (1,060 lines).**
-  Candidates: camera and targeting (`updateTarget`, `pickMoth`, `faceToward`,
-  `faceNearestMoss`, `motesTarget`, about 110 lines), the tutorial glue (`tutorialSignal`,
-  `ensureTutorialMoth`, `renderTutorial`), the fullscreen, mute, music and voice toggles,
-  and the dev handle (about 80 lines).
+- [x] **A9. Move the rest of the logic out of `main.ts`.**
+  *Done:* 1,043 → 874 lines, 12 top-level `let`s.
+  - Aiming (`src/game/aim.ts`): `aimAt`, `pickMoth`, `nearestMoss`, `yawToward`,
+    `pitchToward`, plain functions of the world, tested in `tests/aim.test.ts`.
+  - The tutorial's progress in the session (`stepTutorial`, `trackLook`,
+    `wantsTutorialMoth`, `tutorialPanelStep` in `src/game/session.ts`, tested), and its
+    panel in `src/ui/tutorialPanel.ts`.
+  - Sound (`src/audio/gameAudio.ts`): effects, music and voice set up from the settings,
+    unlocking on the first gesture, and the switches that save them.
+  - Fullscreen (`src/ui/fullscreen.ts`): the button and the toggle.
+  - The dev handle and the bench (`src/dev/devHandle.ts`), kept out of production builds.
+  What stays is wiring: creating the parts, `loadLevel`, `act`, `simulate`, `go`, the key
+  handler and the frame.
 
-- [ ] **A10. Finish the folder layout.**
-  `levelMaker.ts` (418 lines), `levelBrowser.ts` and `statsScreen.ts` still sit at the top
-  of `src/` beside `src/ui/`, and so do the storage modules (`playLog`, `progress`,
-  `settings`).
+- [x] **A10. Finish the folder layout.**
+  *Done:* nothing but `main.ts` and `version.ts` at the top of `src/`. Panels into
+  `src/ui/` (`levelMaker`, `levelBrowser`, `statsScreen`, `difficultyWorker`); storage into
+  `src/storage/` (`playLog`, `progress`, `settings`); `tutorial` into `src/game/`; `perf`
+  into `src/dev/`. Imports rewritten by script; the moves are kept as renames in git.
 
 ## Code quality
 
@@ -314,6 +328,5 @@ GPU time is measured with WebGL timer queries (`EXT_disjoint_timer_query_webgl2`
 
 1. B5: done.
 2. P4: turn off the canvas's antialias and measure, then consider a resolution scale.
-3. A8: a common view lifecycle, which also makes leaks like B5 harder to write.
-4. A9 and A10: move code out of `main.ts`, and the panels into `src/ui/`.
-5. Q1, then Q2.
+3. A8, A9, A10: done.
+4. Q1, then Q2.

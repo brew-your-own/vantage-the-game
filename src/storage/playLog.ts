@@ -1,6 +1,6 @@
-import { CAMPAIGN, LEVELS_PER_TIER, PAR, TIERS } from './core/levels';
-import { BEAM, ECOLOGY, SEARCH } from './core/constants';
-import { ENERGY } from './core/world';
+import { CAMPAIGN, LEVELS_PER_TIER, PAR, TIERS } from '../core/levels';
+import { BEAM, ECOLOGY, SEARCH } from '../core/constants';
+import { ENERGY } from '../core/world';
 
 /**
  * Every attempt at a level, kept in this browser: how it ended, how long it took, where the

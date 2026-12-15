@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { KEEPER_HEIGHT, PLINTH_HEIGHT } from '../core/constants';
-import { tileLit } from '../core/keeper';
+import { lampVisibleTiles, tileLit } from '../core/keeper';
 import { cellTop } from '../core/surface';
 import { type World, beamParams, keeperDark, keeperLamp } from '../core/world';
 import { access, wobble } from './access';
 import { BEAM_HALF_ANGLE, BeamVolume } from './beamVolume';
 import { DARK, disposeInstanced, litTileMesh } from './litTiles';
+import type { WorldView } from './view';
 import { MOSAIC_GOLD, MOSAIC_HOOD, MOSAIC_TONES, mosaicPrism, trim } from './mosaic';
 
 const BEAM_LENGTH = 34;
@@ -21,8 +22,12 @@ const DEBRIS_TIME = 2.6;
 const BEAM_NEAR = new THREE.Color(0.3, 0.24, 0.1);
 
 /** The Keeper's tower, its rotating lamp, the visible beam and the lit-tile overlay. */
-export class KeeperView {
+export class KeeperView implements WorldView {
+  readonly name = 'keeper';
+  /** The tower and the lit tiles. */
   readonly group = new THREE.Group();
+  /** The tower alone, standing on the Keeper's tile (the title scales and hides it). */
+  readonly body = new THREE.Group();
   private readonly head = new THREE.Group();
   private readonly beam: BeamVolume;
   /** Everything of the burning Keeper; hidden once it goes dark, leaving the plinth. */
@@ -67,7 +72,8 @@ export class KeeperView {
     this.tower.add(tower, gallery, this.head, this.beam.mesh);
     this.plinth = mosaicPrism(0.62, 0.7, PLINTH_HEIGHT, 6, 1, 1);
     this.plinth.visible = false;
-    this.group.add(this.tower, this.plinth, this.debrisGroup);
+    this.body.add(this.tower, this.plinth, this.debrisGroup);
+    this.group.add(this.body);
   }
 
   /** A Relay's energy reaching the lamp: it flares, then settles a little dimmer. */
@@ -75,10 +81,9 @@ export class KeeperView {
     this.flareLevel = 1;
   }
 
-  /** Call when the level loads. */
-  build(world: World, scene: THREE.Scene): void {
+  build(world: World): void {
     const top = cellTop(world.terrain, world.keeper.cell);
-    this.group.position.set(top.x, top.y, top.z);
+    this.body.position.set(top.x, top.y, top.z);
     this.clearDebris();
     this.dying = null;
     this.shattered = false;
@@ -86,11 +91,24 @@ export class KeeperView {
     this.wasDark = keeperDark(world);
 
     if (this.tiles) {
-      scene.remove(this.tiles);
+      this.group.remove(this.tiles);
       disposeInstanced(this.tiles);
     }
     this.tiles = litTileMesh(world.terrain, 0.015);
-    scene.add(this.tiles);
+    this.group.add(this.tiles);
+    this.lampVisible = lampVisibleTiles(world);
+  }
+
+  /** Shadows move when what can be seen changes. */
+  refresh(world: World, sight: boolean): void {
+    if (sight) this.lampVisible = lampVisibleTiles(world);
+  }
+
+  dispose(): void {
+    if (this.tiles) disposeInstanced(this.tiles);
+    this.tiles = null;
+    this.clearDebris();
+    this.beam.dispose();
   }
 
   /** Moves a tile's lit disc to height y (the title's tiles rise and fall). */
@@ -102,12 +120,6 @@ export class KeeperView {
     this.tiles.instanceMatrix.needsUpdate = true;
   }
 
-  /** Call when objects change (shadows move). */
-  setLampVisibility(visible: Uint8Array): void {
-    this.lampVisible = visible;
-  }
-
-  /** Call every frame. */
   update(world: World, time: number): void {
     // Three.js rotation.y turns +X toward −Z, while our yaw turns +X toward +Z.
     const dt = Math.min(0.1, Math.max(0, time - this.lastTime));

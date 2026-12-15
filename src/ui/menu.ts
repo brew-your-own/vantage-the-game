@@ -1,8 +1,8 @@
 import { CAMPAIGN, LEVELS_PER_TIER, TIERS, tierOf } from '../core/levels';
 import { ACTIONS, ACTION_LABELS, DEFAULT_KEYS, type GameAction, keyLabel, rebind } from '../input/keymap';
 import { tierLabel, tierSummary } from './tiers';
-import { bestStars, totalStars, tutorialDone, unlocked } from '../progress';
-import { TEXT_SIZES, type Settings, saveSettings } from '../settings';
+import { bestStars, totalStars, tutorialDone, unlocked } from '../storage/progress';
+import { TEXT_SIZES, type Settings, saveSettings } from '../storage/settings';
 import { REPO_URL, VERSION, versionUrl } from '../version';
 import { VOICE_CREDIT, anyRecording } from '../audio/voice';
 

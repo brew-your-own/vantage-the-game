@@ -138,10 +138,10 @@ export class TitleIntroView {
     const k = this.keeper;
     // The Keeper flickers into being, stretching up out of its own light.
     const flicker = f > 0 && f < 0.6 && Math.sin(t * 90) + Math.sin(t * 57) > 1.2 * (1 - f);
-    k.group.visible = f > 0 && !flicker;
+    k.body.visible = f > 0 && !flicker;
     const up = f >= 1 ? 1 : 1 + 2.4 * (f - 1) ** 3 + 1.4 * (f - 1) ** 2;
     const wide = 0.35 + 0.65 * (1 - (1 - f) ** 3);
-    k.group.scale.set(this.keeperScale * wide, this.keeperScale * Math.max(0.001, up), this.keeperScale * wide);
+    k.body.scale.set(this.keeperScale * wide, this.keeperScale * Math.max(0.001, up), this.keeperScale * wide);
     k.beamFade = Math.min(1, Math.max(0, (t - INTRO.keeperStart - INTRO.keeperForm * 0.6) / 0.8));
 
     // The pillar: snaps on, then thins and fades as the Keeper solidifies.
