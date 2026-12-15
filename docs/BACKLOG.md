@@ -6,10 +6,18 @@ performance and smaller points.
 
 Status: `[ ]` open · `[x]` done.
 
-**Where it stands** (2026-12-15): all 23 items are done. 256 tests pass, `tsc` is clean. Done in these commits: B1–B4 in `9a0361f`;
-A1–A6, S1 and S2 in `0420009`; D1–D4 in `e9bf953`; P1–P2 and the measuring tools in
-`86c6325`; S3 and S4 in `7ca5014`; A7 and S5 in the commit after it ("The level as a Session; the screen as a tested Flow"); P3 in the one
-after that ("Beam shadows from a cached horizon").
+**Where it stands** (2026-12-15): all 23 items are done. 256 tests pass (197 at the review),
+`tsc` is clean. `main.ts` went from 1,672 lines and 47 top-level `let`s to 1,060 lines and 14.
+
+| Items | Commit |
+|---|---|
+| B1–B4 | `9a0361f` |
+| A1–A6, S1, S2 | `0420009` |
+| D1–D4 | `e9bf953` |
+| P1–P2, and the measuring tools | `86c6325` |
+| S3, S4 | `7ca5014` |
+| A7, S5 | `49509b5` |
+| P3 | `42ce035` |
 
 (Line numbers in the done items are as of the review; the code has moved since.)
 
@@ -206,4 +214,14 @@ is more likely to be the limit than these numbers.
 
 Done: bugs, then events and the run recorder, then the screen state and splitting
 `main.ts`, then the data model, P1–P2 and S3–S4, then A7 and S5, then P3. Nothing is left.
-If frame time matters next, measure the GPU: the CPU is no longer the limit.
+
+## Where to look next
+
+Not items yet, only what the work above showed:
+
+- **GPU time.** After P3 a frame on level 46 takes about 1.5 ms of CPU, and the bench is
+  limited by the GPU on the machine measured. GPU time isn't measured anywhere yet; that is
+  where frame time would go next.
+- **The dev tools added along the way.** `npm run perf` (headless timings), and in dev
+  builds `__vantage.bench`, `__vantage.beamShadows`, `__vantage.liveLoop` and
+  `__vantage.drawFrame` (draw one frozen frame, for still comparisons).
