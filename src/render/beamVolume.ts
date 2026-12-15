@@ -12,6 +12,16 @@ const SLICES = 32;
 const STEPS = 64;
 /** Shadow slopes are stored as bytes over this range. */
 const SLOPE_RANGE = 1;
+/**
+ * The land around a lamp, cached: directions over a full turn, and distances along each
+ * (twice as fine as the beam's steps, so no rise falls between two samples).
+ */
+const BINS = 2048;
+const DEPTH = STEPS * 2;
+const TURN = Math.PI * 2;
+
+/** How a beam's shadow map is worked out: from the cache (the game), or sampled afresh each frame (the reference). */
+export type HorizonMode = 'cached' | 'exact';
 
 /**
  * A lamp's beam drawn as lit air: brightest along its middle and near the lamp, fading out
@@ -20,10 +30,15 @@ const SLOPE_RANGE = 1;
  *
  * The shadow is a picture only: what counts in play is the lit tiles (core/keeper.ts), which
  * also take objects into account. Here only the land casts shadows, from a small map of the
- * highest slope the land reaches along each slice of the beam, rebuilt every frame as the
- * beam turns.
+ * highest slope the land reaches along each slice of the beam, redrawn as the beam turns.
+ *
+ * Sampling the land for that map every frame cost more than anything else in a frame. The
+ * lamp stays put, so the land around it is sampled once per direction instead, the first
+ * time the beam sweeps over it (`Horizon`), and each frame's map is read from that.
  */
 export class BeamVolume {
+  /** Dev: 'exact' samples the land every frame, as before the cache, to compare the two. */
+  static mode: HorizonMode = 'cached';
   readonly mesh: THREE.Mesh;
   private readonly material: THREE.ShaderMaterial;
   private readonly horizon = new Uint8Array(SLICES * STEPS);
@@ -31,6 +46,11 @@ export class BeamVolume {
   private readonly tmp = new THREE.Vector3();
   private readonly lamp = new THREE.Vector3();
   private readonly scale = new THREE.Vector3();
+  private cache: Horizon | null = null;
+  /** Each slice's direction (bin) and stretch last frame: unchanged, the map is too. */
+  private readonly lastBin = new Int32Array(SLICES).fill(-1);
+  private readonly lastK = new Float32Array(SLICES);
+  private lastMode: HorizonMode | null = null;
 
   constructor(private readonly length: number, near: THREE.Color) {
     this.texture = new THREE.DataTexture(this.horizon, SLICES, STEPS, THREE.RedFormat, THREE.UnsignedByteType);
@@ -72,6 +92,64 @@ export class BeamVolume {
     m.updateWorldMatrix(true, false);
     m.getWorldPosition(this.lamp);
     m.getWorldScale(this.scale);
+    if (BeamVolume.mode === 'exact') this.sampleExact(terrain);
+    else if (!this.sampleCached(terrain)) return;
+    this.lastMode = BeamVolume.mode;
+    this.texture.needsUpdate = true;
+  }
+
+  /** The shadow map, as last worked out (bytes: slices across, steps along). For tests. */
+  get horizonMap(): Uint8Array {
+    return this.horizon;
+  }
+
+  /** Reads the map from the land cached around the lamp. False when nothing changed since last frame. */
+  private sampleCached(terrain: Terrain): boolean {
+    const e = this.mesh.matrixWorld.elements;
+    // Each slice's direction on the ground, and how far one unit along it reaches there (the
+    // mesh is narrowed across the beam, so the slices off its middle are shortened).
+    const bins = new Int32Array(SLICES);
+    const ks = new Float32Array(SLICES);
+    let kMax = 0;
+    let same = this.lastMode === 'cached';
+    for (let j = 0; j < SLICES; j++) {
+      const a = (((j + 0.5) / SLICES) * 2 - 1) * BEAM_HALF_ANGLE;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const wx = e[0] * ca + e[8] * sa;
+      const wz = e[2] * ca + e[10] * sa;
+      const k = Math.hypot(wx, wz);
+      const turn = Math.atan2(wz, wx) / TURN;
+      bins[j] = (Math.round((turn - Math.floor(turn)) * BINS)) % BINS;
+      ks[j] = k;
+      kMax = Math.max(kMax, k);
+      if (bins[j] !== this.lastBin[j] || Math.abs(k - this.lastK[j]) > 1e-6) same = false;
+    }
+    if (same) return false;
+    this.lastBin.set(bins);
+    this.lastK.set(ks);
+    const reach = this.length * kMax;
+    if (!this.cache || !this.cache.fits(terrain, this.lamp, reach)) {
+      this.cache = new Horizon(terrain, this.lamp.clone(), reach * 1.25);
+    }
+    const cache = this.cache;
+    for (let j = 0; j < SLICES; j++) {
+      const column = cache.column(bins[j]);
+      const toLocal = ks[j] / this.scale.y;
+      for (let i = 0; i < STEPS; i++) {
+        // Everything the land does up to this step's distance on the ground.
+        const d = ((i + 0.5) / STEPS) * this.length * ks[j];
+        const n = Math.floor((d / cache.reach) * DEPTH - 0.5);
+        const highest = n < 0 ? -SLOPE_RANGE : Math.max(-SLOPE_RANGE, column[Math.min(n, DEPTH - 1)] * toLocal);
+        this.horizon[i * SLICES + j] = toByte(highest);
+      }
+    }
+    return true;
+  }
+
+  /** Samples the land along each slice afresh (the reference the cache is checked against). */
+  private sampleExact(terrain: Terrain): void {
+    const m = this.mesh;
+    this.lastBin.fill(-1);
     for (let j = 0; j < SLICES; j++) {
       const a = (((j + 0.5) / SLICES) * 2 - 1) * BEAM_HALF_ANGLE;
       const ca = Math.cos(a), sa = Math.sin(a);
@@ -81,17 +159,55 @@ export class BeamVolume {
         const p = this.tmp.set(r * ca, 0, r * sa).applyMatrix4(m.matrixWorld);
         const s = sampleSurface(terrain, p.x, p.z);
         if (s) highest = Math.max(highest, (s.y - this.lamp.y) / this.scale.y / r);
-        const t = Math.min(1, Math.max(0, (highest + SLOPE_RANGE) / (2 * SLOPE_RANGE)));
-        this.horizon[i * SLICES + j] = Math.round(t * 255);
+        this.horizon[i * SLICES + j] = toByte(highest);
       }
     }
-    this.texture.needsUpdate = true;
   }
 
   dispose(): void {
     this.mesh.geometry.dispose();
     this.material.dispose();
     this.texture.dispose();
+  }
+}
+
+const toByte = (slope: number) => Math.round(Math.min(1, Math.max(0, (slope + SLOPE_RANGE) / (2 * SLOPE_RANGE))) * 255);
+
+/**
+ * The land around a lamp: along each of BINS directions, the steepest rise from the lamp
+ * reached so far at each distance (world units: height over distance, as a running
+ * maximum). A direction is sampled the first time a beam sweeps over it.
+ */
+class Horizon {
+  private readonly columns: (Float32Array | undefined)[] = new Array(BINS);
+
+  constructor(
+    private readonly terrain: Terrain,
+    private readonly lamp: THREE.Vector3,
+    /** The farthest distance sampled along each direction. */
+    readonly reach: number,
+  ) {}
+
+  /** Still right for this land, lamp position and reach. */
+  fits(terrain: Terrain, lamp: THREE.Vector3, reach: number): boolean {
+    return terrain === this.terrain && lamp.distanceToSquared(this.lamp) < 1e-8 && reach <= this.reach;
+  }
+
+  column(bin: number): Float32Array {
+    let c = this.columns[bin];
+    if (c) return c;
+    c = new Float32Array(DEPTH);
+    const a = (bin / BINS) * TURN;
+    const cx = Math.cos(a), cz = Math.sin(a);
+    let highest = -Infinity;
+    for (let n = 0; n < DEPTH; n++) {
+      const d = ((n + 0.5) / DEPTH) * this.reach;
+      const s = sampleSurface(this.terrain, this.lamp.x + d * cx, this.lamp.z + d * cz);
+      if (s) highest = Math.max(highest, (s.y - this.lamp.y) / d);
+      c[n] = highest;
+    }
+    this.columns[bin] = c;
+    return c;
   }
 }
 

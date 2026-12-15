@@ -46,6 +46,7 @@ import { Music } from './audio/music/music';
 import { type Mood, NEUTRAL_MOOD, moodOf, smoothMood } from './audio/music/mood';
 import { MoodPanel } from './audio/music/moodPanel';
 import { perf } from './perf';
+import { BeamVolume, type HorizonMode } from './render/beamVolume';
 import { KeeperVoice } from './audio/voice';
 import { KeeperSpeech } from './audio/keeperSpeech';
 import { LinesPanel } from './audio/linesPanel';
@@ -1049,5 +1050,11 @@ if (import.meta.env.DEV) {
     keeperView,
     perf,
     bench,
+    /** Shadows in the beams: 'cached' (the game) or 'exact' (sampled every frame, as before). */
+    beamShadows: (mode?: HorizonMode) => (mode ? (BeamVolume.mode = mode) : BeamVolume.mode),
+    /** Stops (or restarts) the live loop, to draw chosen frames with `drawFrame`. */
+    liveLoop: (on: boolean) => view.renderer.setAnimationLoop(on ? loop : null),
+    /** Draws one frame, `dt` seconds on (0: the scene as it stands, time stopped). */
+    drawFrame: (dt = 0) => frame(dt),
   };
 }

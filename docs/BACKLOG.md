@@ -6,10 +6,10 @@ performance and smaller points.
 
 Status: `[ ]` open · `[x]` done.
 
-**Where it stands** (2026-12-15): 22 of the 23 items are done; P3 is open. 252 tests pass,
-`tsc` is clean. Done in these commits: B1–B4 in `9a0361f`;
+**Where it stands** (2026-12-15): all 23 items are done. 256 tests pass, `tsc` is clean. Done in these commits: B1–B4 in `9a0361f`;
 A1–A6, S1 and S2 in `0420009`; D1–D4 in `e9bf953`; P1–P2 and the measuring tools in
-`86c6325`; S3 and S4 in `7ca5014`; A7 and S5 in the commit after it ("The level as a Session; the screen as a tested Flow").
+`86c6325`; S3 and S4 in `7ca5014`; A7 and S5 in the commit after it ("The level as a Session; the screen as a tested Flow"); P3 in the one
+after that ("Beam shadows from a cached horizon").
 
 (Line numbers in the done items are as of the review; the code has moved since.)
 
@@ -163,7 +163,7 @@ is more likely to be the limit than these numbers.
   *Measured:* headless, the HUD's beam work dropped from 0.123 to 0.022 ms a frame (mean of
   Peaks levels, 5.6× less). In the browser it dropped from 0.13 to 0.04 ms.
 
-- [ ] **P3. The beam volumes recompute their horizon every frame.**
+- [x] **P3. The beam volumes recompute their horizon every frame.**
   This is the largest CPU cost in a frame, and it wasn't in the review: the review guessed
   P1/P2. Each beam's light volume (`BeamVolume.update`, `src/render/beamVolume.ts`) samples
   the terrain 32 × 64 times every frame to shape its shadows, then uploads a texture. That
@@ -172,6 +172,17 @@ is more likely to be the limit than these numbers.
   *Options:* recompute only when the beam has turned by a fraction of a slice. Or sample the
   terrain around each lamp once per level, in polar form, and read the horizon from that
   table each frame. Check that it looks the same, because it changes what you see.
+  *Done:* each beam caches, around its lamp, the steepest rise of the land along 2,048
+  directions at 128 distances, sampling a direction the first time the beam sweeps over it;
+  each frame's shadow map is read from that, and not redone while the beam holds still.
+  *Measured* (level 46): the Relay beams' shadows went from 0.60 to 0.06 ms a frame, the
+  Keeper's view from 0.16 to 0.06 ms. The whole frame stayed at about 1.57 ms: the bench is
+  GPU-bound on the machine measured, so the time saved went into waiting on the GPU. The
+  first frame of a level costs 1–2 ms more while the caches fill.
+  *Looks:* the shadow map is identical or within 2 of 255 for about 94% of its values
+  (average under 1, worst 13), and the rendered frames differ less than the scene's own
+  flicker. The exact method stays as the reference: `tests/beamVolume.test.ts` checks the
+  cache against it, and `__vantage.beamShadows('exact')` switches to it in dev builds.
 
 ## Smaller points
 
@@ -194,7 +205,5 @@ is more likely to be the limit than these numbers.
 ## Suggested order
 
 Done: bugs, then events and the run recorder, then the screen state and splitting
-`main.ts`, then the data model, P1–P2 and S3–S4, then A7 and S5. What's left:
-
-1. P3, if frame time matters: it is the largest CPU cost measured. Measure before and after
-   with `__vantage.bench`, and compare the beams by eye.
+`main.ts`, then the data model, P1–P2 and S3–S4, then A7 and S5, then P3. Nothing is left.
+If frame time matters next, measure the GPU: the CPU is no longer the limit.
