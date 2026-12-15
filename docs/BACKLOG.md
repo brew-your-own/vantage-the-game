@@ -1,12 +1,17 @@
 # Improvements backlog
 
 From a review of the code, design and architecture on 2026-12-15 (at `c2a275a`; 197 tests
-passing, `tsc` clean). Performance items come from reading the code, not from profiling.
-Rough priority: bugs first, then architecture, data model, performance and smaller points.
+passing, `tsc` clean). Rough priority: bugs first, then architecture, data model,
+performance and smaller points.
 
 Status: `[ ]` open · `[x]` done.
 
-(Line numbers are as of the review; the code has moved since.)
+**Where it stands** (2026-12-15): 22 of the 23 items are done; P3 is open. 252 tests pass,
+`tsc` is clean. Done in these commits: B1–B4 in `9a0361f`;
+A1–A6, S1 and S2 in `0420009`; D1–D4 in `e9bf953`; P1–P2 and the measuring tools in
+`86c6325`; S3 and S4 in `7ca5014`; A7 and S5 in the commit after it ("The level as a Session; the screen as a tested Flow").
+
+(Line numbers in the done items are as of the review; the code has moved since.)
 
 ## Bugs
 
@@ -85,8 +90,20 @@ Status: `[ ]` open · `[x]` done.
   *Done:* `main.ts` went from 1,672 to about 1,040 lines. The pieces now live in `src/game/`
   (events, run recorder, reactions, flyover, title screen), `src/ui/` (HUD, menu, messages,
   end screens) and `src/audio/keeperSpeech.ts`. What's left in `main.ts` is the wiring, the
-  screen state, level loading, actions, input routing and the frame loop. Next candidates:
-  input routing, and a level "session" object for `world`/`spec`/`tutorial`.
+  screen state, level loading, actions and the frame loop. Input routing has since moved to
+  `src/input/router.ts` (S3). The other candidate is A7.
+
+- [x] **A7. Group the level being played into one session object.**
+  `main.ts` (1,085 lines, 21 top-level `let`s) still keeps the level being played in
+  separate variables: `world`, `spec`, `levelSeed`, `tutorial`, `energyGoal`, `beams`, the
+  run recorder and others. `loadLevel` resets each by hand, and forgetting one carries state
+  over from the last level.
+  *Proposal:* a `Session` built by `loadLevel` that holds them all, so a new level means a
+  new object. It also gives the screen flow (S5) something to test without a browser.
+  *Done:* `Session` (`src/game/session.ts`) holds the code, spec, world, energy goal,
+  campaign index and tutorial progress; `startSession` builds it, and it is null on the
+  title and in the flyover. The level's label, next level, start notices and page address
+  are worked out from it. `main.ts` keeps 14 top-level `let`s (from 21).
 
 ## Data model
 
@@ -94,21 +111,28 @@ Status: `[ ]` open · `[x]` done.
   `Entity` has optional `level?`, `fed?`, `grow?`, `lit?` and `drained?`, which only make
   sense for some kinds. A union per kind (`{kind:'seed', level, fed, grow}`, `{kind:'husk',
   drained}` …) would remove most of the `?? 0` and let the compiler check the code.
+  *Done:* `MossEntity`, `ShardEntity`, `HuskEntity` and `SeedEntity` in
+  `src/core/world.ts`, with `newEntity` setting the defaults.
 
 - [x] **D2. Store resolved options on `World` once.**
   `World` copies `WorldOptions` as optional fields (`beamScale?`, `relayReach?`,
   `hatchScale?`, `drainScale?`, `searchTime?`, `keeperFade?`), with a `?? 1` default at
   every use. Store one resolved `Required<…>` options object instead.
+  *Done:* `world.rules`, filled in by `rulesFor` when the world is created.
 
 - [x] **D3. Store the tier on `LevelSpec`.**
   `tierOfSpec` (`src/core/levels.ts:104`) finds the tier by comparing
   `t.options === s.options`. A spread, a clone or a deserialised spec gives -1 without any
   error, which falls back to `ENERGY_SHARE` and logs tier 1. `relays` is also stored twice:
   in `LevelSpec.relays` and in `options.relays`.
+  *Done:* `LevelSpec.tier` (null for the tutorial). A test copies, spreads and
+  JSON-round-trips specs and checks they keep their tier. `relays` now lives only in
+  `options.relays`.
 
 - [x] **D4. Rename `seed` in `main.ts`.**
   The variable `seed` (the level code) still sits next to `kind: 'seed'` (the Seed object).
   Rename it to `levelSeed` or `code`, as the docs already do in what players see.
+  *Done:* `levelSeed`.
 
 ## Performance
 
@@ -120,8 +144,9 @@ Measured on 2026-12-15 with two tools added for this:
   (the live loop paused) and times each part of a frame (`src/perf.ts`).
 
 Before any change, a frame on level 46 (Peaks, 5 lamps) cost about 1.6 ms of CPU, out of a
-16.7 ms budget at 60 fps. The game is far from CPU-bound on the machine measured. GPU time
-isn't measured.
+16.7 ms budget at 60 fps; after P1 and P2 it is about 1.5 ms. The game is far from
+CPU-bound on the machine measured. GPU time isn't measured, and on a weaker machine the GPU
+is more likely to be the limit than these numbers.
 
 - [x] **P1. Stop rebuilding every entity mesh on each change.**
   `EntityView.rebuild` now keeps each entity's object by id. It builds objects only for new
@@ -154,13 +179,22 @@ isn't measured.
 - [x] **S2.** `faceNearestMoss` writes out hex distance by hand; use `hexDistance`.
 - [x] **S3.** Add tests for the input routing and the menu and screen flow. They have none
   today, and A1 makes them testable.
+  *Done for keys:* `routeKey` (`src/input/router.ts`) decides what each key does from the
+  game's state, with 19 tests. The screen changes themselves are S5.
 - [x] **S4.** `gamelogs/` is untracked: add it to `.gitignore` if the logs aren't meant to
   be committed.
+- [x] **S5.** Test the screen changes: `loadLevel`, `showTitle`, `startTierFlyover` and
+  `endTierFlyover` in `main.ts` set the screen, the menu, pause and the panels by hand, and
+  nothing checks them outside a browser. Easier after A7.
+  *Done:* the screen and what is open over it (menu, pause, end of level, view mode) is a
+  `Flow` changed only by `nextFlow` (`src/game/flow.ts`); `main.ts` puts each change on the
+  page in one place (`go`). Tests cover each change, the rules (what pauses, when the menu
+  opens), a run through the screens by keyboard with `routeKey`, and the session.
 
 ## Suggested order
 
-1. B1–B4: small, separate fixes, each with a regression test.
-2. A2 + A3 + A4: events, subscribers and the `RunRecorder`.
-3. A1, then A6: the explicit screen state, then splitting `main.ts`.
-4. D1–D4, P1–P2, S3–S4: done.
-5. P3 if frame time matters: it is the largest CPU cost measured.
+Done: bugs, then events and the run recorder, then the screen state and splitting
+`main.ts`, then the data model, P1–P2 and S3–S4, then A7 and S5. What's left:
+
+1. P3, if frame time matters: it is the largest CPU cost measured. Measure before and after
+   with `__vantage.bench`, and compare the beams by eye.

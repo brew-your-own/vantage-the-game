@@ -1,0 +1,105 @@
+import {
+  CAMPAIGN,
+  LEVELS_PER_TIER,
+  type LevelSpec,
+  TUTORIAL,
+  buildWorld,
+  campaignIndexOf,
+  energyStarFor,
+  levelCodeOf,
+  specFor,
+  tierOf,
+} from '../core/levels';
+import { isFairWorld } from '../core/fair';
+import type { World } from '../core/world';
+import { tierLabel, tierSummary } from '../ui/tiers';
+
+/**
+ * The level being played, from loading it to leaving it. A new level is a new session:
+ * nothing of the last one carries over. The title screen and the flyover have none.
+ */
+export interface Session {
+  /** The number part of the level code: its generator seed (never the Seed object). */
+  readonly code: number;
+  readonly spec: LevelSpec;
+  /** The tutorial: a guided level with its own options and step panel. */
+  readonly tutorial: boolean;
+  readonly world: World;
+  /** Energy to hold at the summit for the energy star (none in the tutorial). */
+  readonly energyGoal: number | null;
+  /** Index in the campaign, or -1 (the tutorial, a free level). */
+  readonly campaignIndex: number;
+  /** The tutorial's step, and how far the view has turned on its first step (radians). */
+  tutorialStep: number;
+  lookTravel: number;
+  lastYaw: number;
+}
+
+/** `played` overrides the code's own spec (the dev level explorer plays any code at any tier). */
+export function startSession(code: number, asTutorial = false, played?: LevelSpec): Session {
+  const spec = asTutorial ? TUTORIAL : (played ?? specFor(code));
+  const world = buildWorld(spec);
+  return {
+    code,
+    spec,
+    tutorial: asTutorial,
+    world,
+    energyGoal: asTutorial ? null : energyStarFor(world, spec),
+    campaignIndex: asTutorial ? -1 : campaignIndexOf(spec),
+    tutorialStep: 0,
+    lookTravel: 0,
+    lastYaw: 0,
+  };
+}
+
+/** What the HUD calls the level. */
+export function sessionLabel(s: Session): string {
+  if (s.tutorial) return 'tutorial';
+  if (s.campaignIndex >= 0) return `level ${s.campaignIndex + 1}/${CAMPAIGN.length} · code ${s.code}`;
+  return `level code ${levelCodeOf(s.spec)}`;
+}
+
+/** The level after this one: level 1 after the tutorial, the next campaign level, else a random one. */
+export function nextLevelCode(s: Session, randomCode: () => number): number {
+  if (s.tutorial) return CAMPAIGN[0].code;
+  const i = s.campaignIndex;
+  return i >= 0 && i + 1 < CAMPAIGN.length ? CAMPAIGN[i + 1].code : randomCode();
+}
+
+export interface Notice {
+  text: string;
+  error?: boolean;
+  seconds: number;
+}
+
+/** What the game says as the level starts: a harsh free level, or a new tier. */
+export function startNotices(s: Session): Notice[] {
+  const out: Notice[] = [];
+  // Typed or linked codes may be harsh; random ones never are.
+  if (!s.tutorial && s.campaignIndex < 0 && !isFairWorld(s.world, s.spec.options.relays)) {
+    out.push({ text: 'a harsh level: the Keeper sees most of this land', error: true, seconds: 4 });
+  }
+  // The first level of each tier announces the step up.
+  const i = s.campaignIndex;
+  if (i > 0 && i % LEVELS_PER_TIER === 0) {
+    out.push({ text: `tier ${tierLabel(tierOf(i))}: ${tierSummary(tierOf(i))}`, seconds: 5 });
+  }
+  return out;
+}
+
+/** The page's address while playing: ?level=<full code> or ?tutorial (the old ?seed and ?tier dropped). */
+export function sessionUrl(s: Session, href: string): string {
+  const url = new URL(href);
+  for (const k of ['seed', 'tier', 'level', 'tutorial']) url.searchParams.delete(k);
+  if (s.tutorial) url.searchParams.set('tutorial', '');
+  // The full level code: its dials (tier included) travel with it.
+  else url.searchParams.set('level', levelCodeOf(s.spec));
+  return url.toString();
+}
+
+/** The page's address on the title screen: no level. */
+export function titleUrl(href: string): string {
+  const url = new URL(href);
+  for (const k of ['level', 'seed', 'tutorial', 'tier']) url.searchParams.delete(k);
+  return url.toString();
+}

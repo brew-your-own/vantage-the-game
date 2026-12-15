@@ -10,7 +10,6 @@ import {
   TIERS,
   TUTORIAL,
   buildWorld,
-  campaignIndexOf,
   energyShareOf,
   energyStarFor,
   levelCodeOf,
@@ -19,10 +18,10 @@ import {
   starsFor,
   tierOf,
 } from './core/levels';
-import { LevelBrowser, tierLabel, tierSummary } from './levelBrowser';
+import { LevelBrowser } from './levelBrowser';
 import { LevelMaker } from './levelMaker';
 import { StatsScreen } from './statsScreen';
-import { isFairWorld, randomFairCode } from './core/fair';
+import { randomFairCode } from './core/fair';
 import { parseLevelCode } from './core/levelCode';
 import { STEPS, type TutorialSignal, advance, enterStep, hatchTutorialMoth } from './tutorial';
 import { type LossCause, type SimEvent, step } from './core/sim';
@@ -51,7 +50,9 @@ import { KeeperVoice } from './audio/voice';
 import { KeeperSpeech } from './audio/keeperSpeech';
 import { LinesPanel } from './audio/linesPanel';
 import { type GameAction, actionFor, keyLabel } from './input/keymap';
-import { type Command, type Screen, routeKey } from './input/router';
+import { type Command, routeKey } from './input/router';
+import { type Flow, type FlowEvent, START, nextFlow, quiet, simulating } from './game/flow';
+import { type Session, nextLevelCode, sessionLabel, sessionUrl, startNotices, startSession, titleUrl } from './game/session';
 import { loadSettings, saveSettings } from './settings';
 import { TargetHighlight, VisibilityOverlay, createWispMarker } from './render/overlays';
 import { access } from './render/access';
@@ -94,7 +95,7 @@ voice.muted = settings.muted;
 const linesPanel = new LinesPanel(el('lines'), voice);
 /** Speech needs a user gesture first; until then the Keeper keeps quiet. */
 let audioUnlocked = false;
-const speech = new KeeperSpeech(voice, el('taunt'), () => settings.voice && audioUnlocked && !menu.open && !paused);
+const speech = new KeeperSpeech(voice, el('taunt'), () => settings.voice && audioUnlocked && !quiet(flow));
 const messages = new Messages(el('message'));
 const hud = new Hud({ hud: el('hud'), energy: el('energy'), relays: el('relays'), beam: el('beam'), lit: el('lit') });
 /** Smoothed mood the music follows. */
@@ -109,10 +110,15 @@ function unlockAudio(): void {
   const out = sfx.output;
   if (out && !music.attached) {
     music.attach(out.ctx, out.out);
-    music.start(levelSeed);
+    music.start(musicSeed);
   }
 }
-let paused = false;
+/** The seed of the music playing (the level's code, or the title's). */
+let musicSeed = TITLE_MUSIC;
+function startMusic(seed: number): void {
+  musicSeed = seed;
+  music.start(seed);
+}
 const K = (a: GameAction) => keyLabel(settings.keys[a]);
 
 const look = new LookControls(canvas);
@@ -178,21 +184,13 @@ const QUIET_EVENTS: ReadonlySet<GameEventType> = new Set(['leeched', 'spotted', 
 let simClock = 0;
 
 /**
- * What is on screen: the title (with the menu over it), the flyover between tiers, or a
- * level (playing, won or lost: world.status). The menu, pause and the panels (level maker,
- * browser, stats, Keeper's lines) open over a screen.
+ * The screen (title, flyover or level) and what is open over it: the menu, pause, the end
+ * of the level, the view mode. It changes only through `go` (src/game/flow.ts).
  */
-let screen: Screen = 'title';
-
-/** The number part of the level being played's code: its generator seed (never the Seed object). */
-let levelSeed = 0;
-let spec: LevelSpec;
-/** Playing the tutorial: a guided level with its own options and step panel. */
-let tutorial = false;
-let tutorialStep = 0;
-/** Radians turned so far (the tutorial's first step is looking around). */
-let lookTravel = 0;
-let lastYaw = 0;
+let flow: Flow = START;
+/** The level being played (src/game/session.ts); null on the title screen and in the flyover. */
+let session: Session | null = null;
+/** The world on screen: the level's, the title's or the flyover's. */
 let world: World;
 let terrainMesh: THREE.Mesh | null = null;
 /** Tiles whose ground is in view from the current body (cached until the world changes). */
@@ -200,13 +198,9 @@ let visible: Uint8Array = new Uint8Array(0);
 let target: Target | null = null;
 /** The beams as the Wisp stands, as of the last step or change (the HUD reads it every frame). */
 let beams: BeamReport;
-let mode: 'first-person' | 'orbit' = 'first-person';
 
 /** A random level code that passes the fairness checks (the Keeper can't see everything). */
 const randomCode = () => randomFairCode(specFor(0).options, Math.random);
-
-/** Energy to hold at the summit for the energy star (none in the tutorial). */
-let energyGoal: number | null = null;
 
 // Game events: each part of the game reacts to what happened, in this order.
 const bus = new EventBus();
@@ -218,12 +212,14 @@ bus.on(recorder.handlers);
 bus.on(effectReactions());
 bus.on({
   won: () => {
+    go({ type: 'won' });
     recorder.end('won');
     // Let the light pour from the summit a moment before the scores.
     const won = world;
     setTimeout(() => world === won && showWin(), 1600);
   },
   lost: (e) => {
+    go({ type: 'lost' });
     recorder.end('lost', e.cause);
     showEnd(e.cause);
   },
@@ -271,53 +267,24 @@ function hidePanels(): void {
 function loadLevel(code: number, asTutorial = false, played?: LevelSpec): void {
   recorder.end('quit');
   messages.clearHint();
-  levelSeed = code;
-  tutorial = asTutorial;
-  spec = asTutorial ? TUTORIAL : (played ?? specFor(code));
-  hidePanels();
   menu.resetTier();
-  screen = 'level';
   title.set(false);
-  showWorld(buildWorld(spec), paletteFor(code, spec.dials?.p));
-  energyGoal = asTutorial ? null : energyStarFor(world, spec);
-  if (!asTutorial) recorder.start(world, spec, energyGoal ?? 0, currentCampaignIndex());
-  // Every level starts in the Wisp's eyes, even if the last one ended in orbit view.
-  if (mode !== 'first-person') setMode('first-person');
-  endEl.style.display = 'none';
-  closeMenu();
+  const s = startSession(code, asTutorial, played);
+  session = s;
+  showWorld(s.world, paletteFor(code, s.spec.dials?.p));
+  go({ type: 'level' });
+  if (!s.tutorial) recorder.start(s.world, s.spec, s.energyGoal ?? 0, s.campaignIndex);
   mood = NEUTRAL_MOOD;
-  music.start(code);
+  startMusic(code);
   speech.reset(code);
   refresh();
   speech.say('start', world.time);
   // The tutorial starts facing the nearest moss in reach, so the first steps are in view.
-  if (asTutorial) faceNearestMoss();
-  tutorialStep = 0;
-  lookTravel = 0;
-  lastYaw = look.yaw;
+  if (s.tutorial) faceNearestMoss();
+  s.lastYaw = look.yaw;
   renderTutorial();
-  // Typed or linked codes may be harsh; random ones never are.
-  if (!asTutorial && campaignIndexOf(spec) < 0 && !isFairWorld(world, spec.options.relays)) {
-    messages.show('a harsh level: the Keeper sees most of this land', { error: true, seconds: 4 });
-  }
-  // The first level of each tier announces the step up.
-  const ci = currentCampaignIndex();
-  if (ci > 0 && ci % LEVELS_PER_TIER === 0) {
-    messages.show(`tier ${tierLabel(tierOf(ci))}: ${tierSummary(tierOf(ci))}`, { seconds: 5 });
-  }
-
-  const url = new URL(window.location.href);
-  url.searchParams.delete('seed');
-  if (asTutorial) {
-    url.searchParams.delete('level');
-    url.searchParams.set('tutorial', '');
-  } else {
-    url.searchParams.delete('tutorial');
-    // The full level code: its dials (tier included) travel with it.
-    url.searchParams.set('level', levelCodeOf(spec));
-  }
-  url.searchParams.delete('tier');
-  window.history.replaceState(null, '', url);
+  for (const n of startNotices(s)) messages.show(n.text, { error: n.error, seconds: n.seconds });
+  window.history.replaceState(null, '', sessionUrl(s, window.location.href));
 }
 
 /** The island on screen: its centre and radius (world units). */
@@ -328,25 +295,22 @@ function startTierFlyover(t: number, code: number): void {
   if (!tierChanges(t).length) return loadLevel(code);
   document.exitPointerLock();
   recorder.end('quit');
-  hidePanels();
-  closeMenu();
   title.set(false);
-  setPaused(false);
-  endEl.style.display = 'none';
   speech.silence();
+  session = null;
   const next = specFor(code);
   showWorld(buildWorld(next), paletteFor(code, next.dials?.p));
+  go({ type: 'flyover' });
   refresh();
-  screen = 'flyover';
   flyover.start(world, t, code, island, view.camera, settings.reducedMotion);
   updateBodyVisibility();
-  music.start(code);
+  startMusic(code);
 }
 
 /** Ends the flyover, if one is playing, and starts its level. */
 function endTierFlyover(): void {
   const code = flyover.code;
-  if (screen !== 'flyover' || code === null) return;
+  if (flow.screen !== 'flyover' || code === null) return;
   flyover.stop();
   loadLevel(code);
 }
@@ -356,7 +320,6 @@ function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number)
   world = next;
   view.applyPalette(palette);
   applyMossTint(palette.moss);
-  setPaused(false);
   if (terrainMesh) {
     view.scene.remove(terrainMesh);
     terrainMesh.geometry.dispose();
@@ -379,25 +342,20 @@ function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number)
 function showTitle(): void {
   recorder.end('quit');
   const { land, world: w, letters } = titleWorld();
-  tutorial = false;
-  screen = 'title';
+  session = null;
   title.set(true);
   highlight.hide();
   overlay.mesh.visible = false;
   keeperOverlay.mesh.visible = false;
-  if (mode !== 'first-person') setMode('first-person');
   showWorld(w, TITLE_PALETTE, (cell) => (letters.has(cell) ? TITLE_LETTER : null));
   title.open(land, terrainMesh!.geometry);
-  endEl.style.display = 'none';
   mood = NEUTRAL_MOOD;
-  music.start(TITLE_MUSIC);
+  startMusic(TITLE_MUSIC);
   speech.silence();
   refresh();
   title.draw();
-  const url = new URL(window.location.href);
-  for (const k of ['level', 'seed', 'tutorial']) url.searchParams.delete(k);
-  window.history.replaceState(null, '', url);
-  openMenu();
+  window.history.replaceState(null, '', titleUrl(window.location.href));
+  go({ type: 'title' });
 }
 
 function faceNearestMoss(): void {
@@ -423,10 +381,11 @@ function faceNearestMoss(): void {
 
 /** Moves the tutorial on after a signal (or a world change), and redraws its panel. */
 function tutorialSignal(signal?: TutorialSignal): void {
-  if (!tutorial) return;
-  const next = advance(tutorialStep, world, signal);
-  if (next === tutorialStep) return;
-  tutorialStep = next;
+  const s = session;
+  if (!s?.tutorial) return;
+  const next = advance(s.tutorialStep, world, signal);
+  if (next === s.tutorialStep) return;
+  s.tutorialStep = next;
   enterStep(world, next);
   if (next < STEPS.length) sfx.play('click');
   ensureTutorialMoth(true);
@@ -438,18 +397,19 @@ function tutorialSignal(signal?: TutorialSignal): void {
  * sight), and again whenever none is left to swat.
  */
 function ensureTutorialMoth(entering = false): void {
-  if (!tutorial || !STEPS[tutorialStep]?.needsMoth) return;
+  if (!session?.tutorial || !STEPS[session.tutorialStep]?.needsMoth) return;
   if (!entering && world.moths.length > 0) return;
   if (hatchTutorialMoth(world) >= 0) refresh(false);
 }
 
 function renderTutorial(): void {
-  const show = tutorial && !menu.open && world.status === 'playing' && tutorialStep < STEPS.length;
+  const s = session;
+  const show = !!s?.tutorial && !flow.menu && world.status === 'playing' && s.tutorialStep < STEPS.length;
   tutorialEl.style.display = show ? 'block' : 'none';
-  if (!show) return;
-  const step = STEPS[tutorialStep];
+  if (!s || !show) return;
+  const step = STEPS[s.tutorialStep];
   tutorialEl.innerHTML =
-    `<span class="step">tutorial ${tutorialStep + 1}/${STEPS.length}</span><b>${step.title}</b><br>` + step.text(K);
+    `<span class="step">tutorial ${s.tutorialStep + 1}/${STEPS.length}</span><b>${step.title}</b><br>` + step.text(K);
 }
 
 /**
@@ -474,7 +434,7 @@ function refresh(sight = true): void {
   });
   marker.position.set(eye.x, eye.y, eye.z);
   updateBodyVisibility();
-  hud.energy(world, energyGoal);
+  hud.energy(world, session?.energyGoal ?? null);
   updateBeams();
 }
 
@@ -487,11 +447,12 @@ function updateKeeperOverlay(): void {
 }
 
 function updateBodyVisibility(): void {
-  if (entities.playerBody) entities.playerBody.visible = mode === 'orbit' || screen === 'flyover';
+  if (entities.playerBody) entities.playerBody.visible = flow.mode === 'orbit' || flow.screen === 'flyover';
 }
 
-function setMode(next: typeof mode): void {
-  mode = next;
+/** Puts the view mode (first person or orbit) on the page. */
+function applyMode(): void {
+  const { mode } = flow;
   orbit.enabled = mode === 'orbit';
   look.enabled = mode === 'first-person';
   marker.visible = mode === 'orbit';
@@ -507,7 +468,7 @@ function setMode(next: typeof mode): void {
 
 /** Where harvested energy flies to: just below the view in first person, else the Wisp's eye. */
 function motesTarget(): THREE.Vector3 {
-  if (mode === 'first-person' && screen !== 'title') {
+  if (flow.mode === 'first-person' && flow.screen !== 'title') {
     const cam = view.camera;
     const fwd = cam.getWorldDirection(new THREE.Vector3());
     return cam.position.clone().addScaledVector(fwd, 0.6).add(new THREE.Vector3(0, -0.22, 0));
@@ -521,14 +482,14 @@ function energyIn(from: { x: number; y: number; z: number }, energy: number, col
   const units = Math.max(1, Math.min(energy, 8));
   let left = energy;
   hud.pendingEnergy += energy;
-  hud.energy(world, energyGoal);
+  hud.energy(world, session?.energyGoal ?? null);
   let landed = 0;
   fx.harvest(from, units, color, motesTarget, () => {
     landed++;
     const part = landed === units ? left : Math.floor(energy / units);
     left -= part;
     hud.pendingEnergy = Math.max(0, hud.pendingEnergy - part);
-    hud.energy(world, energyGoal);
+    hud.energy(world, session?.energyGoal ?? null);
     hud.pulse();
   });
   sfx.harvest(units, MOTE_FLIGHT, MOTE_STAGGER);
@@ -572,7 +533,7 @@ function faceToward(cell: number): void {
 }
 
 function updateTarget(): void {
-  if (mode !== 'first-person') {
+  if (flow.mode !== 'first-person') {
     target = null;
     highlight.hide();
     return;
@@ -655,28 +616,22 @@ function simulate(dt: number): void {
   else if (stepped) updateBeams();
 }
 
-function levelLabel(): string {
-  if (tutorial) return 'tutorial';
-  const i = currentCampaignIndex();
-  return i >= 0 ? `level ${i + 1}/${CAMPAIGN.length} · code ${levelSeed}` : `level code ${levelCodeOf(spec)}`;
-}
-
-/** The campaign index of the level being played: -1 for the tutorial, a free level, or none yet. */
+/** The campaign index of the level being played: -1 for the tutorial, a free level, or none. */
 function currentCampaignIndex(): number {
-  return tutorial || !spec ? -1 : campaignIndexOf(spec);
+  return session?.campaignIndex ?? -1;
 }
 
 /** Feeds the music the smoothed mood; menus and pause keep only the calm and progress. */
 function updateMusic(dt: number): void {
-  const quiet = menu.open || paused;
+  const hushed = quiet(flow);
   if (world.status === 'playing') {
     const raw = moodOf(world);
-    const goal = moodPanel?.override ?? (quiet ? { ...NEUTRAL_MOOD, progress: raw.progress, altitude: raw.altitude } : raw);
+    const goal = moodPanel?.override ?? (hushed ? { ...NEUTRAL_MOOD, progress: raw.progress, altitude: raw.altitude } : raw);
     mood = smoothMood(mood, goal, dt);
   }
   moodPanel?.show(mood);
   // The music dips while the Keeper speaks.
-  music.update(mood, (quiet && !moodPanel?.override) || voice.speaking);
+  music.update(mood, (hushed && !moodPanel?.override) || voice.speaking);
 }
 
 function showEnd(cause: LossCause): void {
@@ -686,26 +641,23 @@ function showEnd(cause: LossCause): void {
   endEl.style.display = 'flex';
 }
 
-function nextCode(): number {
-  const i = currentCampaignIndex();
-  return i >= 0 && i + 1 < CAMPAIGN.length ? CAMPAIGN[i + 1].code : randomCode();
-}
-
 function showWin(): void {
+  const s = session;
+  if (!s) return;
   document.exitPointerLock();
-  if (tutorial) {
+  if (s.tutorial) {
     markTutorialDone();
     renderTutorial();
     endEl.innerHTML = tutorialDoneHtml();
   } else {
     endEl.innerHTML = wonHtml({
       energy: world.player.energy,
-      goal: energyStarFor(world, spec),
-      share: energyShareOf(spec),
+      goal: energyStarFor(world, s.spec),
+      share: energyShareOf(s.spec),
       time: world.time,
-      par: spec.par,
-      newBest: recordStars(levelCodeOf(spec), starsFor(world, spec)),
-      campaign: currentCampaignIndex(),
+      par: s.spec.par,
+      newBest: recordStars(levelCodeOf(s.spec), starsFor(world, s.spec)),
+      campaign: s.campaignIndex,
       campaignLength: CAMPAIGN.length,
     });
   }
@@ -714,7 +666,7 @@ function showWin(): void {
 
 const menu = new Menu(el('menu'), {
   settings,
-  onTitle: () => screen === 'title',
+  onTitle: () => flow.screen === 'title',
   campaignIndex: currentCampaignIndex,
   muted: () => sfx.muted,
   musicOn: () => music.enabled,
@@ -734,22 +686,30 @@ const menu = new Menu(el('menu'), {
   rebound: () => sfx.play('click'),
 });
 
-function openMenu(): void {
-  document.exitPointerLock();
-  speech.silence();
-  menu.show();
-  renderTutorial();
-}
-
-function closeMenu(): void {
-  menu.hide();
+/**
+ * Moves the game's flow on (src/game/flow.ts) and puts the change on the page: the panels
+ * close with a change of screen, then the menu, pause, end screen and view mode follow.
+ */
+function go(e: FlowEvent): void {
+  const was = flow;
+  flow = nextFlow(was, e);
+  if (e.type === 'title' || e.type === 'level' || e.type === 'flyover') hidePanels();
+  // The title's menu is drawn again: it differs from the one over a level.
+  if (flow.menu && (!was.menu || e.type === 'title')) {
+    document.exitPointerLock();
+    speech.silence();
+    menu.show();
+  } else if (!flow.menu && was.menu) menu.hide();
+  if (flow.paused !== was.paused) showPause();
+  if (flow.mode !== was.mode) applyMode();
+  if (flow.outcome === 'none') endEl.style.display = 'none';
   if (world) renderTutorial();
 }
 
 const levelBrowser = new LevelBrowser(
   el('browser'),
   (s) => loadLevel(s.code, false, s),
-  () => levelSeed,
+  () => session?.code ?? 0,
   (s) => levelMaker.show(s),
   (t) => startTierFlyover(t, CAMPAIGN[t * LEVELS_PER_TIER].code),
 );
@@ -823,10 +783,10 @@ function toggleMute(): void {
   else messages.show(`sound ${sfx.muted ? 'off' : 'on'}`);
 }
 
-function setPaused(next: boolean): void {
-  paused = next;
-  pauseEl.style.display = paused ? 'flex' : 'none';
-  if (paused) {
+/** Puts pause on the page (or takes it off). */
+function showPause(): void {
+  pauseEl.style.display = flow.paused ? 'flex' : 'none';
+  if (flow.paused) {
     speech.silence();
     document.exitPointerLock();
     pauseEl.innerHTML = `<h1>PAUSED</h1><p>[${K('pause')}] resume · [M] menu</p>`;
@@ -842,17 +802,17 @@ window.addEventListener('keydown', (e) => {
     action: actionFor(settings.keys, e.key),
     repeat: e.repeat,
     inInput: e.target instanceof HTMLInputElement,
-    screen,
+    screen: flow.screen,
     rebinding: menu.rebinding,
     makerOpen: levelMaker.open,
     musicPanel: !!moodPanel,
     panelOpen: [linesPanel, levelBrowser, statsScreen].some((p) => p.open),
-    menuOpen: menu.open,
+    menuOpen: flow.menu,
     status: world.status,
-    paused,
-    mode,
+    paused: flow.paused,
+    mode: flow.mode,
     target: target?.cell ?? null,
-    tutorial,
+    tutorial: !!session?.tutorial,
     campaignIndex: currentCampaignIndex(),
     campaignLength: CAMPAIGN.length,
     levelsPerTier: LEVELS_PER_TIER,
@@ -880,9 +840,9 @@ function run(command: Command, e: KeyboardEvent): void {
     case 'skipIntro':
       return void title.skip();
     case 'openMenu':
-      return openMenu();
+      return go({ type: 'menu', open: true });
     case 'closeMenu':
-      return closeMenu();
+      return go({ type: 'menu', open: false });
     case 'toTitle':
       return showTitle();
     case 'toggleMute':
@@ -892,13 +852,15 @@ function run(command: Command, e: KeyboardEvent): void {
     case 'tierFlyover':
       return startTierFlyover(tierOf(command.index), CAMPAIGN[command.index].code);
     case 'nextLevel':
-      return loadLevel(tutorial ? CAMPAIGN[0].code : nextCode());
+      if (session) loadLevel(nextLevelCode(session, randomCode));
+      return;
     case 'replay':
-      return loadLevel(levelSeed, tutorial, spec);
+      if (session) loadLevel(session.code, session.tutorial, session.spec);
+      return;
     case 'levelMaker':
-      return levelMaker.show(spec);
+      return levelMaker.show(session?.spec);
     case 'pause':
-      return setPaused(command.on);
+      return go({ type: 'pause', on: command.on });
     case 'newLevel':
       return loadLevel(randomCode());
     case 'toggleYourView':
@@ -909,7 +871,7 @@ function run(command: Command, e: KeyboardEvent): void {
       tutorialSignal({ type: 'keeperSight' });
       return updateKeeperOverlay();
     case 'toggleOrbit':
-      return setMode(mode === 'orbit' ? 'first-person' : 'orbit');
+      return go({ type: 'mode', mode: flow.mode === 'orbit' ? 'first-person' : 'orbit' });
     case 'act':
       return void act(command.intent);
   }
@@ -920,17 +882,17 @@ window.addEventListener('pagehide', () => recorder.end('quit'));
 
 // Leaving the tab pauses a running level.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && screen === 'level' && world.status === 'playing' && !menu.open) setPaused(true);
+  if (document.hidden) go({ type: 'pause', on: true });
 });
 
 window.addEventListener('pointerdown', () => {
   unlockAudio();
-  if (screen === 'flyover') return endTierFlyover();
+  if (flow.screen === 'flyover') return endTierFlyover();
   title.skip();
 });
 
 canvas.addEventListener('mousedown', (e) => {
-  if (screen === 'level' && mode === 'first-person' && look.locked && e.button === 0 && target) {
+  if (flow.screen === 'level' && flow.mode === 'first-person' && look.locked && e.button === 0 && target) {
     act({ type: 'harvest', cell: target.cell });
   }
 });
@@ -949,7 +911,7 @@ if (query.has('tutorial')) {
 } else {
   showTitle();
 }
-setMode('first-person');
+applyMode();
 
 const clock = new THREE.Clock();
 const listenDir = new THREE.Vector3();
@@ -964,11 +926,11 @@ function frame(dt: number): void {
 }
 
 function frameParts(dt: number): void {
-  if (screen === 'flyover') {
+  if (flow.screen === 'flyover') {
     if (flyover.update(dt, world, view.camera)) endTierFlyover();
-  } else if (screen === 'title') {
+  } else if (flow.screen === 'title') {
     title.update(dt, clock.elapsedTime, world);
-  } else if (mode === 'first-person') {
+  } else if (flow.mode === 'first-person') {
     look.update(dt);
     const eye = playerEye(world);
     // Ease vertical changes (e.g. a Spire lifting us) instead of snapping.
@@ -979,12 +941,16 @@ function frameParts(dt: number): void {
   } else {
     orbit.update();
   }
-  if (screen === 'level' && !menu.open && !paused) perf.time('simulate (with refreshes)', () => simulate(dt));
-  if (tutorial) ensureTutorialMoth();
-  if (tutorial && tutorialStep === 0) {
-    lookTravel += Math.abs(look.yaw - lastYaw);
-    lastYaw = look.yaw;
-    if (lookTravel > 1.5) tutorialSignal({ type: 'looked' });
+  if (simulating(flow)) perf.time('simulate (with refreshes)', () => simulate(dt));
+  const s = session;
+  if (s?.tutorial) {
+    ensureTutorialMoth();
+    // The tutorial's first step is looking around.
+    if (s.tutorialStep === 0) {
+      s.lookTravel += Math.abs(look.yaw - s.lastYaw);
+      s.lastYaw = look.yaw;
+      if (s.lookTravel > 1.5) tutorialSignal({ type: 'looked' });
+    }
   }
   perf.time('views: keeper', () => keeperView.update(world, clock.elapsedTime));
   perf.time('views: entities', () => entities.animate(clock.elapsedTime));
@@ -995,20 +961,20 @@ function frameParts(dt: number): void {
   perf.time('views: fx', () => fx.update(dt));
   const cam = view.camera;
   sfx.setListener(cam.position, cam.getWorldDirection(listenDir));
-  sfx.setArcs(screen === 'title' || paused || menu.open ? [] : relayArcs.sounds(cam.position));
-  if (screen === 'level') {
+  sfx.setArcs(flow.screen === 'title' || quiet(flow) ? [] : relayArcs.sounds(cam.position));
+  if (flow.screen === 'level' && s) {
     perf.time('target', updateTarget);
     view.heat = perf.time('hud', () => {
-      sfx.setBeam(beamHum(world, beams, paused || menu.open));
+      sfx.setBeam(beamHum(world, beams, quiet(flow)));
       return hud.frame({
         world,
         beams,
-        spec,
+        spec: s.spec,
         target,
-        mode,
+        mode: flow.mode,
         lookLocked: look.locked,
         key: K,
-        levelLabel: levelLabel(),
+        levelLabel: sessionLabel(s),
         muted: sfx.muted,
       });
     });
@@ -1048,16 +1014,18 @@ if (import.meta.env.DEV) {
     orbit,
     world: () => world,
     target: () => target,
-    screen: () => screen,
+    screen: () => flow.screen,
+    flow: () => flow,
+    session: () => session,
     act,
     loadLevel,
-    spec: () => spec,
+    spec: () => session?.spec,
     run: () => recorder.current,
     sfx,
     music,
     voice,
     taunt: (trigger: Parameters<KeeperSpeech['say']>[0]) => speech.say(trigger, world.time),
-    tutorial: () => ({ active: tutorial, step: tutorialStep }),
+    tutorial: () => ({ active: !!session?.tutorial, step: session?.tutorialStep ?? 0 }),
     titleCam: title.cam,
     titleWave: WAVE,
     titleIntro: (t?: number, freeze = false) => title.devIntro(t, freeze),

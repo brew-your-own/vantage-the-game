@@ -1,9 +1,7 @@
 import type { Intent } from '../core/actions';
 import type { GameStatus } from '../core/world';
+import type { Screen } from '../game/flow';
 import type { GameAction } from './keymap';
-
-/** What is on screen: the title, the flyover between tiers, or a level. */
-export type Screen = 'title' | 'flyover' | 'level';
 
 /** Everything a key press depends on, read when it happens. */
 export interface KeyState {

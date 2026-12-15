@@ -20,7 +20,7 @@ import {
 import { DEFAULT_TERRAIN } from './core/terrain';
 import { type World, totalEnergy } from './core/world';
 import type { DifficultyReply, DifficultyRequest } from './difficultyWorker';
-import { tierLabel, tierSummary } from './levelBrowser';
+import { tierLabel, tierSummary } from './ui/tiers';
 import { bestStars, unlocked } from './progress';
 import { drawLevelMap } from './render/levelMap';
 import type { LevelViewer } from './render/levelViewer';
