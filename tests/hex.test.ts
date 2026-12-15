@@ -22,8 +22,10 @@ describe('hex math', () => {
   it('across edge i, my corner i is the neighbour corner i+4 and corner i+1 is its i+3', () => {
     for (let i = 0; i < 6; i++) {
       const n = hexToWorld(DIRECTIONS[i].q, DIRECTIONS[i].r, 1);
-      const mine0 = cornerOffset(i, 1), theirs0 = cornerOffset(i + 4, 1);
-      const mine1 = cornerOffset(i + 1, 1), theirs1 = cornerOffset(i + 3, 1);
+      const mine0 = cornerOffset(i, 1),
+        theirs0 = cornerOffset(i + 4, 1);
+      const mine1 = cornerOffset(i + 1, 1),
+        theirs1 = cornerOffset(i + 3, 1);
       expect(mine0.x).toBeCloseTo(n.x + theirs0.x);
       expect(mine0.z).toBeCloseTo(n.z + theirs0.z);
       expect(mine1.x).toBeCloseTo(n.x + theirs1.x);

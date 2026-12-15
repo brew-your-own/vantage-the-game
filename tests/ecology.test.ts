@@ -176,7 +176,12 @@ describe('Moths', () => {
   it('drift to moss and eat it', () => {
     const w = calmWorld(0); // a Wisp with no energy is no lure
     const moth = spawnMoth(w, at(w, -4, 2), 1);
-    for (const [q, r] of [[-1, 2], [-1, 3], [0, 2]]) spawn(w, at(w, q, r), 'moss');
+    for (const [q, r] of [
+      [-1, 2],
+      [-1, 3],
+      [0, 2],
+    ])
+      spawn(w, at(w, q, r), 'moss');
     const total = totalEnergy(w);
     run(w, ECOLOGY.mothStep * 8);
     expect(moth.energy).toBeGreaterThan(1);
@@ -253,44 +258,52 @@ describe('Moths', () => {
 });
 
 describe('the living world', () => {
-  it('conserves energy through minutes of play with random actions', () => {
-    BEAM.speed = saved.speed;
-    for (const seed of [5, 6]) {
-      const terrain = generateTerrain({ ...DEFAULT_TERRAIN, seed });
-      const w = createWorld(terrain, seed);
-      w.player.energy = 30;
-      const total = totalEnergy(w);
-      const rng = new Rng(seed);
-      let hatched = 0;
-      for (let tick = 0; tick < 20 * 240 && w.status === 'playing'; tick++) {
-        for (const e of step(w, 0.05)) if (e.type === 'hatched') hatched++;
-        if (tick % 10 === 0) {
-          const cell = rng.int(0, terrain.grid.count - 1);
-          const roll = rng.next();
-          applyIntent(
-            w,
-            roll < 0.4
-              ? { type: 'harvest', cell }
-              : roll < 0.6
-                ? { type: 'place', cell, kind: rng.pick(['shard', 'seed', 'husk'] as const) }
-                : roll < 0.8
-                  ? { type: 'feed', cell }
-                  : { type: 'transfer', cell },
-          );
+  it(
+    'conserves energy through minutes of play with random actions',
+    () => {
+      BEAM.speed = saved.speed;
+      for (const seed of [5, 6]) {
+        const terrain = generateTerrain({ ...DEFAULT_TERRAIN, seed });
+        const w = createWorld(terrain, seed);
+        w.player.energy = 30;
+        const total = totalEnergy(w);
+        const rng = new Rng(seed);
+        let hatched = 0;
+        for (let tick = 0; tick < 20 * 240 && w.status === 'playing'; tick++) {
+          for (const e of step(w, 0.05)) if (e.type === 'hatched') hatched++;
+          if (tick % 10 === 0) {
+            const cell = rng.int(0, terrain.grid.count - 1);
+            const roll = rng.next();
+            applyIntent(
+              w,
+              roll < 0.4
+                ? { type: 'harvest', cell }
+                : roll < 0.6
+                  ? { type: 'place', cell, kind: rng.pick(['shard', 'seed', 'husk'] as const) }
+                  : roll < 0.8
+                    ? { type: 'feed', cell }
+                    : { type: 'transfer', cell },
+            );
+          }
+          expect(totalEnergy(w)).toBe(total);
         }
-        expect(totalEnergy(w)).toBe(total);
+        expect(hatched).toBeGreaterThan(0);
       }
-      expect(hatched).toBeGreaterThan(0);
-    }
-  }, SLOW);
+    },
+    SLOW,
+  );
 
-  it('is deterministic', () => {
-    BEAM.speed = saved.speed;
-    const play = () => {
-      const w = createWorld(generateTerrain({ ...DEFAULT_TERRAIN, seed: 12 }), 12);
-      run(w, 120);
-      return JSON.stringify([w.moths, w.stacks, w.player, w.rngState]);
-    };
-    expect(play()).toBe(play());
-  }, SLOW);
+  it(
+    'is deterministic',
+    () => {
+      BEAM.speed = saved.speed;
+      const play = () => {
+        const w = createWorld(generateTerrain({ ...DEFAULT_TERRAIN, seed: 12 }), 12);
+        run(w, 120);
+        return JSON.stringify([w.moths, w.stacks, w.player, w.rngState]);
+      };
+      expect(play()).toBe(play());
+    },
+    SLOW,
+  );
 });

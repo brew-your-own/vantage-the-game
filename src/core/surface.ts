@@ -33,7 +33,7 @@ export function sampleSurface(terrain: Terrain, x: number, z: number): SurfaceSa
   const dz = z - c.z;
 
   // Sector e spans angles [60e − 30°, 60e + 30°] and faces edge e.
-  const e = (((Math.round(Math.atan2(dz, dx) / (Math.PI / 3)) % 6) + 6) % 6);
+  const e = ((Math.round(Math.atan2(dz, dx) / (Math.PI / 3)) % 6) + 6) % 6;
   const nx = Math.cos((e * Math.PI) / 3);
   const nz = Math.sin((e * Math.PI) / 3);
   const proj = dx * nx + dz * nz;
@@ -84,16 +84,13 @@ function innerCorner(cx: number, cz: number, k: number): [number, number] {
   return [cx + o.x, cz + o.z];
 }
 
-function barycentric(
-  x: number,
-  z: number,
-  a: [number, number],
-  b: [number, number],
-  c: [number, number],
-): [number, number, number] {
-  const v0x = b[0] - a[0], v0z = b[1] - a[1];
-  const v1x = c[0] - a[0], v1z = c[1] - a[1];
-  const v2x = x - a[0], v2z = z - a[1];
+function barycentric(x: number, z: number, a: [number, number], b: [number, number], c: [number, number]): [number, number, number] {
+  const v0x = b[0] - a[0],
+    v0z = b[1] - a[1];
+  const v1x = c[0] - a[0],
+    v1z = c[1] - a[1];
+  const v2x = x - a[0],
+    v2z = z - a[1];
   const den = v0x * v1z - v1x * v0z;
   const w1 = (v2x * v1z - v1x * v2z) / den;
   const w2 = (v0x * v2z - v2x * v0z) / den;

@@ -2,15 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyIntent } from '../src/core/actions';
 import { ECOLOGY } from '../src/core/constants';
 import { hexDistance } from '../src/core/hex';
-import {
-  BEAM,
-  beamEta,
-  keeperSeesBodyAt,
-  keeperSightTiles,
-  lampVisibleTiles,
-  playerInLampSight,
-  playerLit,
-} from '../src/core/keeper';
+import { BEAM, beamEta, keeperSeesBodyAt, keeperSightTiles, lampVisibleTiles, playerInLampSight, playerLit } from '../src/core/keeper';
 import { step } from '../src/core/sim';
 import { hiddenFromLamp, pickKeeperCell, pickStartCell } from '../src/core/level';
 import { DEFAULT_TERRAIN, generateTerrain } from '../src/core/terrain';
@@ -280,15 +272,19 @@ describe('the beam', () => {
     expect(lampVisibleTiles(w)[behind]).toBe(0);
   });
 
-  it('is deterministic', () => {
-    const play = () => {
-      const terrain = generateTerrain({ ...DEFAULT_TERRAIN, seed: 9 });
-      const w = createWorld(terrain, 9);
-      run(w, 60);
-      return [keeperLamp(w).yaw, w.player.energy, w.rngState];
-    };
-    expect(play()).toEqual(play());
-  }, SLOW);
+  it(
+    'is deterministic',
+    () => {
+      const play = () => {
+        const terrain = generateTerrain({ ...DEFAULT_TERRAIN, seed: 9 });
+        const w = createWorld(terrain, 9);
+        run(w, 60);
+        return [keeperLamp(w).yaw, w.player.energy, w.rngState];
+      };
+      expect(play()).toEqual(play());
+    },
+    SLOW,
+  );
 });
 
 describe("the Keeper's sight overlay", () => {
@@ -325,30 +321,34 @@ describe("the Keeper's sight overlay", () => {
 });
 
 describe('the beam report', () => {
-  it('gives the same answers as asking each beam, step after step', async () => {
-    const { beamReport, playerLitBy, lampSeesBodyAt } = await import('../src/core/keeper');
-    const { CAMPAIGN, buildWorld } = await import('../src/core/levels');
-    for (const spec of [CAMPAIGN[0], CAMPAIGN[35], CAMPAIGN[45]]) {
-      const w = buildWorld(spec);
-      w.player.energy = 500;
-      // Stand where the Keeper can see the Wisp, so the beams find it as they turn.
-      const seen = keeperSightTiles(w);
-      const open = w.stacks.findIndex((s, i) => seen[i] && s.length === 0 && i !== w.keeper.cell && !w.relays.some((r) => r.cell === i));
-      spawn(w, open, 'husk');
-      w.player.cell = open;
-      let litSteps = 0;
-      for (let i = 0; i < 1200 && w.status === 'playing'; i++) {
-        step(w, 0.05);
-        const r = beamReport(w);
-        const keeper = keeperLamp(w);
-        expect(r.lit).toBe(playerLit(w));
-        expect(r.keeperLit).toBe(playerLitBy(w, keeper));
-        expect(r.relayHolds).toBe(w.lamps.some((l) => l !== keeper && l.holds && playerLitBy(w, l)));
-        expect(r.eta).toBe(beamEta(w));
-        expect(r.searchSees).toBe(!!keeper.search && lampSeesBodyAt(w, keeper, w.player.cell));
-        if (r.lit) litSteps++;
+  it(
+    'gives the same answers as asking each beam, step after step',
+    async () => {
+      const { beamReport, playerLitBy, lampSeesBodyAt } = await import('../src/core/keeper');
+      const { CAMPAIGN, buildWorld } = await import('../src/core/levels');
+      for (const spec of [CAMPAIGN[0], CAMPAIGN[35], CAMPAIGN[45]]) {
+        const w = buildWorld(spec);
+        w.player.energy = 500;
+        // Stand where the Keeper can see the Wisp, so the beams find it as they turn.
+        const seen = keeperSightTiles(w);
+        const open = w.stacks.findIndex((s, i) => seen[i] && s.length === 0 && i !== w.keeper.cell && !w.relays.some((r) => r.cell === i));
+        spawn(w, open, 'husk');
+        w.player.cell = open;
+        let litSteps = 0;
+        for (let i = 0; i < 1200 && w.status === 'playing'; i++) {
+          step(w, 0.05);
+          const r = beamReport(w);
+          const keeper = keeperLamp(w);
+          expect(r.lit).toBe(playerLit(w));
+          expect(r.keeperLit).toBe(playerLitBy(w, keeper));
+          expect(r.relayHolds).toBe(w.lamps.some((l) => l !== keeper && l.holds && playerLitBy(w, l)));
+          expect(r.eta).toBe(beamEta(w));
+          expect(r.searchSees).toBe(!!keeper.search && lampSeesBodyAt(w, keeper, w.player.cell));
+          if (r.lit) litSteps++;
+        }
+        expect(litSteps, `code ${spec.code}: the beam should find the idle Wisp at some point`).toBeGreaterThan(0);
       }
-      expect(litSteps, `code ${spec.code}: the beam should find the idle Wisp at some point`).toBeGreaterThan(0);
-    }
-  }, SLOW);
+    },
+    SLOW,
+  );
 });

@@ -65,7 +65,7 @@ import {
 } from './game/session';
 import { loadSettings } from './storage/settings';
 import { TargetHighlight, VisibilityOverlay, createWispMarker } from './render/overlays';
-import { access } from './render/access';
+import { setAccess } from './render/access';
 import { GameScene } from './render/scene';
 import { buildTerrainGeometry } from './render/terrainMesh';
 import { createTerrainMaterial } from './render/terrainShading';
@@ -80,6 +80,7 @@ import { Messages } from './ui/messages';
 import { Menu } from './ui/menu';
 import { lostHtml, tutorialDoneHtml, wonHtml } from './ui/endScreens';
 import { Fullscreen } from './ui/fullscreen';
+import { html, setHtml } from './ui/html';
 import { renderTutorialPanel } from './ui/tutorialPanel';
 import { installDevHandle } from './dev/devHandle';
 
@@ -129,8 +130,7 @@ const flyoverTiles = new VisibilityOverlay(0xffd36a, 0.55);
 
 /** Applies the accessibility settings to the renderers and the page. */
 function applyAccess(): void {
-  access.colorBlind = settings.colorBlind;
-  access.reducedMotion = settings.reducedMotion;
+  setAccess({ colorBlind: settings.colorBlind, reducedMotion: settings.reducedMotion });
   view.effects = settings.effects;
   // Colour-blind: magenta stripes, which read on every palette and without colour at all.
   if (settings.colorBlind) keeperOverlay.setStyle(0xff3ce0, 0.6, true);
@@ -151,14 +151,7 @@ relayArcs.onSnap = () => {
   keeperView.flare();
   sfx.play('snap');
 };
-view.scene.add(
-  flyoverTiles.mesh,
-  highlight.group,
-  overlay.mesh,
-  keeperOverlay.mesh,
-  marker,
-  ...views.groups,
-);
+view.scene.add(flyoverTiles.mesh, highlight.group, overlay.mesh, keeperOverlay.mesh, marker, ...views.groups);
 
 const title = new TitleScreen(view, keeperView);
 const flyover = new FlyoverPlayer(el('flyover'), flyoverTiles);
@@ -422,7 +415,10 @@ function motesTarget(): THREE.Vector3 {
   if (flow.mode === 'first-person' && flow.screen !== 'title') {
     const cam = view.camera;
     const fwd = cam.getWorldDirection(new THREE.Vector3());
-    return cam.position.clone().addScaledVector(fwd, 0.6).add(new THREE.Vector3(0, -0.22, 0));
+    return cam.position
+      .clone()
+      .addScaledVector(fwd, 0.6)
+      .add(new THREE.Vector3(0, -0.22, 0));
   }
   const eye = playerEye(world);
   return new THREE.Vector3(eye.x, eye.y, eye.z);
@@ -479,7 +475,10 @@ function act(intent: Intent): ActionResult {
 
 /** What the view points at (first person only), highlighted. */
 function updateTarget(): void {
-  target = flow.mode === 'first-person' ? aimAt(world, visible, playerEye(world), look.direction(), (m) => MothView.position(world, m, clock.elapsedTime)) : null;
+  target =
+    flow.mode === 'first-person'
+      ? aimAt(world, visible, playerEye(world), look.direction(), (m) => MothView.position(world, m, clock.elapsedTime))
+      : null;
   if (target) highlight.show(world.terrain, target.cell, target.canAct);
   else highlight.hide();
 }
@@ -543,7 +542,7 @@ function updateMusic(dt: number): void {
 function showEnd(cause: LossCause): void {
   document.exitPointerLock();
   renderTutorial();
-  endEl.innerHTML = lostHtml(cause);
+  setHtml(endEl, lostHtml(cause));
   endEl.style.display = 'flex';
 }
 
@@ -554,18 +553,21 @@ function showWin(): void {
   if (s.tutorial) {
     markTutorialDone();
     renderTutorial();
-    endEl.innerHTML = tutorialDoneHtml();
+    setHtml(endEl, tutorialDoneHtml());
   } else {
-    endEl.innerHTML = wonHtml({
-      energy: world.player.energy,
-      goal: energyStarFor(world, s.spec),
-      share: energyShareOf(s.spec),
-      time: world.time,
-      par: s.spec.par,
-      newBest: recordStars(levelCodeOf(s.spec), starsFor(world, s.spec)),
-      campaign: s.campaignIndex,
-      campaignLength: CAMPAIGN.length,
-    });
+    setHtml(
+      endEl,
+      wonHtml({
+        energy: world.player.energy,
+        goal: energyStarFor(world, s.spec),
+        share: energyShareOf(s.spec),
+        time: world.time,
+        par: s.spec.par,
+        newBest: recordStars(levelCodeOf(s.spec), starsFor(world, s.spec)),
+        campaign: s.campaignIndex,
+        campaignLength: CAMPAIGN.length,
+      }),
+    );
   }
   endEl.style.display = 'flex';
 }
@@ -627,7 +629,11 @@ const statsScreen = new StatsScreen(
 const levelMaker = new LevelMaker(el('maker'), (s) => loadLevel(s.code, false, s));
 
 // Esc or the browser can leave fullscreen too: the menu's button follows.
-const fullscreen = new Fullscreen(el('fullscreen') as HTMLButtonElement, () => menu.refresh(), () => messages.show('fullscreen unavailable'));
+const fullscreen = new Fullscreen(
+  el('fullscreen') as HTMLButtonElement,
+  () => menu.refresh(),
+  () => messages.show('fullscreen unavailable'),
+);
 
 /** A switch flipped: the menu shows it if open, else a message says it. */
 function switched(message: string): void {
@@ -654,7 +660,7 @@ function showPause(): void {
   if (flow.paused) {
     speech.silence();
     document.exitPointerLock();
-    pauseEl.innerHTML = `<h1>PAUSED</h1><p>[${K('pause')}] resume · [M] menu</p>`;
+    setHtml(pauseEl, html`<h1>PAUSED</h1><p>[${K('pause')}] resume · [M] menu</p>`);
   }
 }
 

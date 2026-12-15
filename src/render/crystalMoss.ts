@@ -76,7 +76,13 @@ class Kit {
   }
 
   /** A crystal from `from` along `dir`; returns its tip. */
-  crystal(from: THREE.Vector3, dir: THREE.Vector3, len: number, r: number, o: { tip?: number; core?: boolean; coreR?: number } = {}): THREE.Vector3 {
+  crystal(
+    from: THREE.Vector3,
+    dir: THREE.Vector3,
+    len: number,
+    r: number,
+    o: { tip?: number; core?: boolean; coreR?: number } = {},
+  ): THREE.Vector3 {
     const d = dir.clone().normalize();
     const tip = o.tip ?? r * 1.8;
     this.shell.push(place(crystalGeometry(r, len, tip), from, d, this.r(0, 1)));
@@ -175,7 +181,9 @@ const BUILDERS: Record<MossVariant, (k: Kit) => void> = {
       [0.2, 0.2, 0.19],
       [0.13, 0.18, 0.31],
     ];
-    tiers.forEach(([r, h, y], i) => k.shell.push(new THREE.ConeGeometry(r, h, 6).rotateY(i * 0.5 + k.r(0, 0.5)).translate(0, y + h / 2, 0)));
+    tiers.forEach(([r, h, y], i) =>
+      k.shell.push(new THREE.ConeGeometry(r, h, 6).rotateY(i * 0.5 + k.r(0, 0.5)).translate(0, y + h / 2, 0)),
+    );
     k.core.push(new THREE.CylinderGeometry(0.008, 0.014, 0.5, 4).translate(0, 0.25, 0));
     k.bead(V(0, 0.54, 0), 0.036, 0.3, 0.015);
   },

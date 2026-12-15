@@ -31,7 +31,9 @@ export function pickMoth(world: World, eye: V3, dir: V3, maxDistance: number, mo
   let bestT = maxDistance;
   for (const m of world.moths) {
     const p = mothAt(m);
-    const vx = p.x - eye.x, vy = p.y - eye.y, vz = p.z - eye.z;
+    const vx = p.x - eye.x,
+      vy = p.y - eye.y,
+      vz = p.z - eye.z;
     const t = vx * dir.x + vy * dir.y + vz * dir.z;
     if (t <= 0 || t >= bestT) continue;
     const d2 = vx * vx + vy * vy + vz * vz - t * t;

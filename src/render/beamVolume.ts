@@ -52,7 +52,10 @@ export class BeamVolume {
   private readonly lastK = new Float32Array(SLICES);
   private lastMode: HorizonMode | null = null;
 
-  constructor(private readonly length: number, near: THREE.Color) {
+  constructor(
+    private readonly length: number,
+    near: THREE.Color,
+  ) {
     this.texture = new THREE.DataTexture(this.horizon, SLICES, STEPS, THREE.RedFormat, THREE.UnsignedByteType);
     this.texture.magFilter = THREE.LinearFilter;
     this.texture.minFilter = THREE.LinearFilter;
@@ -114,12 +117,13 @@ export class BeamVolume {
     let same = this.lastMode === 'cached';
     for (let j = 0; j < SLICES; j++) {
       const a = (((j + 0.5) / SLICES) * 2 - 1) * BEAM_HALF_ANGLE;
-      const ca = Math.cos(a), sa = Math.sin(a);
+      const ca = Math.cos(a),
+        sa = Math.sin(a);
       const wx = e[0] * ca + e[8] * sa;
       const wz = e[2] * ca + e[10] * sa;
       const k = Math.hypot(wx, wz);
       const turn = Math.atan2(wz, wx) / TURN;
-      bins[j] = (Math.round((turn - Math.floor(turn)) * BINS)) % BINS;
+      bins[j] = Math.round((turn - Math.floor(turn)) * BINS) % BINS;
       ks[j] = k;
       kMax = Math.max(kMax, k);
       if (bins[j] !== this.lastBin[j] || Math.abs(k - this.lastK[j]) > 1e-6) same = false;
@@ -128,7 +132,7 @@ export class BeamVolume {
     this.lastBin.set(bins);
     this.lastK.set(ks);
     const reach = this.length * kMax;
-    if (!this.cache || !this.cache.fits(terrain, this.lamp, reach)) {
+    if (!this.cache?.fits(terrain, this.lamp, reach)) {
       this.cache = new Horizon(terrain, this.lamp.clone(), reach * 1.25);
     }
     const cache = this.cache;
@@ -152,7 +156,8 @@ export class BeamVolume {
     this.lastBin.fill(-1);
     for (let j = 0; j < SLICES; j++) {
       const a = (((j + 0.5) / SLICES) * 2 - 1) * BEAM_HALF_ANGLE;
-      const ca = Math.cos(a), sa = Math.sin(a);
+      const ca = Math.cos(a),
+        sa = Math.sin(a);
       let highest = -SLOPE_RANGE;
       for (let i = 0; i < STEPS; i++) {
         const r = ((i + 0.5) / STEPS) * this.length;
@@ -198,7 +203,8 @@ class Horizon {
     if (c) return c;
     c = new Float32Array(DEPTH);
     const a = (bin / BINS) * TURN;
-    const cx = Math.cos(a), cz = Math.sin(a);
+    const cx = Math.cos(a),
+      cz = Math.sin(a);
     let highest = -Infinity;
     for (let n = 0; n < DEPTH; n++) {
       const d = ((n + 0.5) / DEPTH) * this.reach;
@@ -220,7 +226,11 @@ function wedgeGeometry(L: number): THREE.BufferGeometry {
   const rings = 12;
   const point = (r: number, a: number, slope: number) => [r * Math.cos(a), slope * r, r * Math.sin(a)];
   const quad = (p: number[][], side = 0) => {
-    for (const [i, j, k] of [[0, 1, 2], [0, 2, 3]]) positions.push(...p[i], ...p[j], ...p[k]);
+    for (const [i, j, k] of [
+      [0, 1, 2],
+      [0, 2, 3],
+    ])
+      positions.push(...p[i], ...p[j], ...p[k]);
     for (let n = 0; n < 6; n++) sides.push(side);
   };
   const half = BEAM_HALF_ANGLE;
@@ -230,7 +240,8 @@ function wedgeGeometry(L: number): THREE.BufferGeometry {
     for (let s = 0; s < arcSegments; s++) {
       const a0 = -half + (2 * half * s) / arcSegments;
       const a1 = -half + (2 * half * (s + 1)) / arcSegments;
-      for (const slope of [TOP_SLOPE, BOTTOM_SLOPE]) quad([point(r0, a0, slope), point(r1, a0, slope), point(r1, a1, slope), point(r0, a1, slope)]);
+      for (const slope of [TOP_SLOPE, BOTTOM_SLOPE])
+        quad([point(r0, a0, slope), point(r1, a0, slope), point(r1, a1, slope), point(r0, a1, slope)]);
     }
     for (const a of [-half, half]) {
       quad([point(r0, a, TOP_SLOPE), point(r1, a, TOP_SLOPE), point(r1, a, BOTTOM_SLOPE), point(r0, a, BOTTOM_SLOPE)], 1);

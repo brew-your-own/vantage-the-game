@@ -4,17 +4,7 @@ import { beamEta, keeperSeesBodyAt, lampEta, lampSeesBodyAt, playerLit, playerLi
 import { step } from '../src/core/sim';
 import { cellTop } from '../src/core/surface';
 import { DEFAULT_TERRAIN, generateTerrain } from '../src/core/terrain';
-import {
-  type Lamp,
-  type World,
-  createWorld,
-  keeperLamp,
-  lampOn,
-  lampParams,
-  relayLampAt,
-  spawn,
-  totalEnergy,
-} from '../src/core/world';
+import { type Lamp, type World, createWorld, keeperLamp, lampOn, lampParams, relayLampAt, spawn, totalEnergy } from '../src/core/world';
 import { arena, at } from './helpers/worlds';
 
 const run = (w: World, seconds: number, dt = 0.05) => {

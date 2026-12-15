@@ -53,10 +53,18 @@ export function tierChanges(t: number): Change[] {
     lines.push({ focus, title, text, ...(demo ? { demo } : {}) });
 
   if (o.relays !== p.relays) {
-    add('relays', `${o.relays} Relays`, `${o.relays} Relays feed the Keeper now, ${o.relays - p.relays} more than before. Drain them all to darken its lamp.`);
+    add(
+      'relays',
+      `${o.relays} Relays`,
+      `${o.relays} Relays feed the Keeper now, ${o.relays - p.relays} more than before. Drain them all to darken its lamp.`,
+    );
   }
   if (o.relayReach !== undefined && o.relayReach !== p.relayReach) {
-    add('reach', `Reach ${o.relayReach}`, `Drain a Relay from within ${o.relayReach} tiles, not ${p.relayReach}: you must climb closer to each one.`);
+    add(
+      'reach',
+      `Reach ${o.relayReach}`,
+      `Drain a Relay from within ${o.relayReach} tiles, not ${p.relayReach}: you must climb closer to each one.`,
+    );
   }
   const lamps = o.relayLamps ?? 0;
   const prevLamps = p.relayLamps ?? 0;
@@ -70,7 +78,11 @@ export function tierChanges(t: number): Change[] {
     );
   }
   if (o.relayLampsHold && !p.relayLampsHold) {
-    add('relayLamps', 'Relay beams hold you', 'Relay beams no longer sweep past: they hold you like the Keeper’s. Get out of their reach, or into cover.');
+    add(
+      'relayLamps',
+      'Relay beams hold you',
+      'Relay beams no longer sweep past: they hold you like the Keeper’s. Get out of their reach, or into cover.',
+    );
   }
   const faster = (o.beamScale ?? 1) !== (p.beamScale ?? 1);
   const harder = (o.drainScale ?? 1) !== (p.drainScale ?? 1);

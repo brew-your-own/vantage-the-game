@@ -87,7 +87,10 @@ export class Weather {
     const dg = new THREE.BufferGeometry();
     dg.setAttribute('position', new THREE.BufferAttribute(this.dotPos, 3));
     dg.setAttribute('color', new THREE.BufferAttribute(this.dotCol, 4));
-    this.dots = new THREE.Points(dg, new THREE.PointsMaterial({ map: DOT_TEXTURE, vertexColors: true, transparent: true, depthWrite: false }));
+    this.dots = new THREE.Points(
+      dg,
+      new THREE.PointsMaterial({ map: DOT_TEXTURE, vertexColors: true, transparent: true, depthWrite: false }),
+    );
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.BufferAttribute(this.linePos, 3));
     lg.setAttribute('color', new THREE.BufferAttribute(this.lineCol, 4));
@@ -145,7 +148,8 @@ export class Weather {
     const n = this.tops.length / 3;
     let k = Math.floor(r.next() * n) * 3;
     for (let tries = 0; tries < 12; tries++) {
-      const dx = this.tops[k] - this.eye.x, dz = this.tops[k + 2] - this.eye.z;
+      const dx = this.tops[k] - this.eye.x,
+        dz = this.tops[k + 2] - this.eye.z;
       if (dx * dx + dz * dz < NEAR * NEAR) break;
       k = Math.floor(r.next() * n) * 3;
     }
@@ -190,7 +194,8 @@ export class Weather {
         break;
       case 'spores': {
         this.ground(i, r.range(0.3, 2.5));
-        const a = r.range(0, Math.PI * 2), s = r.range(0.04, 0.12);
+        const a = r.range(0, Math.PI * 2),
+          s = r.range(0.04, 0.12);
         this.setVel(i, Math.cos(a) * s, r.range(-0.02, 0.04), Math.sin(a) * s);
         this.life[i] = r.range(6, 10);
         break;
@@ -238,7 +243,9 @@ export class Weather {
       age[i] += dt;
       if (age[i] > life[i]) this.spawn(i, false);
       const p = phase[i];
-      let sx = 0, sz = 0, bright = 1;
+      let sx = 0,
+        sz = 0,
+        bright = 1;
       switch (kind) {
         case 'snow':
           sx = Math.sin(time * 1.1 + p) * 0.25;
@@ -297,11 +304,15 @@ export class Weather {
         this.dotCol.set([this.color.r * c, this.color.g * c, this.color.b * c, a], i * 4);
       } else {
         const t = look.tail ?? 0.05;
+        // biome-ignore format: the streak's two ends, one point (x, y, z) to a line
         this.linePos.set([
           pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2],
           pos[i * 3] - vel[i * 3] * t, pos[i * 3 + 1] - vel[i * 3 + 1] * t, pos[i * 3 + 2] - vel[i * 3 + 2] * t,
         ], i * 6);
-        this.lineCol.set([this.color.r * c, this.color.g * c, this.color.b * c, a, this.color.r * c, this.color.g * c, this.color.b * c, 0], i * 8);
+        this.lineCol.set(
+          [this.color.r * c, this.color.g * c, this.color.b * c, a, this.color.r * c, this.color.g * c, this.color.b * c, 0],
+          i * 8,
+        );
       }
     }
     const geo = look.draw === 'dot' ? this.dots.geometry : this.streaks.geometry;

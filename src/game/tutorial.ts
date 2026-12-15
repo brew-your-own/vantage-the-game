@@ -81,8 +81,7 @@ export const STEPS: readonly TutorialStep[] = [
   },
   {
     title: 'Plant a Seed',
-    text: (k) =>
-      `Towers are not the only way up. Aim at an empty tile further away and press ${k('seed')} to plant a Seed (2 energy).`,
+    text: (k) => `Towers are not the only way up. Aim at an empty tile further away and press ${k('seed')} to plant a Seed (2 energy).`,
     done: (s) => s.type === 'placed' && s.kind === 'seed',
     satisfied: (w) => w.stacks.some((st) => st.some((e) => e.kind === 'seed')),
   },

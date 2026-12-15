@@ -12,7 +12,12 @@ import { CAMPAIGN } from '../src/core/levels';
 import type { WorldOptions } from '../src/core/world';
 import { playLevel, solveLevel } from './solver';
 
-const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')).map(([k, v]) => [k, Number(v)]));
+const args = Object.fromEntries(
+  process.argv
+    .slice(2)
+    .map((a) => a.split('='))
+    .map(([k, v]) => [k, Number(v)]),
+);
 const pace = args.pace ?? 3;
 const overrides: Partial<WorldOptions> = {};
 for (const [k, v] of Object.entries(args)) {

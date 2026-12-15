@@ -59,4 +59,3 @@ export function arena(energy = 5, yaw = 0): World {
   spawn(world, world.player.cell, 'husk');
   return world;
 }
-

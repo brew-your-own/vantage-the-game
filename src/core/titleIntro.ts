@@ -118,7 +118,7 @@ export function introPlan(land: TitleLand): IntroPlan {
   return plan;
 }
 
-const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
 const easeOutCubic = (x: number) => 1 - (1 - x) ** 3;
 /** Overshoots a little, then settles: a tile that punches up and sinks back to its level. */
 const easeOutBack = (x: number) => {
@@ -129,12 +129,10 @@ const easeOutBack = (x: number) => {
 const jitter = (j: number, t: number) => Math.sin(j * 12.9898 + Math.floor(t * 24) * 78.233);
 
 /** 0 before the beam turns, 1 at full speed. */
-export const beamSpin = (plan: IntroPlan, t: number) =>
-  clamp01((t - plan.lettersEnd - INTRO.beamDelay) / INTRO.beamRamp);
+export const beamSpin = (plan: IntroPlan, t: number) => clamp01((t - plan.lettersEnd - INTRO.beamDelay) / INTRO.beamRamp);
 
 /** 0 until the wave starts, 1 once it is at full height. */
-export const waveIn = (plan: IntroPlan, t: number) =>
-  clamp01((t - plan.lettersEnd - INTRO.beamDelay - INTRO.waveDelay) / INTRO.waveRamp);
+export const waveIn = (plan: IntroPlan, t: number) => clamp01((t - plan.lettersEnd - INTRO.beamDelay - INTRO.waveDelay) / INTRO.waveRamp);
 
 /** How hard the ground is shaking (0–1): while the hill heaves up. */
 export function rumble(t: number): number {
@@ -150,14 +148,7 @@ export const keeperForm = (t: number) => clamp01((t - INTRO.keeperStart) / INTRO
  * ground, 1 = risen) of the plan's tiles at time t. `wave` scales the running wave (0 turns
  * it off, e.g. for reduced motion).
  */
-export function introFrame(
-  plan: IntroPlan,
-  t: number,
-  wave: number,
-  heights: Float32Array,
-  glow: Float32Array,
-  rise: Float32Array,
-): void {
+export function introFrame(plan: IntroPlan, t: number, wave: number, heights: Float32Array, glow: Float32Array, rise: Float32Array): void {
   const shockT = t - INTRO.keeperStart - INTRO.shockDelay;
   const shockFade = shockT > 0 && shockT < INTRO.shockLife ? (1 - shockT / INTRO.shockLife) ** 2 : 0;
   const front = shockT * INTRO.shockSpeed;

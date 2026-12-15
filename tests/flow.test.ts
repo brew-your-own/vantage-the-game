@@ -44,7 +44,13 @@ describe('the menu', () => {
   });
 
   it('a paused level is still paused under the menu and after it', () => {
-    const f = run([{ type: 'pause', on: true }, { type: 'menu', open: true }], level);
+    const f = run(
+      [
+        { type: 'pause', on: true },
+        { type: 'menu', open: true },
+      ],
+      level,
+    );
     expect(f.paused).toBe(true);
     expect(nextFlow(f, { type: 'menu', open: false }).paused).toBe(true);
   });
@@ -196,8 +202,20 @@ describe('a run through the screens by keyboard', () => {
     press(g, 'm');
     expect(g.flow).toMatchObject({ screen: 'title', menu: true });
     expect(g.log).toEqual([
-      'pause', 'none', 'pause', 'act', 'toggleOrbit', 'none', 'nextLevel',
-      'tierFlyover', 'none', 'endFlyover', 'openMenu', 'closeMenu', 'replay', 'toTitle',
+      'pause',
+      'none',
+      'pause',
+      'act',
+      'toggleOrbit',
+      'none',
+      'nextLevel',
+      'tierFlyover',
+      'none',
+      'endFlyover',
+      'openMenu',
+      'closeMenu',
+      'replay',
+      'toTitle',
     ]);
   });
 });

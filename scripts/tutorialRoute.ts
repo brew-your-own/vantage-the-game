@@ -89,7 +89,10 @@ const towerSteps = (cell: number, oldBody: number): RouteStep[] => [
 
 const spireSteps = (cell: number, oldBody: number): RouteStep[] => [
   { type: 'place', cell, kind: 'seed' },
-  ...Array.from({ length: SPIRE_MAX_LEVEL }, (): RouteStep[] => [{ type: 'feed', cell }, { type: 'grow', cell }]).flat(),
+  ...Array.from({ length: SPIRE_MAX_LEVEL }, (): RouteStep[] => [
+    { type: 'feed', cell },
+    { type: 'grow', cell },
+  ]).flat(),
   { type: 'transfer', cell },
   { type: 'harvest', cell: oldBody },
 ];
@@ -145,7 +148,10 @@ export function tutorialRoute(code: number, options: WorldOptions): TutorialRout
   if (!replay(steps)) return null;
   if (!climb(spireSteps, 2, MAX_DISTANCE)) return null;
 
-  for (const goal of [{ type: 'harvest', cell: relay }, { type: 'transfer', cell: w0.keeper.cell }] as Intent[]) {
+  for (const goal of [
+    { type: 'harvest', cell: relay },
+    { type: 'transfer', cell: w0.keeper.cell },
+  ] as Intent[]) {
     while (!replay([...steps, goal])) {
       if (!climb(spireSteps, 2, MAX_DISTANCE) && !climb(towerSteps, 1, MAX_DISTANCE)) return null;
     }

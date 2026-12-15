@@ -57,8 +57,7 @@ export function hiddenFromLamp(terrain: Terrain, keeperCell: number, cell: numbe
 function hiddenFrom(terrain: Terrain, from: { x: number; y: number; z: number }, cell: number): boolean {
   const t = cellTop(terrain, cell);
   return (
-    !segmentClear(terrain, from, { x: t.x, y: t.y + EYE_HEIGHT, z: t.z }) &&
-    !segmentClear(terrain, from, { x: t.x, y: t.y + 0.3, z: t.z })
+    !segmentClear(terrain, from, { x: t.x, y: t.y + EYE_HEIGHT, z: t.z }) && !segmentClear(terrain, from, { x: t.x, y: t.y + 0.3, z: t.z })
   );
 }
 
@@ -126,13 +125,7 @@ export function pickStartCell(terrain: Terrain, seed: number, keeperCell = -1): 
  * Places Relays on the upper half of the map, away from the Keeper and the start, spread
  * out by farthest-point selection (so they pull the player across the land).
  */
-export function pickRelayCells(
-  terrain: Terrain,
-  seed: number,
-  keeperCell: number,
-  startCell: number,
-  count: number,
-): number[] {
+export function pickRelayCells(terrain: Terrain, seed: number, keeperCell: number, startCell: number, count: number): number[] {
   const { grid, heights } = terrain;
   const rng = new Rng(seed ^ 0x2e1a75);
   const sorted = [...heights].sort((a, b) => a - b);

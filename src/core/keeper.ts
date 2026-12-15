@@ -3,17 +3,7 @@ import { BEAM, EYE_HEIGHT } from './constants';
 export { BEAM };
 import { cellTop } from './surface';
 import { type Vec3, segmentClear } from './visibility';
-import {
-  type Lamp,
-  type World,
-  columnTop,
-  entityEnergy,
-  keeperLamp,
-  lampOn,
-  lampParams,
-  playerEye,
-  supportY,
-} from './world';
+import { type Lamp, type World, columnTop, entityEnergy, keeperLamp, lampOn, lampParams, playerEye, supportY } from './world';
 
 /*
  * Lamps and their beams. Each lamp (world.lamps; the Keeper's first) sweeps a wedge of light

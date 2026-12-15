@@ -34,6 +34,7 @@ export interface LevelPalette {
   moss?: MossTint;
 }
 
+// biome-ignore format: a table, one palette's colours to a few lines, to compare at a glance
 export const PALETTES: readonly LevelPalette[] = [
   {
     name: 'meadow',

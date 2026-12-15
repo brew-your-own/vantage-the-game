@@ -1,7 +1,9 @@
+import { html, setHtml, trusted } from './html';
+
 /** Corner arrows pointing out (enter fullscreen) or in (leave it). */
 const ICON = {
-  enter: '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/>',
-  exit: '<path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/>',
+  enter: trusted('<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/>'),
+  exit: trusted('<path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/>'),
 };
 
 /**
@@ -42,8 +44,10 @@ export class Fullscreen {
     const label = this.on ? 'leave fullscreen' : 'fullscreen';
     this.button.title = label;
     this.button.setAttribute('aria-label', label);
-    this.button.innerHTML =
-      '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" ' +
-      `stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${this.on ? ICON.exit : ICON.enter}</svg>`;
+    setHtml(
+      this.button,
+      html`<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
+        stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${this.on ? ICON.exit : ICON.enter}</svg>`,
+    );
   }
 }

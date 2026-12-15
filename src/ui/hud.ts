@@ -5,6 +5,7 @@ import type { LevelSpec } from '../core/levels';
 import { ENERGY, type World, entityEnergy, keeperDark, keeperLamp, lampParams, mothsOn, relayAt, topOf } from '../core/world';
 import type { GameAction } from '../input/keymap';
 import { wobble } from '../render/access';
+import { html, setHtml } from './html';
 
 /** What the view is aimed at: a tile, and whether the Wisp can act on it. */
 export interface Target {
@@ -93,10 +94,9 @@ export class Hud {
     const e = Math.max(0, world.player.energy - this.pendingEnergy);
     const pips = '▮'.repeat(Math.min(e, 40)) + (e > 40 ? '+' : '');
     const star =
-      goal === null
-        ? ''
-        : ` <span class="goal ${e >= goal ? 'met' : ''}" title="hold this much at the summit for the energy star">★ ${goal}</span>`;
-    this.el.energy.innerHTML = `<b>ENERGY ${e}</b>${star} <span class="pips">${pips}</span>`;
+      goal !== null &&
+      html` <span class="goal ${e >= goal ? 'met' : ''}" title="hold this much at the summit for the energy star">★ ${goal}</span>`;
+    setHtml(this.el.energy, html`<b>ENERGY ${e}</b>${star} <span class="pips">${pips}</span>`);
   }
 
   /** A pulse on the energy count as energy lands. */
@@ -118,7 +118,7 @@ export class Hud {
   private relays(world: World, spec: LevelSpec): void {
     const marks = world.relays.map((r) => (r.drained ? '◇' : '◆')).join('');
     const time = `${clockText(world.time)} / par ${clockText(spec.par)}`;
-    this.el.relays.innerHTML = `RELAYS <span class="marks">${marks}</span> · ${time}`;
+    setHtml(this.el.relays, html`RELAYS <span class="marks">${marks}</span> · ${time}`);
     this.el.relays.className = world.time > spec.par ? 'over' : '';
   }
 
@@ -198,6 +198,6 @@ export class Hud {
       `${s.levelLabel} · ${K('yourView')} your view · ${K('keeperSight')} Keeper's sight · ${K('orbit')} orbit · ` +
         `${K('pause')} pause · ${K('mute')} sound ${s.muted ? 'off' : 'on'} · M menu`,
     );
-    this.el.hud.innerText = lines.join('\n');
+    this.el.hud.textContent = lines.join('\n');
   }
 }

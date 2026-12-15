@@ -1,12 +1,13 @@
 import type { LossCause } from '../core/sim';
 import { clockText } from './hud';
+import { type Html, html } from './html';
 
-const star = (on: boolean) => `<span class="${on ? 'on' : 'off'}">★</span>`;
+const star = (on: boolean) => html`<span class="${on ? 'on' : 'off'}">★</span>`;
 
 /** The screen after losing a level. */
-export function lostHtml(cause: LossCause): string {
+export function lostHtml(cause: LossCause): Html {
   const why = cause === 'beam' ? 'The Keeper drained your last energy.' : 'A moth fed on your last energy.';
-  return `<h1>YOUR LIGHT WENT OUT</h1><p>${why}</p><p>[Enter] retry this level · [M] title screen</p>`;
+  return html`<h1>YOUR LIGHT WENT OUT</h1><p>${why}</p><p>[Enter] retry this level · [M] title screen</p>`;
 }
 
 export interface WinSummary {
@@ -23,30 +24,25 @@ export interface WinSummary {
 }
 
 /** The screen after winning a level: its three stars, and what next. */
-export function wonHtml(w: WinSummary): string {
+export function wonHtml(w: WinSummary): Html {
   const energyStar = w.energy >= w.goal;
   const timeStar = w.time <= w.par;
   const next = w.campaign + 1 < w.campaignLength ? `level ${w.campaign + 2}` : 'a new level';
   // A free level has no next level: back to the level maker instead.
-  const keys =
-    w.campaign >= 0 ? `[Enter] ${next} · [R] replay · [M] title screen` : '[R] replay · [L] level maker · [M] title screen';
-  return (
-    `<h1 class="won">THE SUMMIT IS YOURS</h1>` +
-    `<p class="stars">${star(true)}${star(energyStar)}${star(timeStar)}</p>` +
-    `<p>${star(true)} took the summit · ${star(energyStar)} held ${w.energy} energy, ` +
-    `needed ${w.goal} (${Math.round(w.share * 100)}% of the island’s)` +
-    ` · ${star(timeStar)} within par (${clockText(w.time)} / ${clockText(w.par)})</p>` +
-    (w.newBest ? '<p>new best!</p>' : '') +
-    `<p>${keys}</p>`
-  );
+  const keys = w.campaign >= 0 ? `[Enter] ${next} · [R] replay · [M] title screen` : '[R] replay · [L] level maker · [M] title screen';
+  return html`<h1 class="won">THE SUMMIT IS YOURS</h1>
+    <p class="stars">${star(true)}${star(energyStar)}${star(timeStar)}</p>
+    <p>${star(true)} took the summit · ${star(energyStar)} held ${w.energy} energy,
+    needed ${w.goal} (${Math.round(w.share * 100)}% of the island’s)
+    · ${star(timeStar)} within par (${clockText(w.time)} / ${clockText(w.par)})</p>
+    ${w.newBest && html`<p>new best!</p>`}
+    <p>${keys}</p>`;
 }
 
 /** The screen after the tutorial's summit. */
-export function tutorialDoneHtml(): string {
-  return (
-    '<h1 class="won">TUTORIAL COMPLETE</h1>' +
-    '<p>That is the whole game. Real levels have more Relays, to drain from ever closer, a faster beam and hungrier moths:<br>' +
-    'hide from the beam, climb high, and spend your energy wisely.</p>' +
-    '<p>[Enter] level 1 · [R] replay the tutorial · [M] title screen</p>'
-  );
+export function tutorialDoneHtml(): Html {
+  return html`<h1 class="won">TUTORIAL COMPLETE</h1>
+    <p>That is the whole game. Real levels have more Relays, to drain from ever closer, a faster beam and hungrier moths:<br>
+    hide from the beam, climb high, and spend your energy wisely.</p>
+    <p>[Enter] level 1 · [R] replay the tutorial · [M] title screen</p>`;
 }

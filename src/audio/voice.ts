@@ -15,9 +15,10 @@ const VOLUME = 0.9;
 
 /** Recorded lines by id: the files in voice/ at build time (in dev, as they are dropped in). */
 const RECORDINGS: ReadonlyMap<string, string> = new Map(
-  Object.entries(
-    import.meta.glob<string>('/voice/*.mp3', { eager: true, query: '?url', import: 'default' }),
-  ).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.mp3'.length), url]),
+  Object.entries(import.meta.glob<string>('/voice/*.mp3', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [
+    path.slice(path.lastIndexOf('/') + 1, -'.mp3'.length),
+    url,
+  ]),
 );
 
 /** Whether a line has a recording. */

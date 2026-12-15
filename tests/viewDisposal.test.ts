@@ -75,7 +75,15 @@ describe('every world view keeps to the lifecycle', () => {
     });
     return geometries;
   };
-  const make = () => [new KeeperView(), new EntityView(), new MothView(), new RelayView(), new RelayLampView(), new RelayArcs(), new ActionFx()];
+  const make = () => [
+    new KeeperView(),
+    new EntityView(),
+    new MothView(),
+    new RelayView(),
+    new RelayLampView(),
+    new RelayArcs(),
+    new ActionFx(),
+  ];
 
   it('builds, refreshes, updates and frees each view on a later-tier level', () => {
     const world = buildWorld(CAMPAIGN[45]);
@@ -115,7 +123,7 @@ describe('every world view keeps to the lifecycle', () => {
     views.dispose();
     for (const v of views.list) {
       const left: THREE.Object3D[] = [];
-      v.group.traverse((o) => o instanceof THREE.Mesh || o instanceof THREE.InstancedMesh ? left.push(o) : undefined);
+      v.group.traverse((o) => (o instanceof THREE.Mesh || o instanceof THREE.InstancedMesh ? left.push(o) : undefined));
       // The Keeper keeps its tower (built once, for every level); the others empty out.
       if (v.name !== 'keeper') expect(left, v.name).toEqual([]);
     }

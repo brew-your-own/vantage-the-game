@@ -92,7 +92,13 @@ export class RelayArcs implements WorldView {
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     const line = new THREE.Line(
       g,
-      new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+      new THREE.LineBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      }),
     );
     line.frustumCulled = false;
     this.group.add(line);
@@ -103,14 +109,15 @@ export class RelayArcs implements WorldView {
   private reroll(arc: Arc): void {
     const wild = arc.snap === null ? 1 : 3;
     for (const s of arc.strands) {
-      let a = 0, b = 0;
+      let a = 0,
+        b = 0;
       for (let i = 0; i <= SEGMENTS; i++) {
         const t = i / SEGMENTS;
         const env = Math.sin(Math.PI * t);
         a = a * 0.6 + this.rng.range(-1, 1) * 0.4;
         b = b * 0.6 + this.rng.range(-1, 1) * 0.4;
-        s.jag[i * 2] = a * 0.18 * env * wild / s.weight ** 0.5;
-        s.jag[i * 2 + 1] = b * 0.18 * env * wild / s.weight ** 0.5;
+        s.jag[i * 2] = (a * 0.18 * env * wild) / s.weight ** 0.5;
+        s.jag[i * 2 + 1] = (b * 0.18 * env * wild) / s.weight ** 0.5;
       }
     }
   }
@@ -182,7 +189,8 @@ export class RelayArcs implements WorldView {
     for (const arc of this.arcs) {
       if (arc.snap !== null) continue;
       const pts = arc.strands[0].positions;
-      let best = 0, bd = Infinity;
+      let best = 0,
+        bd = Infinity;
       for (let i = 0; i <= SEGMENTS; i++) {
         const d = (pts[i * 3] - listener.x) ** 2 + (pts[i * 3 + 1] - listener.y) ** 2 + (pts[i * 3 + 2] - listener.z) ** 2;
         if (d < bd) [bd, best] = [d, i];
@@ -193,10 +201,11 @@ export class RelayArcs implements WorldView {
   }
 
   dispose(): void {
-    for (const arc of this.arcs) for (const s of arc.strands) {
-      s.line.geometry.dispose();
-      (s.line.material as THREE.Material).dispose();
-    }
+    for (const arc of this.arcs)
+      for (const s of arc.strands) {
+        s.line.geometry.dispose();
+        (s.line.material as THREE.Material).dispose();
+      }
     this.group.clear();
     this.arcs = [];
   }

@@ -121,7 +121,10 @@ export function installDevHandle(g: DevGame): void {
     perf,
     bench: (options?: { level?: number; seconds?: number; energy?: number }) => bench(g, options),
     /** Shadows in the beams: 'cached' (the game) or 'exact' (sampled every frame, as before). */
-    beamShadows: (mode?: HorizonMode) => (mode ? (BeamVolume.mode = mode) : BeamVolume.mode),
+    beamShadows: (mode?: HorizonMode) => {
+      if (mode) BeamVolume.mode = mode;
+      return BeamVolume.mode;
+    },
     /** Stops (or restarts) the live loop, to draw chosen frames with `drawFrame`. */
     liveLoop: (on: boolean) => g.view.renderer.setAnimationLoop(on ? g.loop : null),
     /** Draws one frame, `dt` seconds on (0: the scene as it stands, time stopped). */

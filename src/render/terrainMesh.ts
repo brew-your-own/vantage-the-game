@@ -66,8 +66,10 @@ export function buildTerrainGeometry(
 
   /** Pushes a triangle facing up (+Y), flipping winding if needed. */
   const triUp = (a: P, b: P, c: P, color: THREE.Color) => {
-    const ux = b[0] - a[0], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vz = c[2] - a[2];
+    const ux = b[0] - a[0],
+      uz = b[2] - a[2];
+    const vx = c[0] - a[0],
+      vz = c[2] - a[2];
     const ny = uz * vx - ux * vz; // Y component of (b-a) × (c-a)
     if (ny < 0) [b, c] = [c, b];
     pushTri(a, b, c, color);
@@ -103,8 +105,10 @@ export function buildTerrainGeometry(
       const j = grid.neighbor(i, e);
       if (j < 0) continue;
       const col = bevelColor([i, j]);
-      const a0 = inner(i, e), a1 = inner(i, e + 1);
-      const b0 = inner(j, e + 4), b1 = inner(j, e + 3);
+      const a0 = inner(i, e),
+        a1 = inner(i, e + 1);
+      const b0 = inner(j, e + 4),
+        b1 = inner(j, e + 3);
       triUp(a0, a1, b1, col);
       triUp(a0, b1, b0, col);
     }
@@ -133,15 +137,15 @@ export function buildTerrainGeometry(
 
 /** Finds surface edges used by only one triangle and extrudes them down to BASE_Y. */
 function addSkirtAndBase(positions: number[], colors: number[], color: THREE.Color): void {
-  const key = (i: number) =>
-    `${positions[i].toFixed(3)},${positions[i + 1].toFixed(3)},${positions[i + 2].toFixed(3)}`;
+  const key = (i: number) => `${positions[i].toFixed(3)},${positions[i + 1].toFixed(3)},${positions[i + 2].toFixed(3)}`;
   const edges = new Map<string, { a: number; b: number; count: number }>();
   const triCount = positions.length / 9;
   for (let t = 0; t < triCount; t++) {
     for (let e = 0; e < 3; e++) {
       const a = t * 9 + e * 3;
       const b = t * 9 + ((e + 1) % 3) * 3;
-      const ka = key(a), kb = key(b);
+      const ka = key(a),
+        kb = key(b);
       const k = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
       const entry = edges.get(k);
       if (entry) entry.count++;

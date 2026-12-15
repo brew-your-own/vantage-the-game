@@ -303,19 +303,36 @@ GPU time is measured with WebGL timer queries (`EXT_disjoint_timer_query_webgl2`
 
 ## Code quality
 
-- [ ] **Q1. Add a formatter and a lint config.**
-  Only `tsc` (strict) runs. The code is consistent because it is kept tidy by hand; a
-  formatter and a small lint config (unhandled promises, for one) would keep it so.
+- [x] **Q1. Add a formatter and a lint config.**
+  *Done:* Biome (`biome.json`, one pinned dev dependency) formats and lints; `npm run check`
+  runs both and CI runs it before the tests (`test.yml`, `deploy.yml`); `npm run format`
+  fixes formatting. Set to the code's existing style (2 spaces, single quotes, 140 columns).
+  The first format touched 55 files; three hand-aligned tables keep their layout with
+  `// biome-ignore format:` (the palettes, the tiers, the weather streak points).
+  Lint: Biome's recommended rules, less three style rules that don't fit this code
+  (non-null assertions, which S7 tracks; `forEach` callbacks that return a value; `return`
+  of a void call) and `useTemplate`. The ~15 findings were fixed: optional chains, a
+  clamp, an assignment inside an expression, a comma operator, two locals shadowing the
+  global `escape`; and the HUD set with `innerText` every frame (which forces a layout)
+  now uses `textContent`, with `white-space: pre-line` keeping its lines. `Math.pow` → `**`
+  in terrain generation changes no level (the fingerprint tests pass).
+  `noFloatingPromises` is on, but Biome has no full type information: it catches a call to
+  one of our own async functions left unhandled, not a browser API's promise.
 
-- [ ] **Q2. Build HTML through an escaping helper.**
-  21 `innerHTML` assignments in 9 modules build pages from strings. B2 came from exactly
-  this; no other live case was found, but each value relies on being escaped by hand.
-  *Proposal:* a small `html` template tag that escapes everything inserted into it.
+- [x] **Q2. Build HTML through an escaping helper.**
+  *Done:* `src/ui/html.ts`: the `html` template tag escapes everything inserted into it
+  unless it is markup from another `html` (or `trusted`, for the code's own constant
+  markup: two SVG icons and the level maker's explainer). `setHtml` is the only place that
+  sets `innerHTML`; `tests/html.test.ts` fails if any other code does. All 21 sites in 11
+  files converted. This also fixed a live case the review found: a key bound to `<` or `&`
+  broke the menu's controls table; it now shows as the character.
 
-- [ ] **Q3. Name the shared mutable state.**
-  `access`, `settings`, `perf` and `BeamVolume.mode` are module-level and mutable; the
-  renderers read `access` directly, so the dependency shows in no signature. Fine at this
-  size; worth passing explicitly if it grows.
+- [x] **Q3. Name the shared mutable state.**
+  *Done, after a closer look:* `settings` was never module state (main.ts loads it and
+  passes it). `perf` and `BeamVolume.mode` are dev-only switches written only by the dev
+  handle: left as they are. `access` was the real case: written by main.ts, read by 8
+  render modules, writable by any of them. Readers now get a read-only view; only
+  `setAccess()` changes it. Passing it through every renderer isn't worth it at this size.
 
 ## Smaller points
 
@@ -329,4 +346,4 @@ GPU time is measured with WebGL timer queries (`EXT_disjoint_timer_query_webgl2`
 1. B5: done.
 2. P4: turn off the canvas's antialias and measure, then consider a resolution scale.
 3. A8, A9, A10: done.
-4. Q1, then Q2.
+4. Q1, Q2, Q3: done.

@@ -92,7 +92,10 @@ describe('the hunting tiers', () => {
       const hunts = t >= 3;
       expect(w.rules.searchTime > 0, tier.name).toBe(hunts);
       expect(w.rules.keeperFade < 1, tier.name).toBe(hunts);
-      expect(relayLamps.every((l) => l.holds === hunts), tier.name).toBe(true);
+      expect(
+        relayLamps.every((l) => l.holds === hunts),
+        tier.name,
+      ).toBe(true);
     });
   });
 });

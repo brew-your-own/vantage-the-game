@@ -21,7 +21,9 @@ import { Hud, type HudElements, beamHum } from '../src/ui/hud';
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
 const seconds = Number(args.seconds ?? 60);
 const runs = Number(args.runs ?? 3);
-const [from, to = from] = String(args.levels ?? '41-50').split('-').map(Number);
+const [from, to = from] = String(args.levels ?? '41-50')
+  .split('-')
+  .map(Number);
 
 const FRAME = 1 / 60;
 const SIM_DT = 1 / 20;

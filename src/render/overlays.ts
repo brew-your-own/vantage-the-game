@@ -133,7 +133,8 @@ export class VisibilityOverlay {
       if (!v) return;
       const p = cellTop(terrain, cell);
       for (let k = 0; k < 6; k++) {
-        const a = corners[k], b = corners[(k + 1) % 6];
+        const a = corners[k],
+          b = corners[(k + 1) % 6];
         positions.push(p.x, p.y + LIFT, p.z, p.x + b.x, p.y + LIFT, p.z + b.z, p.x + a.x, p.y + LIFT, p.z + a.z);
       }
     });
@@ -145,10 +146,7 @@ export class VisibilityOverlay {
 
 /** Marker showing where the Wisp stands (only useful in the orbit debug camera). */
 export function createWispMarker(): THREE.Mesh {
-  const mesh = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.25),
-    new THREE.MeshBasicMaterial({ color: 0xfff27a, wireframe: true }),
-  );
+  const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), new THREE.MeshBasicMaterial({ color: 0xfff27a, wireframe: true }));
   mesh.visible = false;
   return mesh;
 }

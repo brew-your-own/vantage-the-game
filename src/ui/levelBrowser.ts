@@ -6,13 +6,13 @@ import { bestStars, unlocked } from '../storage/progress';
 import { drawLevelMap } from '../render/levelMap';
 import { paletteFor } from '../render/palettes';
 import { ROMAN, tierLabel, tierSummary } from './tiers';
+import { type Html, html, setHtml } from './html';
 
 const MAP_PX = 132;
 /** Codes per page in the explorer. */
 const PAGE = 20;
 
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
-
 
 /** Draws each pending map a few at a time, so opening the browser never freezes the page. */
 class MapQueue {
@@ -78,11 +78,11 @@ export class LevelBrowser {
   }
 
   /** A card with buttons under it: `extra` ones (dev explorer), then one opening it in the level maker. */
-  private withButtons(card: HTMLElement, spec: LevelSpec, extra = ''): HTMLElement {
+  private withButtons(card: HTMLElement, spec: LevelSpec, extra: Html | null = null): HTMLElement {
     const wrap = document.createElement('div');
     wrap.className = 'excard';
     const buttons = document.createElement('div');
-    buttons.innerHTML = `${extra}<button data-a="maker" title="look it over in the level maker: map, 3D, numbers">level maker</button>`;
+    setHtml(buttons, html`${extra}<button data-a="maker" title="look it over in the level maker: map, 3D, numbers">level maker</button>`);
     buttons.querySelector('[data-a="maker"]')!.addEventListener('click', () => this.openMaker(spec));
     wrap.append(card, buttons);
     return wrap;
@@ -90,16 +90,17 @@ export class LevelBrowser {
 
   private render(): void {
     this.queue.clear();
-    const tabs = import.meta.env.DEV
-      ? `<span class="tabs"><button data-view="campaign" class="${this.view === 'campaign' ? 'on' : ''}">campaign</button>` +
-        `<button data-view="explore" class="${this.view === 'explore' ? 'on' : ''}">explore codes (dev)</button></span>`
-      : '';
-    this.el.innerHTML =
-      '<div class="box">' +
-      `<h2>Levels ${tabs}<button id="browser-close">close [Esc]</button></h2>` +
-      '<p class="legend"><i class="k"></i> Keeper <i class="r"></i> Relay <i class="w"></i> your start <i class="m"></i> moss' +
-      ` <label><input type="checkbox" id="browser-sight" ${this.sight ? 'checked' : ''}> Keeper’s sight</label></p>` +
-      '<div id="browser-body"></div></div>';
+    const tabs =
+      import.meta.env.DEV &&
+      html`<span class="tabs"><button data-view="campaign" class="${this.view === 'campaign' ? 'on' : ''}">campaign</button><button data-view="explore" class="${this.view === 'explore' ? 'on' : ''}">explore codes (dev)</button></span>`;
+    setHtml(
+      this.el,
+      html`<div class="box">
+        <h2>Levels ${tabs}<button id="browser-close">close [Esc]</button></h2>
+        <p class="legend"><i class="k"></i> Keeper <i class="r"></i> Relay <i class="w"></i> your start <i class="m"></i> moss
+        <label><input type="checkbox" id="browser-sight" ${this.sight && html`checked`}> Keeper’s sight</label></p>
+        <div id="browser-body"></div></div>`,
+    );
     this.el.querySelector('#browser-close')!.addEventListener('click', () => this.hide());
     this.el.querySelector('#browser-sight')!.addEventListener('change', (e) => {
       this.sight = (e.target as HTMLInputElement).checked;
@@ -120,10 +121,11 @@ export class LevelBrowser {
     for (let t = 0; t * LEVELS_PER_TIER < CAMPAIGN.length; t++) {
       const section = document.createElement('section');
       const preview =
-        t > 0 && unlocked(t * LEVELS_PER_TIER)
-          ? ` <button data-preview="${t}" title="fly over the tier’s first level: what changes, shown on the land">▶ tier preview</button>`
-          : '';
-      section.innerHTML = `<h3>${tierLabel(t)} <span>levels ${t * LEVELS_PER_TIER + 1}–${Math.min(CAMPAIGN.length, (t + 1) * LEVELS_PER_TIER)} · ${tierSummary(t)}</span>${preview}</h3>`;
+        t > 0 &&
+        unlocked(t * LEVELS_PER_TIER) &&
+        html` <button data-preview="${t}" title="fly over the tier’s first level: what changes, shown on the land">▶ tier preview</button>`;
+      const levels = `levels ${t * LEVELS_PER_TIER + 1}–${Math.min(CAMPAIGN.length, (t + 1) * LEVELS_PER_TIER)}`;
+      setHtml(section, html`<h3>${tierLabel(t)} <span>${levels} · ${tierSummary(t)}</span>${preview}</h3>`);
       section.querySelector('[data-preview]')?.addEventListener('click', () => this.previewTier(t));
       const grid = document.createElement('div');
       grid.className = 'cards';
@@ -132,7 +134,7 @@ export class LevelBrowser {
         const open = unlocked(i);
         const card = this.card(
           spec,
-          `<b>${i + 1}</b><span class="stars">${open ? stars(bestStars(spec.code)) : 'locked'}</span><span class="code">code ${spec.code}</span>`,
+          html`<b>${i + 1}</b><span class="stars">${open ? stars(bestStars(spec.code)) : 'locked'}</span><span class="code">code ${spec.code}</span>`,
         );
         card.classList.toggle('locked', !open);
         card.classList.toggle('current', spec.code === this.current());
@@ -147,13 +149,17 @@ export class LevelBrowser {
   }
 
   private renderExplore(body: HTMLElement): void {
-    const tierOptions = TIERS.map((_, t) => `<option value="${t}" ${t === this.exploreTier ? 'selected' : ''}>${tierLabel(t)}</option>`).join('');
-    body.innerHTML =
-      '<form class="explore">' +
-      `<label>from code <input id="ex-from" inputmode="numeric" size="7" value="${this.exploreFrom}"></label> ` +
-      `<label>tier <select id="ex-tier">${tierOptions}</select></label> ` +
-      '<button type="button" id="ex-prev">◀ prev</button> <button type="submit">go</button> <button type="button" id="ex-next">next ▶</button>' +
-      `</form><p class="note">${tierSummary(this.exploreTier)} · fair: every Relay placed, start hidden, 20+ hidden tiles</p>`;
+    const tierOptions = TIERS.map(
+      (_, t) => html`<option value="${t}" ${t === this.exploreTier && html`selected`}>${tierLabel(t)}</option>`,
+    );
+    setHtml(
+      body,
+      html`<form class="explore">
+        <label>from code <input id="ex-from" inputmode="numeric" size="7" value="${this.exploreFrom}"></label>
+        <label>tier <select id="ex-tier">${tierOptions}</select></label>
+        <button type="button" id="ex-prev">◀ prev</button> <button type="submit">go</button> <button type="button" id="ex-next">next ▶</button>
+        </form><p class="note">${tierSummary(this.exploreTier)} · fair: every Relay placed, start hidden, 20+ hidden tiles</p>`,
+    );
     const read = () => {
       this.exploreFrom = Math.max(1, Number(body.querySelector<HTMLInputElement>('#ex-from')!.value) || 1);
       this.exploreTier = Number(body.querySelector<HTMLSelectElement>('#ex-tier')!.value);
@@ -163,7 +169,10 @@ export class LevelBrowser {
       read();
       this.render();
     });
-    body.querySelector('#ex-tier')!.addEventListener('change', () => (read(), this.render()));
+    body.querySelector('#ex-tier')!.addEventListener('change', () => {
+      read();
+      this.render();
+    });
     body.querySelector('#ex-next')!.addEventListener('click', () => {
       read();
       this.exploreFrom += PAGE;
@@ -191,21 +200,18 @@ export class LevelBrowser {
   private exploreCard(spec: LevelSpec, world: World, fair: boolean): HTMLElement {
     const ci = campaignIndex(spec.code);
     const peak = Math.max(...world.terrain.heights);
-    const info =
-      `<b>${spec.code}</b><span class="${fair ? 'ok' : 'bad'}">${fair ? 'fair' : 'unfair'}</span>` +
-      `<small>hidden ${hiddenTiles(world)} · start ${playerInLampSight(world) ? 'seen' : 'hidden'}<br>` +
-      `Relays ${world.relays.length}/${spec.options.relays} · peak ${peak}` +
-      (ci >= 0 ? `<br>campaign ${ci + 1} (tier ${ROMAN[tierOf(ci)]})` : '') +
-      '</small>';
+    const info = html`<b>${spec.code}</b><span class="${fair ? 'ok' : 'bad'}">${fair ? 'fair' : 'unfair'}</span>
+      <small>hidden ${hiddenTiles(world)} · start ${playerInLampSight(world) ? 'seen' : 'hidden'}<br>
+      Relays ${world.relays.length}/${spec.options.relays} · peak ${peak}${ci >= 0 && html`<br>campaign ${ci + 1} (tier ${ROMAN[tierOf(ci)]})`}</small>`;
     const card = this.card(spec, info, world);
-    const wrap = this.withButtons(card, spec, '<button data-a="play">play</button> ');
+    const wrap = this.withButtons(card, spec, html`<button data-a="play">play</button> `);
     wrap.querySelector('[data-a=play]')!.addEventListener('click', () => this.play(spec));
     card.addEventListener('click', () => this.play(spec));
     return wrap;
   }
 
   /** A card with the level's map (drawn later, by the queue) and a caption. */
-  private card(spec: LevelSpec, caption: string, world?: World): HTMLButtonElement {
+  private card(spec: LevelSpec, caption: Html, world?: World): HTMLButtonElement {
     const card = document.createElement('button');
     card.className = 'card';
     const canvas = document.createElement('canvas');
@@ -213,7 +219,7 @@ export class LevelBrowser {
     canvas.style.width = canvas.style.height = `${MAP_PX}px`;
     const cap = document.createElement('div');
     cap.className = 'cap';
-    cap.innerHTML = caption;
+    setHtml(cap, caption);
     card.append(canvas, cap);
     const draw = () => {
       const w = world ?? buildWorld(spec);

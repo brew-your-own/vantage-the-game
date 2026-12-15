@@ -101,7 +101,8 @@ export function composeBar(id: MusicIdentity, bar: number, mood: Mood, seed = 0)
   if (pressure > 0.3) {
     for (let b = 0; b < BEATS_PER_BAR; b += 2) events.push({ layer: 'perc', at: b, len: 0.3, drum: 'kick', vel: 0.5 + 0.4 * pressure });
     const hat = pressure > 0.7 ? 0.25 : 0.5;
-    for (let at = hat; at < BEATS_PER_BAR; at += hat * 2) events.push({ layer: 'perc', at, len: 0.05, drum: 'hat', vel: 0.2 + 0.3 * pressure });
+    for (let at = hat; at < BEATS_PER_BAR; at += hat * 2)
+      events.push({ layer: 'perc', at, len: 0.05, drum: 'hat', vel: 0.2 + 0.3 * pressure });
   }
 
   // Tension: a riser while the beam approaches, a dissonant cluster inside it.

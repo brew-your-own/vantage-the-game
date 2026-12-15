@@ -1,5 +1,6 @@
 import type { Stinger } from './composer';
 import type { Mood } from './mood';
+import { html, setHtml } from '../../ui/html';
 
 const SIGNALS: (keyof Mood)[] = ['exposure', 'lowEnergy', 'threat', 'progress', 'altitude', 'calm'];
 const STINGERS: Stinger[] = ['relay', 'dark', 'transfer', 'scatter', 'swat', 'win', 'lose'];
@@ -18,20 +19,20 @@ export class MoodPanel {
       'position:fixed;right:12px;top:56px;z-index:10;display:none;background:rgba(10,12,24,.92);' +
       'border:1px solid #3a4270;border-radius:6px;padding:10px 12px;font:12px monospace;color:#c8d0ff;width:260px';
     const rows = SIGNALS.map(
-      (k) =>
-        `<label style="display:flex;justify-content:space-between;gap:8px;margin:3px 0">${k}` +
-        `<input type="range" min="0" max="1" step="0.05" value="${k === 'calm' ? 1 : 0}" data-k="${k}"></label>`,
-    ).join('');
-    const buttons = STINGERS.map((s) => `<button data-s="${s}" style="font:11px monospace;margin:2px">${s}</button>`).join('');
-    this.el.innerHTML =
-      '<b>music mood (dev)</b><label style="display:block;margin:6px 0"><input type="checkbox" id="mood-on"> override the game</label>' +
-      rows +
-      `<div style="margin-top:6px">stingers: ${buttons}</div>`;
+      (k) => html`<label style="display:flex;justify-content:space-between;gap:8px;margin:3px 0">${k}
+        <input type="range" min="0" max="1" step="0.05" value="${k === 'calm' ? 1 : 0}" data-k="${k}"></label>`,
+    );
+    const buttons = STINGERS.map((s) => html`<button data-s="${s}" style="font:11px monospace;margin:2px">${s}</button>`);
+    setHtml(
+      this.el,
+      html`<b>music mood (dev)</b><label style="display:block;margin:6px 0"><input type="checkbox" id="mood-on"> override the game</label>
+        ${rows}<div style="margin-top:6px">stingers: ${buttons}</div>`,
+    );
     this.el.querySelector('#mood-on')!.addEventListener('change', () => this.read());
     this.el.querySelectorAll('input[type=range]').forEach((i) => i.addEventListener('input', () => this.read()));
-    this.el.querySelectorAll<HTMLButtonElement>('button[data-s]').forEach((b) =>
-      b.addEventListener('click', () => this.playStinger(b.dataset.s as Stinger)),
-    );
+    this.el
+      .querySelectorAll<HTMLButtonElement>('button[data-s]')
+      .forEach((b) => b.addEventListener('click', () => this.playStinger(b.dataset.s as Stinger)));
     document.body.appendChild(this.el);
   }
 

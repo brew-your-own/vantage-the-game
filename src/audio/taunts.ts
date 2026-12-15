@@ -30,14 +30,20 @@ export interface Line {
 
 export const TAUNTS: Record<TauntTrigger, readonly Line[]> = {
   start: [
-    { id: 'start-another-little-light', text: 'Another little light. Climb, if you can.', say: '[weary] Another little light. [chuckles] Climb, if you can.' },
-    { id: 'start-thousand-turns', text: 'I have watched this land for a thousand turns. Come.', say: '[slowly] I have watched this land for a thousand turns. [whispers] Come.' },
+    {
+      id: 'start-another-little-light',
+      text: 'Another little light. Climb, if you can.',
+      say: '[weary] Another little light. [chuckles] Climb, if you can.',
+    },
+    {
+      id: 'start-thousand-turns',
+      text: 'I have watched this land for a thousand turns. Come.',
+      say: '[slowly] I have watched this land for a thousand turns. [whispers] Come.',
+    },
     { id: 'start-small-and-patient', text: 'You are small, and I am patient.', say: '[calm] You are small... and I am patient.' },
     { id: 'start-every-light', text: 'Every light ends up in my lamp.', say: '[menacing] Every light ends up in my lamp.' },
   ],
-  firstSight: [
-    { id: 'first-sight', text: 'I see you now… you are going to die!', say: 'I see you now [sad laugh] you are going to die!' },
-  ],
+  firstSight: [{ id: 'first-sight', text: 'I see you now… you are going to die!', say: 'I see you now [sad laugh] you are going to die!' }],
   spotted: [
     { id: 'spotted-there-you-are', text: 'There you are.', say: '[pleased] There you are.' },
     { id: 'spotted-i-see-you', text: 'I see you.', say: '[whispers] I see you.' },
@@ -60,7 +66,11 @@ export const TAUNTS: Record<TauntTrigger, readonly Line[]> = {
     { id: 'low-energy-fading', text: 'You are fading.', say: '[softly] You are fading.' },
     { id: 'low-energy-so-dim', text: 'So dim now.', say: '[sighs] So dim now.' },
     { id: 'low-energy-almost-out', text: 'Almost out, little light.', say: '[mockingly tender] Almost out, little light.' },
-    { id: 'low-energy-barely-see-you', text: 'I can barely see you. Soon, not at all.', say: 'I can barely see you. [whispers] Soon, not at all.' },
+    {
+      id: 'low-energy-barely-see-you',
+      text: 'I can barely see you. Soon, not at all.',
+      say: 'I can barely see you. [whispers] Soon, not at all.',
+    },
   ],
   relay: [
     { id: 'relay-leave-them-alone', text: 'Leave my Relays alone.', say: '[angry] Leave my Relays alone.' },
@@ -71,7 +81,11 @@ export const TAUNTS: Record<TauntTrigger, readonly Line[]> = {
   ],
   dark: [
     { id: 'dark-still-here', text: 'Dark. But I am still here.', say: '[shaken] Dark. [menacing] But I am still here.' },
-    { id: 'dark-face-me', text: 'You put out my lamp. Now come and face me.', say: '[angry] You put out my lamp. [low, menacing] Now come and face me.' },
+    {
+      id: 'dark-face-me',
+      text: 'You put out my lamp. Now come and face me.',
+      say: '[angry] You put out my lamp. [low, menacing] Now come and face me.',
+    },
     { id: 'dark-blind', text: 'Blind. Not beaten.', say: '[defiant] Blind. Not beaten.' },
   ],
   scatter: [

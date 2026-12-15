@@ -89,7 +89,11 @@ export class ActionFx implements WorldView {
           end.copy(target());
           ctrl.lerpVectors(p0, end, 0.35).add(bend);
           const a = 1 - e;
-          sprite.position.set(0, 0, 0).addScaledVector(p0, a * a).addScaledVector(ctrl, 2 * a * e).addScaledVector(end, e * e);
+          sprite.position
+            .set(0, 0, 0)
+            .addScaledVector(p0, a * a)
+            .addScaledVector(ctrl, 2 * a * e)
+            .addScaledVector(end, e * e);
           sprite.visible = true;
           sprite.scale.setScalar((lead ? 0.22 : 0.14) * (1 - 0.6 * t) * Math.min(1, age * 8));
           if (t < 1) return true;

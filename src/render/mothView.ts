@@ -99,7 +99,13 @@ function createSwarm(id: number): SwarmObject {
   const aura = new THREE.Sprite(auraMat);
   root.add(aura, glow, motes, eyes);
   return {
-    root, motes, glow, positions, orbits, eyes, aura,
+    root,
+    motes,
+    glow,
+    positions,
+    orbits,
+    eyes,
+    aura,
     blinkEvery: 3 + 3 * hash2(id, 0, 59),
     materials: [eyeMat, glowMat, auraMat],
     pulseRate: 1.8 + 1.2 * hash2(id, 0, 67),
@@ -178,7 +184,8 @@ export class MothView implements WorldView {
       const z = Math.sin(ang) * r;
       const y = Math.sin(t * 1.7 + o.bob) * r * 0.35;
       // Tilt each mote's orbit about the forward axis, so the cloud is round, not a disc.
-      const c = Math.cos(o.tilt), s = Math.sin(o.tilt);
+      const c = Math.cos(o.tilt),
+        s = Math.sin(o.tilt);
       p[i * 3] = x * c - y * s;
       p[i * 3 + 1] = x * s + y * c;
       p[i * 3 + 2] = z;

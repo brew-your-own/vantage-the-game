@@ -2,6 +2,7 @@ import { CAMPAIGN } from '../core/levels';
 import { type LevelStats, type Run, allRuns, exportData, importLog, starsInFile, summarize } from '../storage/playLog';
 import { allBest, mergeBest, totalStars } from '../storage/progress';
 import { VERSION } from '../version';
+import { type Html, html, setHtml } from './html';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 /** Recent attempts listed under the table. */
@@ -15,9 +16,9 @@ const stars = (n: number) => {
   return '★'.repeat(k) + '☆'.repeat(3 - k);
 };
 const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
-const or = (x: number | null, f: (x: number) => string) => (x === null ? '—' : f(x));
-const escape = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const levelName = (campaign: number | null, code: string) => (campaign ? `${campaign}` : `code ${escape(code)}`);
+const or = <T>(x: number | null, f: (x: number) => T) => (x === null ? '—' : f(x));
+/** A campaign level by its number, any other by its code (text: a loaded log's code shows as it is). */
+const levelName = (campaign: number | null, code: string) => (campaign ? `${campaign}` : `code ${code}`);
 
 /**
  * High scores and stats: every level played, with its attempts, wins, losses, best stars,
@@ -56,20 +57,20 @@ export class StatsScreen {
     const lost = runs.filter((r) => r.outcome === 'lost').length;
     const time = runs.reduce((a, r) => a + r.time, 0);
     const campaignDone = CAMPAIGN.filter((s) => (allBest()[String(s.code)] ?? 0) > 0).length;
-    this.el.innerHTML =
-      '<div class="box">' +
-      '<h2>High scores &amp; stats <button id="stats-download" title="the play log as JSON: every attempt, per-level stats, and the tiers and campaign">download data (JSON)</button>' +
-      '<button id="stats-upload" title="add the attempts of a downloaded play log (from another browser, or production) to this one">load data (JSON)</button>' +
-      '<input type="file" id="stats-file" accept=".json,application/json" hidden>' +
-      '<button id="stats-close">close [Esc]</button></h2>' +
-      (this.message ? `<p class="${this.message.bad ? 'bad' : 'ok'}">${escape(this.message.text)}</p>` : '') +
-      `<p class="totals"><b>${totalStars()}</b> / ${CAMPAIGN.length * 3} stars · <b>${campaignDone}</b> / ${CAMPAIGN.length} campaign levels won · ` +
-      `<b>${runs.length}</b> attempts: ${won} won, ${lost} lost, ${runs.length - won - lost} left · ${hours(time)} played</p>` +
-      (levels.length ? this.table(levels) : '<p class="note">No levels played yet.</p>') +
-      (runs.length ? this.recent(runs) : '') +
-      '<p class="note">Kept in this browser only. Attempts are logged from v1.6.2 on: stars won earlier show, with no attempts. ' +
-      'A level left with nothing done in its first seconds isn’t counted. Loading a downloaded log adds its attempts here, and its stars where they beat yours.</p>' +
-      '</div>';
+    const message = this.message && html`<p class="${this.message.bad ? 'bad' : 'ok'}">${this.message.text}</p>`;
+    setHtml(
+      this.el,
+      html`<div class="box">
+        <h2>High scores &amp; stats <button id="stats-download" title="the play log as JSON: every attempt, per-level stats, and the tiers and campaign">download data (JSON)</button><button id="stats-upload" title="add the attempts of a downloaded play log (from another browser, or production) to this one">load data (JSON)</button><input type="file" id="stats-file" accept=".json,application/json" hidden><button id="stats-close">close [Esc]</button></h2>
+        ${message}
+        <p class="totals"><b>${totalStars()}</b> / ${CAMPAIGN.length * 3} stars · <b>${campaignDone}</b> / ${CAMPAIGN.length} campaign levels won ·
+        <b>${runs.length}</b> attempts: ${won} won, ${lost} lost, ${runs.length - won - lost} left · ${hours(time)} played</p>
+        ${levels.length ? this.table(levels) : html`<p class="note">No levels played yet.</p>`}
+        ${runs.length > 0 && this.recent(runs)}
+        <p class="note">Kept in this browser only. Attempts are logged from v1.6.2 on: stars won earlier show, with no attempts.
+        A level left with nothing done in its first seconds isn’t counted. Loading a downloaded log adds its attempts here, and its stars where they beat yours.</p>
+      </div>`,
+    );
     this.el.querySelector('#stats-close')!.addEventListener('click', () => this.hide());
     this.el.querySelector('#stats-download')!.addEventListener('click', () => this.download());
     const file = this.el.querySelector<HTMLInputElement>('#stats-file')!;
@@ -86,31 +87,26 @@ export class StatsScreen {
     );
   }
 
-  private table(levels: LevelStats[]): string {
-    const head =
-      '<tr><th>level</th><th>tier</th><th>best</th><th title="attempts">tries</th><th>won</th><th title="lost to a beam / to Moths">lost</th>' +
-      '<th title="left the level before the end">left</th><th title="won / (won + lost)">win rate</th>' +
-      '<th title="attempts until the first win">1st win</th><th title="fastest win / par">best time</th>' +
-      '<th title="most energy left on a win">best energy</th><th title="mean energy lost per attempt to beams / to Moths">lost to beam / moth</th>' +
-      '<th>played</th><th></th></tr>';
-    const rows = levels
-      .map((l) => {
-        const lost = l.lost ? `${l.lost} <small>(${l.lostToBeam}/${l.lostToMoth})</small>` : '0';
-        const time = or(l.bestTime, (t) => `<span class="${t <= l.par ? 'ok' : ''}">${clock(t)}</span> <small>/ ${clock(l.par)}</small>`);
-        const play = l.campaign ? `<button data-play="${l.code}" title="play level ${l.campaign}">play</button>` : '';
-        return (
-          `<tr><td>${levelName(l.campaign, l.code)}</td><td>${ROMAN[l.tier - 1] ?? l.tier}</td>` +
-          `<td class="stars">${stars(l.bestStars)}</td><td>${l.tries}</td><td>${l.won}</td><td>${lost}</td><td>${l.quit}</td>` +
-          `<td>${pct(l.winRate)}</td><td>${or(l.triesToFirstWin, String)}</td><td>${time}</td>` +
-          `<td>${or(l.bestEnergy, String)}</td><td>${l.tries ? `${l.meanBurned.toFixed(1)} / ${l.meanLeeched.toFixed(1)}` : '—'}</td>` +
-          `<td>${l.tries ? clock(l.totalTime) : '—'}</td><td>${play}</td></tr>`
-        );
-      })
-      .join('');
-    return `<div class="scroll"><table>${head}${rows}</table></div>`;
+  private table(levels: LevelStats[]): Html {
+    const head = html`<tr><th>level</th><th>tier</th><th>best</th><th title="attempts">tries</th><th>won</th><th title="lost to a beam / to Moths">lost</th>
+      <th title="left the level before the end">left</th><th title="won / (won + lost)">win rate</th>
+      <th title="attempts until the first win">1st win</th><th title="fastest win / par">best time</th>
+      <th title="most energy left on a win">best energy</th><th title="mean energy lost per attempt to beams / to Moths">lost to beam / moth</th>
+      <th>played</th><th></th></tr>`;
+    const rows = levels.map((l) => {
+      const lost = l.lost ? html`${l.lost} <small>(${l.lostToBeam}/${l.lostToMoth})</small>` : '0';
+      const time = or(l.bestTime, (t) => html`<span class="${t <= l.par ? 'ok' : ''}">${clock(t)}</span> <small>/ ${clock(l.par)}</small>`);
+      const play = l.campaign ? html`<button data-play="${l.code}" title="play level ${l.campaign}">play</button>` : null;
+      return html`<tr><td>${levelName(l.campaign, l.code)}</td><td>${ROMAN[l.tier - 1] ?? l.tier}</td>
+        <td class="stars">${stars(l.bestStars)}</td><td>${l.tries}</td><td>${l.won}</td><td>${lost}</td><td>${l.quit}</td>
+        <td>${pct(l.winRate)}</td><td>${or(l.triesToFirstWin, String)}</td><td>${time}</td>
+        <td>${or(l.bestEnergy, String)}</td><td>${l.tries ? `${l.meanBurned.toFixed(1)} / ${l.meanLeeched.toFixed(1)}` : '—'}</td>
+        <td>${l.tries ? clock(l.totalTime) : '—'}</td><td>${play}</td></tr>`;
+    });
+    return html`<div class="scroll"><table>${head}${rows}</table></div>`;
   }
 
-  private recent(runs: readonly Run[]): string {
+  private recent(runs: readonly Run[]): Html {
     const rows = runs
       .slice(-RECENT)
       .reverse()
@@ -118,17 +114,14 @@ export class StatsScreen {
         const when = new Date(r.started).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
         const how =
           r.outcome === 'won'
-            ? `<span class="stars">${stars(r.stars)}</span>`
+            ? html`<span class="stars">${stars(r.stars)}</span>`
             : r.outcome === 'lost'
-              ? `<span class="bad">lost to ${r.cause === 'moth' ? 'Moths' : 'a beam'}</span>`
-              : '<span class="note">left</span>';
-        return (
-          `<tr><td>${when}</td><td>${levelName(r.campaign, r.code)}</td><td>${how}</td><td>${clock(r.time)}</td>` +
-          `<td>${r.relaysDrained}/${r.relays} Relays</td><td>${r.energyEnd} energy</td></tr>`
-        );
-      })
-      .join('');
-    return `<h3>Latest attempts</h3><div class="scroll"><table class="recent">${rows}</table></div>`;
+              ? html`<span class="bad">lost to ${r.cause === 'moth' ? 'Moths' : 'a beam'}</span>`
+              : html`<span class="note">left</span>`;
+        return html`<tr><td>${when}</td><td>${levelName(r.campaign, r.code)}</td><td>${how}</td><td>${clock(r.time)}</td>
+          <td>${r.relaysDrained}/${r.relays} Relays</td><td>${r.energyEnd} energy</td></tr>`;
+      });
+    return html`<h3>Latest attempts</h3><div class="scroll"><table class="recent">${rows}</table></div>`;
   }
 
   private async upload(file: File): Promise<void> {
@@ -142,8 +135,10 @@ export class StatsScreen {
     const raised = r.ok ? mergeBest(starsInFile(data)) : 0;
     this.message = r.ok
       ? {
-          text: `${file.name}: ${r.added} attempt${r.added === 1 ? '' : 's'} added` +
-            (r.skipped ? `, ${r.skipped} already here or unreadable` : '') + ` · ${r.total} in all · ` +
+          text:
+            `${file.name}: ${r.added} attempt${r.added === 1 ? '' : 's'} added` +
+            (r.skipped ? `, ${r.skipped} already here or unreadable` : '') +
+            ` · ${r.total} in all · ` +
             (raised ? `stars raised on ${raised} level${raised === 1 ? '' : 's'}` : 'no stars to add'),
           bad: false,
         }

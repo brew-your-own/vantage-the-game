@@ -10,8 +10,7 @@ import type { MossTint } from './palettes';
 import type { WorldView } from './view';
 import { perf } from '../dev/perf';
 
-const mat = (color: number, emissive = 0x000000) =>
-  new THREE.MeshLambertMaterial({ color, emissive, flatShading: true });
+const mat = (color: number, emissive = 0x000000) => new THREE.MeshLambertMaterial({ color, emissive, flatShading: true });
 
 const MATERIALS: Record<Exclude<EntityKind, 'moss' | 'shard'>, THREE.Material> = {
   husk: mat(0xb9a6e0, 0x1a1030),
@@ -24,7 +23,12 @@ const MATERIALS: Record<Exclude<EntityKind, 'moss' | 'shard'>, THREE.Material> =
  * blocks sight like a solid.
  */
 const SHARD_SHELL = new THREE.MeshLambertMaterial({
-  color: 0x8fe4f4, emissive: 0x16526a, flatShading: true, transparent: true, opacity: 0.75, depthWrite: false,
+  color: 0x8fe4f4,
+  emissive: 0x16526a,
+  flatShading: true,
+  transparent: true,
+  opacity: 0.75,
+  depthWrite: false,
 });
 const SHARD_CORE = new THREE.MeshBasicMaterial({ color: 0x5fd6ee });
 
@@ -91,7 +95,13 @@ const POOL_MATERIAL = new THREE.MeshBasicMaterial({ ...glowMaterial, color: 0xb8
 
 /** Moss crystal: lit from inside, partly see-through; its core and motes glow through it. */
 const MOSS_SHELL = new THREE.MeshLambertMaterial({
-  color: 0xd8ff9a, emissive: 0x2c520c, flatShading: true, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide,
+  color: 0xd8ff9a,
+  emissive: 0x2c520c,
+  flatShading: true,
+  transparent: true,
+  opacity: 0.5,
+  depthWrite: false,
+  side: THREE.DoubleSide,
 });
 const MOSS_CORE = new THREE.MeshBasicMaterial({ color: 0xe8ff9a });
 
@@ -162,7 +172,13 @@ function seedMesh(): THREE.Mesh {
  * by a spine brighter than the bloom threshold, so it reads as glass lit within.
  */
 const SPIRE_SHELL = new THREE.MeshLambertMaterial({
-  color: 0xffc27a, emissive: 0x5a2a08, flatShading: true, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide,
+  color: 0xffc27a,
+  emissive: 0x5a2a08,
+  flatShading: true,
+  transparent: true,
+  opacity: 0.62,
+  depthWrite: false,
+  side: THREE.DoubleSide,
 });
 const SPIRE_CORE = new THREE.MeshBasicMaterial();
 SPIRE_CORE.color.setRGB(1.7, 0.85, 0.25);
@@ -336,6 +352,7 @@ function buildItem(e: Entity, look: string): Item {
 function disposeNonShared(obj: THREE.Object3D): void {
   obj.traverse((o) => {
     const shared = [SHARD_GEOMETRY, SHARD_CORE_GEOMETRY, MOTE_GEOMETRY, POOL_GEOMETRY];
-    if (o instanceof THREE.Mesh && !shared.includes(o.geometry) && !isMossGeometry(o.geometry) && !isSpireGeometry(o.geometry)) o.geometry.dispose();
+    if (o instanceof THREE.Mesh && !shared.includes(o.geometry) && !isMossGeometry(o.geometry) && !isSpireGeometry(o.geometry))
+      o.geometry.dispose();
   });
 }

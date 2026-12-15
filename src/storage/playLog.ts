@@ -184,7 +184,7 @@ export type MergeResult = { ok: true; added: number; skipped: number; total: num
  */
 export function mergeLog(log: readonly Run[], data: unknown): { result: MergeResult; runs: Run[] } {
   const file = data as { format?: unknown; runs?: unknown };
-  if (!file || file.format !== 'vantage-play-log' || !Array.isArray(file.runs)) {
+  if (file?.format !== 'vantage-play-log' || !Array.isArray(file.runs)) {
     return { result: { ok: false, reason: 'not a Vantage play log (a file from “download data”)' }, runs: [...log] };
   }
   const seen = new Set(log.map(runKey));
@@ -209,7 +209,7 @@ export function mergeLog(log: readonly Run[], data: unknown): { result: MergeRes
 export function starsInFile(data: unknown): Record<string, number> {
   const file = data as { format?: unknown; bestStars?: unknown; campaign?: unknown; runs?: unknown };
   const best: Record<string, number> = {};
-  if (!file || file.format !== 'vantage-play-log') return best;
+  if (file?.format !== 'vantage-play-log') return best;
   const add = (code: unknown, n: unknown) => {
     if ((typeof code !== 'string' && typeof code !== 'number') || !LOGGED_CODE.test(String(code))) return;
     if (typeof n !== 'number' || !(n > 0)) return;
@@ -320,16 +320,18 @@ export function exportData(build: string, best: Readonly<Record<string, number>>
     notes: {
       times: 'seconds of game time; pauses and menus excluded',
       stars:
-        '1 for the summit, 1 for holding energyGoal at the summit (the tier\'s energyShare of the island\'s total energy, ' +
+        "1 for the summit, 1 for holding energyGoal at the summit (the tier's energyShare of the island's total energy, " +
         'which play never changes), 1 for finishing within par. Before v1.7.0: energy star at 10, par 120 + 60 s per Relay',
       par: 'seconds + seconds per Relay, by tier (tiers[].par); v1.7.0: tiers I-II 45 + 25 s, III 30 + 25 s, IV-V 20 + 20 s',
-      hunting: 'from v1.7.0, tiers with searchTime: the Keeper searches where it lost the Wisp for that many seconds, ' +
+      hunting:
+        'from v1.7.0, tiers with searchTime: the Keeper searches where it lost the Wisp for that many seconds, ' +
         'its beam fades by keeperFade as Relays are drained (1: fully, 0: not at all), and relayLampsHold Relay beams hold the Wisp',
       refusals: 'refused actions by what was tried and why (from v1.7.0); actions.failed counts them all',
-      beams: 'from v1.7.0: burnedBy and litBy split the beam drain and lit seconds between the Keeper and Relay beams; ' +
+      beams:
+        'from v1.7.0: burnedBy and litBy split the beam drain and lit seconds between the Keeper and Relay beams; ' +
         'searches counts the hunting Keeper starting a search, refound the searches that caught the Wisp again',
       outcome: 'won | lost (cause: beam or moth) | quit (left the level, restarted, or closed the page)',
-      tier: '1-based; levels per campaign tier: ' + LEVELS_PER_TIER,
+      tier: `1-based; levels per campaign tier: ${LEVELS_PER_TIER}`,
       winRate: 'won / (won + lost); quits left out',
       bestStars: 'includes stars won before the play log existed (those have no attempts)',
     },
@@ -349,4 +351,3 @@ export function exportData(build: string, best: Readonly<Record<string, number>>
     runs: log,
   };
 }
-

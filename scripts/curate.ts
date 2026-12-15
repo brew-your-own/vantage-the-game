@@ -36,8 +36,7 @@ const kept = fresh ? [] : CAMPAIGN_CODES.slice(0, LEVELS);
 const used = new Set<number>([...kept, TUTORIAL.code]);
 const picks: Pick[] = [];
 
-const worldAt = (code: number, tier: number) =>
-  createWorld(generateTerrain({ ...DEFAULT_TERRAIN, seed: code }), code, TIERS[tier].options);
+const worldAt = (code: number, tier: number) => createWorld(generateTerrain({ ...DEFAULT_TERRAIN, seed: code }), code, TIERS[tier].options);
 
 for (const [i, code] of kept.entries()) {
   const tier = tierOf(i);

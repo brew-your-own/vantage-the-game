@@ -4,7 +4,11 @@ import { defineConfig } from 'vite';
 /** Output of a git command, or null outside a git checkout. */
 function git(args: string): string | null {
   try {
-    return execSync(`git ${args}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || null;
+    return (
+      execSync(`git ${args}`, { stdio: ['ignore', 'pipe', 'ignore'] })
+        .toString()
+        .trim() || null
+    );
   } catch {
     return null;
   }

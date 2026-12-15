@@ -1,7 +1,17 @@
 import { rateDifficulty } from '../core/difficulty';
 import { MIN_HIDDEN, hiddenTiles, isFairWorld, randomFairCode } from '../core/fair';
 import { keeperSightTiles, playerInLampSight } from '../core/keeper';
-import { type DialKey, type Dials, type LevelCode, dialInfo, hillDial, parseLevelCode, reliefDial, rolledPalette, terrainFor } from '../core/levelCode';
+import {
+  type DialKey,
+  type Dials,
+  type LevelCode,
+  dialInfo,
+  hillDial,
+  parseLevelCode,
+  reliefDial,
+  rolledPalette,
+  terrainFor,
+} from '../core/levelCode';
 import {
   FREE_TIER,
   LEVELS_PER_TIER,
@@ -21,6 +31,7 @@ import { DEFAULT_TERRAIN } from '../core/terrain';
 import { type World, totalEnergy } from '../core/world';
 import type { DifficultyReply, DifficultyRequest } from './difficultyWorker';
 import { tierLabel, tierSummary } from './tiers';
+import { type HtmlValue, html, setHtml, trusted } from './html';
 import { bestStars, unlocked } from '../storage/progress';
 import { drawLevelMap } from '../render/levelMap';
 import type { LevelViewer } from '../render/levelViewer';
@@ -37,41 +48,43 @@ const SLIDERS: readonly DialKey[] = ['h', 'r', 't', 'c', 'e', 'k'];
 const ROLLED: readonly DialKey[] = ['h', 'r', 'p'];
 
 /** How a level code becomes a level (src/core/terrain.ts, level.ts, world.ts, levelCode.ts), for players. */
-const HOW_IT_GROWS =
+// The code's own text, with numbers from its constants: no text from outside.
+const HOW_IT_GROWS = trusted(
   '<details class="maker-how"><summary>how a level grows from its code</summary>' +
-  '<p>A level code is a number, the <b>seed</b>, maybe followed by a dash and <b>dials</b>: a letter and one digit ' +
-  'each, like <code>372120-h2k1</code>. The seed drives a random number generator, so the same code always builds the ' +
-  'same level: a code is all you need to share one. The dials shape what the seed grows; a dial left out takes its ' +
-  'usual value, or, for hill size, relief and palette, the one the seed rolls. Moving a dial reshapes the same island ' +
-  'rather than rolling a new one, though the Keeper, your start and the Relays may move with the land.</p>' +
-  '<ol>' +
-  '<li><b>The land.</b> Smooth fractal noise (layers of soft random waves) is sampled at each of the island’s ' +
-  `${3 * DEFAULT_TERRAIN.radius * (DEFAULT_TERRAIN.radius + 1) + 1} hex tiles. The seed sets the noise’s pattern, ` +
-  'how broad its hills are (<b>h</b>) and how deep its valleys (<b>r</b>). The <b>e</b> dial can raise a rim of hills ' +
-  `at the edge or lower the land to low shores. Heights are cut into terraces 0 to ${DEFAULT_TERRAIN.maxHeight}; ` +
-  'tiles then join the height most of their neighbours share, which widens flat ledges (<b>t</b>: how many times), ' +
-  `and no step between neighbours may be higher than the <b>c</b> dial (usually ${DEFAULT_TERRAIN.maxStep}).</li>` +
-  '<li><b>The Keeper</b> stands on a hilltop near the middle of the island, so its beam sweeps land in every direction: ' +
-  'the highest summit, unless the <b>k</b> dial sends it to a lesser hilltop, with taller land around it.</li>' +
-  '<li><b>Your start</b> is a low tile, out of the Keeper’s sight when the land allows: the climb is part of the challenge.</li>' +
-  '<li><b>Relays</b> go on the upper half of the land, at least 4 tiles from the Keeper and from your start, ' +
-  'each as far from the others as it can be. Past tier I, some carry a lamp of their own: one in tier II, one more ' +
-  'each tier up to four in tier V. They go to the Relays whose beams would take away the least cover, ' +
-  'never to one that would see your start.</li>' +
-  '<li><b>Moss</b> is scattered at random over the land; the tier sets how thickly.</li>' +
-  '<li><b>Look and sound.</b> The seed picks the island’s palette and its weather (unless the <b>p</b> dial names one), ' +
-  'and composes its music.</li>' +
-  '</ol>' +
-  '<p><b>The tier (s) doesn’t change the land.</b> It sets how many Relays there are and how close you must be to drain ' +
-  'them, how much moss grows, how fast the beam turns and how hard it drains, and how many Moths hatch. ' +
-  'From Crags (IV) on, the Keeper hunts: when you slip out of its beam it searches where it saw you last, ' +
-  'its beam stays strong as Relays fall, and Relay beams hold you too. ' +
-  'One code at two tiers is the same island with a different game on it. A campaign level is its bare number; ' +
-  'the same number with dials is a level of its own, with its own stars.</p>' +
-  `<p><b>Fairness.</b> On many codes the Keeper sees nearly everything. A level is fair when every Relay found a place, ` +
-  `you start hidden, and at least ${MIN_HIDDEN} other tiles are out of the Keeper’s sight. Random only rolls fair seeds, ` +
-  'and keeps your dials.</p>' +
-  '</details>';
+    '<p>A level code is a number, the <b>seed</b>, maybe followed by a dash and <b>dials</b>: a letter and one digit ' +
+    'each, like <code>372120-h2k1</code>. The seed drives a random number generator, so the same code always builds the ' +
+    'same level: a code is all you need to share one. The dials shape what the seed grows; a dial left out takes its ' +
+    'usual value, or, for hill size, relief and palette, the one the seed rolls. Moving a dial reshapes the same island ' +
+    'rather than rolling a new one, though the Keeper, your start and the Relays may move with the land.</p>' +
+    '<ol>' +
+    '<li><b>The land.</b> Smooth fractal noise (layers of soft random waves) is sampled at each of the island’s ' +
+    `${3 * DEFAULT_TERRAIN.radius * (DEFAULT_TERRAIN.radius + 1) + 1} hex tiles. The seed sets the noise’s pattern, ` +
+    'how broad its hills are (<b>h</b>) and how deep its valleys (<b>r</b>). The <b>e</b> dial can raise a rim of hills ' +
+    `at the edge or lower the land to low shores. Heights are cut into terraces 0 to ${DEFAULT_TERRAIN.maxHeight}; ` +
+    'tiles then join the height most of their neighbours share, which widens flat ledges (<b>t</b>: how many times), ' +
+    `and no step between neighbours may be higher than the <b>c</b> dial (usually ${DEFAULT_TERRAIN.maxStep}).</li>` +
+    '<li><b>The Keeper</b> stands on a hilltop near the middle of the island, so its beam sweeps land in every direction: ' +
+    'the highest summit, unless the <b>k</b> dial sends it to a lesser hilltop, with taller land around it.</li>' +
+    '<li><b>Your start</b> is a low tile, out of the Keeper’s sight when the land allows: the climb is part of the challenge.</li>' +
+    '<li><b>Relays</b> go on the upper half of the land, at least 4 tiles from the Keeper and from your start, ' +
+    'each as far from the others as it can be. Past tier I, some carry a lamp of their own: one in tier II, one more ' +
+    'each tier up to four in tier V. They go to the Relays whose beams would take away the least cover, ' +
+    'never to one that would see your start.</li>' +
+    '<li><b>Moss</b> is scattered at random over the land; the tier sets how thickly.</li>' +
+    '<li><b>Look and sound.</b> The seed picks the island’s palette and its weather (unless the <b>p</b> dial names one), ' +
+    'and composes its music.</li>' +
+    '</ol>' +
+    '<p><b>The tier (s) doesn’t change the land.</b> It sets how many Relays there are and how close you must be to drain ' +
+    'them, how much moss grows, how fast the beam turns and how hard it drains, and how many Moths hatch. ' +
+    'From Crags (IV) on, the Keeper hunts: when you slip out of its beam it searches where it saw you last, ' +
+    'its beam stays strong as Relays fall, and Relay beams hold you too. ' +
+    'One code at two tiers is the same island with a different game on it. A campaign level is its bare number; ' +
+    'the same number with dials is a level of its own, with its own stars.</p>' +
+    `<p><b>Fairness.</b> On many codes the Keeper sees nearly everything. A level is fair when every Relay found a place, ` +
+    `you start hidden, and at least ${MIN_HIDDEN} other tiles are out of the Keeper’s sight. Random only rolls fair seeds, ` +
+    'and keeps your dials.</p>' +
+    '</details>',
+);
 
 /** Highest tier a free code may be played at: the furthest unlocked, at least FREE_TIER; any in dev builds. */
 function topTier(): number {
@@ -151,40 +164,37 @@ export class LevelMaker {
   private renderShell(): void {
     const sliders = SLIDERS.map((key) => {
       const d = dialInfo(key);
-      const rolled = ROLLED.includes(key)
-        ? `<label class="rolled" title="take the value the seed rolls"><input type="checkbox" data-rolled="${key}"> rolled</label>`
-        : '';
-      return (
-        `<div class="dial" title="${d.low} ← → ${d.high}"><span class="dial-name">${capitalize(d.name)} <b>${key}</b></span>` +
-        `<input type="range" data-dial="${key}" min="${d.min}" max="${d.max}" step="1">` +
-        `<span class="dial-value" data-value="${key}"></span>${rolled}</div>`
-      );
-    }).join('');
-    const palettes =
-      '<option value="">rolled</option>' + PALETTES.map((p, i) => `<option value="${i + 1}">${i + 1} · ${p.name} (${p.weather})</option>`).join('');
-    this.el.innerHTML =
-      '<div class="box">' +
-      '<h2>Make a level <button id="maker-close">close [Esc]</button></h2>' +
-      '<form id="maker-form"><label>level code <input id="maker-code" autocomplete="off" spellcheck="false" size="18" placeholder="372120-h2k1"></label>' +
-      ' <button type="submit">view</button> <button type="button" id="maker-random">random</button></form>' +
-      '<div class="tiers" id="maker-tiers"></div><p class="note" id="maker-note"></p>' +
-      '<div class="maker-dials">' +
-      sliders +
-      `<div class="dial"><span class="dial-name">Palette <b>p</b></span><select id="maker-palette">${palettes}</select></div>` +
-      '<div class="dial"><button type="button" id="maker-reset">usual dials</button></div>' +
-      '</div>' +
-      '<div class="maker-body">' +
-      '<div class="maker-side">' +
-      `<canvas id="maker-map" style="width:${MAP_PX}px;height:${MAP_PX}px"></canvas>` +
-      '<p class="legend"><i class="k"></i> Keeper <i class="r"></i> Relay <i class="w"></i> start <i class="m"></i> moss</p>' +
-      `<p class="legend"><label><input type="checkbox" id="maker-sight" ${this.sight ? 'checked' : ''}> Keeper’s sight</label></p>` +
-      '<dl id="maker-stats"></dl>' +
-      '<p><button id="maker-play" class="primary" disabled>▶ play</button></p>' +
-      '</div>' +
-      '<div class="maker-stage"><div id="maker-3d"></div><p class="hint">enter a level code, or roll a random one</p></div>' +
-      '</div>' +
-      HOW_IT_GROWS +
-      '</div>';
+      const rolled =
+        ROLLED.includes(key) &&
+        html`<label class="rolled" title="take the value the seed rolls"><input type="checkbox" data-rolled="${key}"> rolled</label>`;
+      return html`<div class="dial" title="${d.low} ← → ${d.high}"><span class="dial-name">${capitalize(d.name)} <b>${key}</b></span><input type="range" data-dial="${key}" min="${d.min}" max="${d.max}" step="1"><span class="dial-value" data-value="${key}"></span>${rolled}</div>`;
+    });
+    const palettes = PALETTES.map((p, i) => html`<option value="${i + 1}">${i + 1} · ${p.name} (${p.weather})</option>`);
+    setHtml(
+      this.el,
+      html`<div class="box">
+        <h2>Make a level <button id="maker-close">close [Esc]</button></h2>
+        <form id="maker-form"><label>level code <input id="maker-code" autocomplete="off" spellcheck="false" size="18" placeholder="372120-h2k1"></label>
+        <button type="submit">view</button> <button type="button" id="maker-random">random</button></form>
+        <div class="tiers" id="maker-tiers"></div><p class="note" id="maker-note"></p>
+        <div class="maker-dials">
+          ${sliders}
+          <div class="dial"><span class="dial-name">Palette <b>p</b></span><select id="maker-palette"><option value="">rolled</option>${palettes}</select></div>
+          <div class="dial"><button type="button" id="maker-reset">usual dials</button></div>
+        </div>
+        <div class="maker-body">
+          <div class="maker-side">
+            <canvas id="maker-map" style="width:${MAP_PX}px;height:${MAP_PX}px"></canvas>
+            <p class="legend"><i class="k"></i> Keeper <i class="r"></i> Relay <i class="w"></i> start <i class="m"></i> moss</p>
+            <p class="legend"><label><input type="checkbox" id="maker-sight" ${this.sight && html`checked`}> Keeper’s sight</label></p>
+            <dl id="maker-stats"></dl>
+            <p><button id="maker-play" class="primary" disabled>▶ play</button></p>
+          </div>
+          <div class="maker-stage"><div id="maker-3d"></div><p class="hint">enter a level code, or roll a random one</p></div>
+        </div>
+        ${HOW_IT_GROWS}
+      </div>`,
+    );
     const map = this.el.querySelector<HTMLCanvasElement>('#maker-map')!;
     map.width = map.height = MAP_PX * Math.min(2, window.devicePixelRatio || 1);
     this.el.querySelector('#maker-close')!.addEventListener('click', () => this.hide());
@@ -196,9 +206,9 @@ export class LevelMaker {
       void this.view();
     });
     this.el.querySelector('#maker-random')!.addEventListener('click', () => this.random());
-    this.el.querySelectorAll<HTMLInputElement>('input[data-dial]').forEach((input) =>
-      input.addEventListener('input', () => this.setDial(input.dataset.dial as DialKey, Number(input.value))),
-    );
+    this.el
+      .querySelectorAll<HTMLInputElement>('input[data-dial]')
+      .forEach((input) => input.addEventListener('input', () => this.setDial(input.dataset.dial as DialKey, Number(input.value))));
     this.el.querySelectorAll<HTMLInputElement>('input[data-rolled]').forEach((box) =>
       box.addEventListener('change', () => {
         const key = box.dataset.rolled as DialKey;
@@ -281,14 +291,15 @@ export class LevelMaker {
     const current = this.tier();
     const top = topTier();
     const box = this.el.querySelector<HTMLElement>('#maker-tiers')!;
-    box.innerHTML = TIERS.map((_, t) => {
+    const tabs = TIERS.map((_, t) => {
       const off = t > top && t !== current;
       const why = off ? ' · unlock it in the campaign' : '';
-      return `<button data-tier="${t}" class="${t === current ? 'on' : ''}" ${off ? 'disabled' : ''} title="tier dial s${t + 1} · ${tierSummary(t)}${why}">${tierLabel(t)}</button>`;
-    }).join('');
-    box.querySelectorAll<HTMLButtonElement>('button[data-tier]').forEach((b) =>
-      b.addEventListener('click', () => this.setDial('s', Number(b.dataset.tier) + 1)),
-    );
+      return html`<button data-tier="${t}" class="${t === current ? 'on' : ''}" ${off && html`disabled`} title="tier dial s${t + 1} · ${tierSummary(t)}${why}">${tierLabel(t)}</button>`;
+    });
+    setHtml(box, html`${tabs}`);
+    box
+      .querySelectorAll<HTMLButtonElement>('button[data-tier]')
+      .forEach((b) => b.addEventListener('click', () => this.setDial('s', Number(b.dataset.tier) + 1)));
   }
 
   /** Puts the controls in step with the code on show. */
@@ -304,8 +315,7 @@ export class LevelMaker {
       const box = this.el.querySelector<HTMLInputElement>(`input[data-rolled="${key}"]`);
       if (box) box.checked = rolled;
       const words = dialWords(key, value);
-      this.el.querySelector<HTMLElement>(`[data-value="${key}"]`)!.textContent =
-        `${key}${value}${words && !rolled ? ` · ${words}` : ''}`;
+      this.el.querySelector<HTMLElement>(`[data-value="${key}"]`)!.textContent = `${key}${value}${words && !rolled ? ` · ${words}` : ''}`;
     }
     this.el.querySelector<HTMLSelectElement>('#maker-palette')!.value = dials.p === undefined ? '' : String(dials.p);
   }
@@ -360,31 +370,47 @@ export class LevelMaker {
     const fair = isFairWorld(world, spec.options.relays);
     const hidden = hiddenTiles(world);
     const seen = playerInLampSight(world);
-    const relays = `${world.relays.length} / ${spec.options.relays}` + (spec.options.relayLamps ? `, ${spec.options.relayLamps} with a beam` : '');
+    const relays =
+      `${world.relays.length} / ${spec.options.relays}` + (spec.options.relayLamps ? `, ${spec.options.relayLamps} with a beam` : '');
     const best = bestStars(levelCodeOf(spec));
     const palette = paletteFor(spec.code, spec.dials?.p);
     const heights = world.terrain.heights;
-    const row = (term: string, value: string, cls = '') => `<dt>${term}</dt><dd class="${cls}">${value}</dd>`;
-    this.el.querySelector('#maker-stats')!.innerHTML =
-      row('level', `code ${levelCodeOf(spec)}`) +
-      (ci >= 0
-        ? row('campaign', `this code is campaign level ${ci + 1} (tier ${tierLabel(tierOf(ci))})` +
-            (unlocked(ci) ? '' : ' · not unlocked in the campaign yet'), 'campaign')
-        : '') +
-      (fromCampaign >= 0
-        ? row('campaign', `campaign level ${fromCampaign + 1}’s seed with dials: a level of its own, with its own stars`)
-        : '') +
-      row('fairness', fair ? 'fair' : 'unfair: the Keeper sees too much', fair ? 'ok' : 'bad') +
-      row('Relays placed', relays, world.relays.length >= spec.options.relays ? '' : 'bad') +
-      row('your start', seen ? 'in the Keeper’s sight' : 'hidden', seen ? 'bad' : '') +
-      row('hiding places', `${hidden} tiles (${MIN_HIDDEN}+ needed)`, hidden >= MIN_HIDDEN ? '' : 'bad') +
-      row('heights', `Keeper on ${heights[world.keeper.cell]} · highest ground ${Math.max(...heights)}`) +
-      row('look', `${palette.name} · ${palette.weather}`) +
-      row('moss', `${mossPatches(world)} patches`) +
-      row('par', clock(spec.par)) +
-      row('energy star', `${energyStarFor(world, spec)}+ energy at the summit: ${Math.round(energyShareOf(spec) * 100)}% of the island’s ${totalEnergy(world)}`) +
-      (best ? row('your best', `<span class="stars">${stars(best)}</span>`) : '') +
-      row('difficulty', '<span id="maker-difficulty">estimating…</span>');
+    const row = (term: string, value: HtmlValue, cls = '') => html`<dt>${term}</dt><dd class="${cls}">${value}</dd>`;
+    setHtml(
+      this.el.querySelector('#maker-stats')!,
+      html`${[
+        row('level', `code ${levelCodeOf(spec)}`),
+        (
+          ci >= 0
+            ? row(
+                'campaign',
+                `this code is campaign level ${ci + 1} (tier ${tierLabel(tierOf(ci))})` +
+                  (unlocked(ci) ? '' : ' · not unlocked in the campaign yet'),
+                'campaign',
+              )
+            : ''
+        ),
+        (
+          fromCampaign >= 0
+            ? row('campaign', `campaign level ${fromCampaign + 1}’s seed with dials: a level of its own, with its own stars`)
+            : ''
+        ),
+        row('fairness', fair ? 'fair' : 'unfair: the Keeper sees too much', fair ? 'ok' : 'bad'),
+        row('Relays placed', relays, world.relays.length >= spec.options.relays ? '' : 'bad'),
+        row('your start', seen ? 'in the Keeper’s sight' : 'hidden', seen ? 'bad' : ''),
+        row('hiding places', `${hidden} tiles (${MIN_HIDDEN}+ needed)`, hidden >= MIN_HIDDEN ? '' : 'bad'),
+        row('heights', `Keeper on ${heights[world.keeper.cell]} · highest ground ${Math.max(...heights)}`),
+        row('look', `${palette.name} · ${palette.weather}`),
+        row('moss', `${mossPatches(world)} patches`),
+        row('par', clock(spec.par)),
+        row(
+          'energy star',
+          `${energyStarFor(world, spec)}+ energy at the summit: ${Math.round(energyShareOf(spec) * 100)}% of the island’s ${totalEnergy(world)}`,
+        ),
+        best ? row('your best', html`<span class="stars">${stars(best)}</span>`) : null,
+        row('difficulty', html`<span id="maker-difficulty">estimating…</span>`),
+      ]}`,
+    );
   }
 
   /** Asks the worker for the bot's plan. A plan still running for another level is abandoned. */

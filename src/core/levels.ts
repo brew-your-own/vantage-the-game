@@ -52,6 +52,7 @@ export interface Tier {
  * and Relay beams hold the Wisp too. Tuned with the playtest bot (npm run playtest) and a
  * strong player's play logs.
  */
+// biome-ignore format: a table, one tier to a line, to compare the tiers' numbers
 export const TIERS: readonly Tier[] = [
   { name: 'Foothills', options: { relays: 3, relayReach: 10, mossDensity: 0.08, beamScale: 1, drainScale: 1, hatchScale: 1 }, energyShare: 0.4, par: [45, 25] },
   { name: 'Uplands', options: { relays: 4, relayReach: 9, mossDensity: 0.065, beamScale: 1.15, drainScale: 1.25, hatchScale: 1.5, relayLamps: 1 }, energyShare: 0.5, par: [45, 25] },

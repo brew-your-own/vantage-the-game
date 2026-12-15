@@ -92,7 +92,7 @@ export function generateTerrain(params: TerrainParams): Terrain {
   const span = max - min || 1;
   for (let i = 0; i < n; i++) {
     const t = (raw[i] - min) / span;
-    heights[i] = Math.round(Math.pow(t, exponent) * maxHeight);
+    heights[i] = Math.round(t ** exponent * maxHeight);
   }
 
   // 3. Plateau passes: a cell joins a height shared by most of its neighbours,

@@ -266,13 +266,7 @@ function escapePlan(w: World, allowScatter = true): Intent[] {
  * swatting any Moth that reaches the Wisp, getting out of sight when the beam holds it
  * (after REACTION seconds), and re-planning when the world has moved on.
  */
-export function playLevel(
-  code: number,
-  options: WorldOptions,
-  pace = 3,
-  maxReplans = 12,
-  trace?: (line: string) => void,
-): Playthrough {
+export function playLevel(code: number, options: WorldOptions, pace = 3, maxReplans = 12, trace?: (line: string) => void): Playthrough {
   const w = makeWorld(code, options);
   let beam = 0;
   let moth = 0;
@@ -297,7 +291,7 @@ export function playLevel(
       if (held()) return;
     }
   };
-  const escape = (plan = escapePlan(w)) => {
+  const startEscape = (plan = escapePlan(w)) => {
     escaping = true;
     escapes++;
     for (const intent of plan) {
@@ -312,7 +306,7 @@ export function playLevel(
   let queue = solveFrom(cloneWorld(w)).intents;
   while (w.status === 'playing' && queue.length > 0) {
     if (held()) {
-      escape();
+      startEscape();
       if (replans++ >= maxReplans * 4) break;
       queue = solveFrom(cloneWorld(w)).intents;
       continue;
@@ -323,7 +317,7 @@ export function playLevel(
     if (eta !== null && eta > 0 && eta < pace + 1) {
       const plan = escapePlan(w, false);
       if (plan.length > 0) {
-        escape(plan);
+        startEscape(plan);
         dodges++;
         if (replans++ >= maxReplans * 4) break;
         queue = solveFrom(cloneWorld(w)).intents;

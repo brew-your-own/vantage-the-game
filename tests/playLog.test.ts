@@ -117,7 +117,10 @@ describe('play log', () => {
     const file = {
       format: 'vantage-play-log',
       bestStars: { '123-h2': 2, junk: 'x' },
-      campaign: [{ code: 11, bestStars: 3 }, { code: 223, bestStars: 0 }],
+      campaign: [
+        { code: 11, bestStars: 3 },
+        { code: 223, bestStars: 0 },
+      ],
       runs: [run({ code: '93', outcome: 'won', stars: 2 }), run({ code: '11', outcome: 'won', stars: 1 })],
     };
     expect(starsInFile(file)).toEqual({ '123-h2': 2, '11': 3, '93': 2 });

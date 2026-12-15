@@ -42,7 +42,12 @@ export class IslandDressing {
   constructor() {
     for (const layer of LAYERS) {
       const material = new THREE.ShaderMaterial({
-        uniforms: { ...this.cloudUniforms, uScale: { value: layer.scale }, uSpeed: { value: layer.speed }, uOpacity: { value: layer.opacity } },
+        uniforms: {
+          ...this.cloudUniforms,
+          uScale: { value: layer.scale },
+          uSpeed: { value: layer.speed },
+          uOpacity: { value: layer.opacity },
+        },
         vertexShader: CLOUD_VERTEX,
         fragmentShader: CLOUD_FRAGMENT,
         transparent: true,
@@ -59,7 +64,14 @@ export class IslandDressing {
     g.setAttribute('color', new THREE.BufferAttribute(this.gritCol, 3));
     this.grit = new THREE.Points(
       g,
-      new THREE.PointsMaterial({ size: 0.045, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+      new THREE.PointsMaterial({
+        size: 0.045,
+        vertexColors: true,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      }),
     );
     this.grit.frustumCulled = false;
     this.group.add(this.grit, this.weather.group);
@@ -89,7 +101,8 @@ export class IslandDressing {
       for (let e = 0; e < 6; e++) {
         if (grid.neighbor(i, e) >= 0) continue;
         const a = (e * Math.PI) / 3;
-        const ox = Math.cos(a), oz = Math.sin(a);
+        const ox = Math.cos(a),
+          oz = Math.sin(a);
         this.rim.push({ x: c.x + ox * APOTHEM, y: heights[i] * LEVEL_HEIGHT, z: c.z + oz * APOTHEM, ox, oz });
       }
     }

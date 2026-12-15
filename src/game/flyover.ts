@@ -7,6 +7,7 @@ import { type Change, type Focus, tierChanges } from '../core/tierChanges';
 import { type World, keeperLamp, lampOn } from '../core/world';
 import { type Shot, TierFlyover, readingTime } from '../render/flyover';
 import type { VisibilityOverlay } from '../render/overlays';
+import { html, setHtml } from '../ui/html';
 
 /** A flyover shot, with the tiles it lights up. */
 export type LitShot = Shot & { tiles?: Uint8Array };
@@ -83,7 +84,14 @@ export class FlyoverPlayer {
   }
 
   /** Starts flying over `world` (on screen, level `code`), with the lines of tier `tier`. */
-  start(world: World, tier: number, code: number, island: { center: THREE.Vector3; radius: number }, camera: THREE.PerspectiveCamera, reducedMotion: boolean): void {
+  start(
+    world: World,
+    tier: number,
+    code: number,
+    island: { center: THREE.Vector3; radius: number },
+    camera: THREE.PerspectiveCamera,
+    reducedMotion: boolean,
+  ): void {
     const lines = tierChanges(tier);
     const shots = lines.map((l) => flyoverShot(world, l.focus, readingTime(l.text)));
     this.state = { cam: new TierFlyover(shots, island, camera, reducedMotion), lines, code, shot: -1, searchFrom: 0, swing: 0 };
@@ -125,10 +133,12 @@ export class FlyoverPlayer {
     const shot = f.cam.shots[i] as LitShot;
     this.tiles.mesh.visible = !!shot.tiles;
     if (shot.tiles) this.tiles.update(world.terrain, shot.tiles);
-    const dots = f.lines.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('');
-    this.el.innerHTML =
-      `<small>${i === 0 ? 'next tier' : f.lines[0].title}</small><b>${line.title}</b><p>${line.text}</p>` +
-      `<div class="foot"><span class="dots">${dots}</span><span>[Enter] start the level</span></div>`;
+    const dots = f.lines.map((_, j) => html`<i class="${j === i ? 'on' : ''}"></i>`);
+    setHtml(
+      this.el,
+      html`<small>${i === 0 ? 'next tier' : f.lines[0].title}</small><b>${line.title}</b><p>${line.text}</p>
+        <div class="foot"><span class="dots">${dots}</span><span>[Enter] start the level</span></div>`,
+    );
     this.el.style.display = 'block';
     return false;
   }

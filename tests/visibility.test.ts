@@ -26,7 +26,8 @@ describe('sampleSurface', () => {
         const ys = [pos[t + 1], pos[t + 4], pos[t + 7]];
         if (ys.some((y) => y === BASE_Y)) continue; // skirt / underside
         if (rng.next() > 0.2) continue; // sample a subset for speed
-        let a = rng.next(), b = rng.next();
+        let a = rng.next(),
+          b = rng.next();
         if (a + b > 1) [a, b] = [1 - a, 1 - b];
         const c = 1 - a - b;
         const x = a * pos[t] + b * pos[t + 3] + c * pos[t + 6];
@@ -52,7 +53,13 @@ describe('sampleSurface', () => {
   });
 
   it('returns null outside the map', () => {
-    expect(sampleSurface(makeTerrain(2, () => 0), 100, 0)).toBeNull();
+    expect(
+      sampleSurface(
+        makeTerrain(2, () => 0),
+        100,
+        0,
+      ),
+    ).toBeNull();
   });
 });
 

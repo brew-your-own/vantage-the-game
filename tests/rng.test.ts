@@ -9,8 +9,20 @@ describe('Rng', () => {
   });
 
   it('differs across seeds', () => {
-    const a = Array.from({ length: 10 }, ((r) => () => r.next())(new Rng(1)));
-    const b = Array.from({ length: 10 }, ((r) => () => r.next())(new Rng(2)));
+    const a = Array.from(
+      { length: 10 },
+      (
+        (r) => () =>
+          r.next()
+      )(new Rng(1)),
+    );
+    const b = Array.from(
+      { length: 10 },
+      (
+        (r) => () =>
+          r.next()
+      )(new Rng(2)),
+    );
     expect(a).not.toEqual(b);
   });
 

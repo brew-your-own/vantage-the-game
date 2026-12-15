@@ -10,10 +10,7 @@ import { CAMPAIGN, TUTORIAL, buildWorld, specFromCode } from '../src/core/levels
 import { hashString } from '../src/core/rng';
 import { paletteFor } from '../src/render/palettes';
 
-export const FINGERPRINT_CODES = [
-  ...CAMPAIGN.map((s) => s.code),
-  ...[1, 2, 3, 7, 42, 99, 1000, 12345, 372120, 999999],
-];
+export const FINGERPRINT_CODES = [...CAMPAIGN.map((s) => s.code), ...[1, 2, 3, 7, 42, 99, 1000, 12345, 372120, 999999]];
 
 /** Fingerprint of the level a code builds, through the same path as the game (code → spec → world). */
 export function fingerprint(code: number): string {

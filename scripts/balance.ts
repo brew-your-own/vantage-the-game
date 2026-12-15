@@ -39,4 +39,6 @@ for (const spec of CAMPAIGN) {
   rows.push(`${spec.code}\tleech ${leeched}\tbeam ${drained}\tfirst ${firstLeech.toFixed(0)}s\tmoths ${w.moths.length}`);
 }
 console.log(rows.join('\n'));
-console.log(`mean loss ${(lostSum / CAMPAIGN.length).toFixed(1)} / ${SECONDS}s; idle deaths (start energy 10): ${deaths}/${CAMPAIGN.length}`);
+console.log(
+  `mean loss ${(lostSum / CAMPAIGN.length).toFixed(1)} / ${SECONDS}s; idle deaths (start energy 10): ${deaths}/${CAMPAIGN.length}`,
+);

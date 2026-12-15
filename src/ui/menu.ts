@@ -5,19 +5,19 @@ import { bestStars, totalStars, tutorialDone, unlocked } from '../storage/progre
 import { TEXT_SIZES, type Settings, saveSettings } from '../storage/settings';
 import { REPO_URL, VERSION, versionUrl } from '../version';
 import { VOICE_CREDIT, anyRecording } from '../audio/voice';
+import { type Html, html, setHtml, trusted } from './html';
 
-const GITHUB_MARK =
-  '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>';
+const GITHUB_MARK = trusted(
+  '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>',
+);
 
 /** GitHub link and the build's version (a tag, or a commit), bottom right of the menu. */
-function creditsHtml(): string {
-  return (
-    '<div class="credits">' +
-    (anyRecording ? `<a href="https://elevenlabs.io" target="_blank" rel="noopener">${VOICE_CREDIT}</a>` : '') +
-    `<a href="${REPO_URL}" target="_blank" rel="noopener">${GITHUB_MARK}<span>source on GitHub</span></a>` +
-    `<a class="version" href="${versionUrl()}" target="_blank" rel="noopener" title="this build">${VERSION}</a>` +
-    '</div>'
-  );
+function creditsHtml(): Html {
+  return html`<div class="credits">
+    ${anyRecording && html`<a href="https://elevenlabs.io" target="_blank" rel="noopener">${VOICE_CREDIT}</a>`}
+    <a href="${REPO_URL}" target="_blank" rel="noopener">${GITHUB_MARK}<span>source on GitHub</span></a>
+    <a class="version" href="${versionUrl()}" target="_blank" rel="noopener" title="this build">${VERSION}</a>
+  </div>`;
 }
 
 /** What the menu shows and does: the game's state, read when it renders, and what its buttons start. */
@@ -132,44 +132,40 @@ export class Menu {
     const tier = this.tier ?? this.defaultTier();
     const first = tier * LEVELS_PER_TIER;
     const current = host.campaignIndex();
-    const tiles = CAMPAIGN.slice(first, first + LEVELS_PER_TIER)
-      .map((s, j) => {
-        const i = first + j;
-        const open = unlocked(i);
-        const label =
-          `<b>${i + 1}</b><span>${open ? stars(bestStars(s.code)) : 'locked'}</span>` + `<small>code ${s.code}</small>`;
-        return (
-          `<button data-code="${s.code}" ${open ? '' : 'disabled'} class="${i === current ? 'current' : ''}" ` +
-          `title="level ${i + 1} · level code ${s.code}">${label}</button>`
-        );
-      })
-      .join('');
+    // A button's `disabled` is an attribute with no value: present or not.
+    const disabled = (off: boolean) => off && html`disabled`;
+    const tiles = CAMPAIGN.slice(first, first + LEVELS_PER_TIER).map((s, j) => {
+      const i = first + j;
+      const open = unlocked(i);
+      return html`<button data-code="${s.code}" ${disabled(!open)} class="${i === current ? 'current' : ''}"
+        title="level ${i + 1} · level code ${s.code}"><b>${i + 1}</b><span>${open ? stars(bestStars(s.code)) : 'locked'}</span><small>code ${s.code}</small></button>`;
+    });
     const tierTabs = TIERS.map(
       (_, t) =>
-        `<button data-tier="${t}" class="${t === tier ? 'on' : ''}" ${unlocked(t * LEVELS_PER_TIER) ? '' : 'disabled'} ` +
-        `title="${tierSummary(t)}">${tierLabel(t)}</button>`,
-    ).join('');
+        html`<button data-tier="${t}" class="${t === tier ? 'on' : ''}" ${disabled(!unlocked(t * LEVELS_PER_TIER))}
+          title="${tierSummary(t)}">${tierLabel(t)}</button>`,
+    );
+    const tutorialButton = tutorialDone()
+      ? html`<button id="start-tutorial">replay the tutorial</button>`
+      : html`<button id="start-tutorial" class="primary">▶ new here? play the tutorial</button>`;
+    const fullscreen =
+      document.fullscreenEnabled && html` <button id="toggle-fullscreen">fullscreen: ${document.fullscreenElement ? 'on' : 'off'}</button>`;
     const el = this.el;
-    el.innerHTML =
-      (title ? '' : '<h1>VANTAGE</h1>') +
-      '<p class="lead">Drain the Keeper’s Relays from above and close by. When its lamp goes dark, take its summit.</p>' +
-      '<p>' +
-      (tutorialDone()
-        ? '<button id="start-tutorial">replay the tutorial</button>'
-        : '<button id="start-tutorial" class="primary">▶ new here? play the tutorial</button>') +
-      (document.fullscreenEnabled
-        ? ` <button id="toggle-fullscreen">fullscreen: ${document.fullscreenElement ? 'on' : 'off'}</button>`
-        : '') +
-      '</p>' +
-      `<div class="tiers">${tierTabs}</div>` +
-      `<p class="tier-note">${tierSummary(tier)}</p>` +
-      `<div class="levels">${tiles}</div>` +
-      `<p>${totalStars()} / ${CAMPAIGN.length * 3} stars · each level: win, hold a share of the island’s energy (more each tier), beat par</p>` +
-      '<p><button id="make-level">make a level</button> · <button id="browse-levels">browse levels</button> · ' +
-      '<button id="show-stats">high scores &amp; stats</button></p>' +
-      this.controlsHtml() +
-      (title ? '' : '<p class="keys">[M] or [Esc] back to the game · <button id="to-title">title screen</button></p>') +
-      creditsHtml();
+    setHtml(
+      el,
+      html`${!title && html`<h1>VANTAGE</h1>`}
+        <p class="lead">Drain the Keeper’s Relays from above and close by. When its lamp goes dark, take its summit.</p>
+        <p>${tutorialButton}${fullscreen}</p>
+        <div class="tiers">${tierTabs}</div>
+        <p class="tier-note">${tierSummary(tier)}</p>
+        <div class="levels">${tiles}</div>
+        <p>${totalStars()} / ${CAMPAIGN.length * 3} stars · each level: win, hold a share of the island’s energy (more each tier), beat par</p>
+        <p><button id="make-level">make a level</button> · <button id="browse-levels">browse levels</button> ·
+        <button id="show-stats">high scores &amp; stats</button></p>
+        ${this.controlsHtml()}
+        ${!title && html`<p class="keys">[M] or [Esc] back to the game · <button id="to-title">title screen</button></p>`}
+        ${creditsHtml()}`,
+    );
     const details = el.querySelector('details')!;
     details.addEventListener('toggle', () => (this.controlsOpen = details.open));
     el.querySelectorAll<HTMLButtonElement>('button[data-action]').forEach((b) => {
@@ -212,29 +208,27 @@ export class Menu {
     on('#to-title', () => host.toTitle());
   }
 
-  private controlsHtml(): string {
+  private controlsHtml(): Html {
     const { settings, voiceName } = this.host;
     const K = (a: GameAction) => keyLabel(settings.keys[a]);
     const voice = voiceName();
     // The music panel exists only in dev builds.
-    const rows = ACTIONS.filter((a) => a !== 'musicPanel' || import.meta.env.DEV)
-      .map((a) => `<tr><td>${ACTION_LABELS[a]}</td><td><button data-action="${a}">${K(a)}</button></td></tr>`)
-      .join('');
-    return (
-      `<details ${this.controlsOpen ? 'open' : ''}><summary>controls &amp; settings</summary>` +
-      `<p><button id="toggle-sound">sound: ${this.host.muted() ? 'off' : 'on'}</button> ` +
-      `<button id="toggle-music">music: ${this.host.musicOn() ? 'on' : 'off'}</button> ` +
-      `<button id="toggle-voice" title="${voice ? `local voice: ${voice}` : 'no local voice found: recorded lines only, the others as subtitles'}">` +
-      `Keeper voice: ${settings.voice ? 'on' : 'off'}</button> ` +
-      '<button id="keeper-lines">Keeper’s lines</button> ' +
-      '<button id="reset-keys">reset keys</button></p>' +
-      `<p><button id="toggle-cb">colour-blind mode: ${settings.colorBlind ? 'on' : 'off'}</button> ` +
-      `<button id="toggle-motion">reduced motion: ${settings.reducedMotion ? 'on' : 'off'}</button> ` +
-      `<button id="text-size">text size: ${Math.round(settings.textSize * 100)}%</button> ` +
-      `<button id="toggle-effects">glow &amp; mist: ${settings.effects ? 'on' : 'off'}</button></p>` +
-      `<table class="controls">${rows}</table>` +
-      '<p class="keys">click a key, then press the new one · M, Esc and Enter are fixed · mouse: look, click harvests</p>' +
-      '</details>'
+    const rows = ACTIONS.filter((a) => a !== 'musicPanel' || import.meta.env.DEV).map(
+      (a) => html`<tr><td>${ACTION_LABELS[a]}</td><td><button data-action="${a}">${K(a)}</button></td></tr>`,
     );
+    const voiceTitle = voice ? `local voice: ${voice}` : 'no local voice found: recorded lines only, the others as subtitles';
+    return html`<details ${this.controlsOpen && html`open`}><summary>controls &amp; settings</summary>
+      <p><button id="toggle-sound">sound: ${this.host.muted() ? 'off' : 'on'}</button>
+      <button id="toggle-music">music: ${this.host.musicOn() ? 'on' : 'off'}</button>
+      <button id="toggle-voice" title="${voiceTitle}">Keeper voice: ${settings.voice ? 'on' : 'off'}</button>
+      <button id="keeper-lines">Keeper’s lines</button>
+      <button id="reset-keys">reset keys</button></p>
+      <p><button id="toggle-cb">colour-blind mode: ${settings.colorBlind ? 'on' : 'off'}</button>
+      <button id="toggle-motion">reduced motion: ${settings.reducedMotion ? 'on' : 'off'}</button>
+      <button id="text-size">text size: ${Math.round(settings.textSize * 100)}%</button>
+      <button id="toggle-effects">glow &amp; mist: ${settings.effects ? 'on' : 'off'}</button></p>
+      <table class="controls">${rows}</table>
+      <p class="keys">click a key, then press the new one · M, Esc and Enter are fixed · mouse: look, click harvests</p>
+    </details>`;
   }
 }

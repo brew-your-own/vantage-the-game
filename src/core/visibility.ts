@@ -53,12 +53,16 @@ export function segmentClear(
   targetCell = -1,
   ignoreCell = -1,
 ): boolean {
-  const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+  const dx = to.x - from.x,
+    dy = to.y - from.y,
+    dz = to.z - from.z;
   const len = Math.hypot(dx, dy, dz);
   const steps = Math.ceil(len / LOS_STEP);
   for (let s = 1; s < steps; s++) {
     const t = s / steps;
-    const x = from.x + dx * t, y = from.y + dy * t, z = from.z + dz * t;
+    const x = from.x + dx * t,
+      y = from.y + dy * t,
+      z = from.z + dz * t;
     const sample = sampleSurface(terrain, x, z);
     if (!sample) continue;
     if (y < sample.y - 1e-4) return false;
@@ -100,13 +104,7 @@ export function canSeeCell(
 }
 
 /** Visibility of every cell from `eye`, indexed like grid.cells. */
-export function visibleCells(
-  terrain: Terrain,
-  eye: Vec3,
-  occ?: Occluders,
-  eyeCell = -1,
-  sight: SightTarget = 'ground',
-): Uint8Array {
+export function visibleCells(terrain: Terrain, eye: Vec3, occ?: Occluders, eyeCell = -1, sight: SightTarget = 'ground'): Uint8Array {
   const out = new Uint8Array(terrain.grid.count);
   for (let i = 0; i < out.length; i++) out[i] = canSeeCell(terrain, eye, i, occ, eyeCell, sight) ? 1 : 0;
   return out;
@@ -125,14 +123,7 @@ export interface RayHit {
  * First intersection of a ray with the terrain or an object column, or null.
  * `dir` must be normalised. Columns on `ignoreCell` (the viewer's own) are skipped.
  */
-export function castRay(
-  terrain: Terrain,
-  origin: Vec3,
-  dir: Vec3,
-  occ?: Occluders,
-  ignoreCell = -1,
-  maxDistance = 120,
-): RayHit | null {
+export function castRay(terrain: Terrain, origin: Vec3, dir: Vec3, occ?: Occluders, ignoreCell = -1, maxDistance = 120): RayHit | null {
   const at = (t: number) => ({ x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t });
   /** What is solid at distance t: null (air), or the hit description. */
   const solid = (t: number): RayHit | null => {
@@ -150,7 +141,8 @@ export function castRay(
   for (let t = PICK_STEP; t <= maxDistance; t += PICK_STEP) {
     if (solid(t)) {
       // Bisect between the last point in air and the first solid point.
-      let lo = prev, hi = t;
+      let lo = prev,
+        hi = t;
       for (let k = 0; k < 20; k++) {
         const mid = (lo + hi) / 2;
         if (solid(mid)) hi = mid;
