@@ -1,0 +1,140 @@
+import type { Intent } from '../core/actions';
+import type { GameStatus } from '../core/world';
+import type { GameAction } from './keymap';
+
+/** What is on screen: the title, the flyover between tiers, or a level. */
+export type Screen = 'title' | 'flyover' | 'level';
+
+/** Everything a key press depends on, read when it happens. */
+export interface KeyState {
+  /** The key as the browser names it (KeyboardEvent.key), and the game action it is bound to. */
+  key: string;
+  action: GameAction | null;
+  /** Held down (a repeat), or typed into a text field. */
+  repeat: boolean;
+  inInput: boolean;
+  screen: Screen;
+  /** The menu waits for a key to bind. */
+  rebinding: boolean;
+  makerOpen: boolean;
+  /** The dev music panel exists (dev builds). */
+  musicPanel: boolean;
+  /** The Keeper's lines, the level browser or the stats screen is open. */
+  panelOpen: boolean;
+  menuOpen: boolean;
+  /** The level on screen, when screen is 'level'. */
+  status: GameStatus;
+  paused: boolean;
+  mode: 'first-person' | 'orbit';
+  /** The tile aimed at, if any. */
+  target: number | null;
+  tutorial: boolean;
+  /** Campaign index of the level on screen, or -1 (the tutorial, a free level). */
+  campaignIndex: number;
+  campaignLength: number;
+  levelsPerTier: number;
+}
+
+/** What a key press does. The game carries it out (main.ts). */
+export type Command =
+  | { type: 'none' }
+  /** The menu takes the key as the new binding. */
+  | { type: 'rebind' }
+  | { type: 'closeMaker' }
+  | { type: 'endFlyover' }
+  | { type: 'toggleMusicPanel' }
+  | { type: 'closePanel' }
+  | { type: 'skipIntro' }
+  | { type: 'openMenu' }
+  | { type: 'closeMenu' }
+  | { type: 'toTitle' }
+  | { type: 'toggleMute' }
+  | { type: 'toggleMusic' }
+  /** Won: fly over the next tier, then play campaign level `index`. */
+  | { type: 'tierFlyover'; index: number }
+  /** Won: the next campaign level (level 1 after the tutorial, a random one after the last). */
+  | { type: 'nextLevel' }
+  | { type: 'replay' }
+  | { type: 'levelMaker' }
+  | { type: 'pause'; on: boolean }
+  | { type: 'newLevel' }
+  | { type: 'toggleYourView' }
+  | { type: 'toggleKeeperSight' }
+  | { type: 'toggleOrbit' }
+  | { type: 'act'; intent: Intent };
+
+const NONE: Command = { type: 'none' };
+
+/**
+ * Where a key goes: the first thing that takes it, in this order. A key being rebound, the
+ * level maker, the flyover, the dev music panel, an open panel, the menu, then the level
+ * (by whether it is won, lost, paused or playing).
+ */
+export function routeKey(s: KeyState): Command {
+  if (s.rebinding) return { type: 'rebind' };
+  if (s.makerOpen) return s.key === 'Escape' ? { type: 'closeMaker' } : NONE;
+  if (s.screen === 'flyover') return ['Enter', 'Escape', ' '].includes(s.key) ? { type: 'endFlyover' } : NONE;
+  if (s.repeat || s.inInput) return NONE;
+  const key = s.key.toLowerCase();
+  if (s.musicPanel && s.action === 'musicPanel') return { type: 'toggleMusicPanel' };
+  if (s.panelOpen) return key === 'escape' ? { type: 'closePanel' } : NONE;
+  if (s.menuOpen) {
+    // The title screen has no game behind its menu to go back to: a key only skips the opening.
+    if (s.screen === 'title') return { type: 'skipIntro' };
+    return key === 'm' || key === 'escape' ? { type: 'closeMenu' } : NONE;
+  }
+  if (s.screen !== 'level') return NONE;
+  return levelKey(s, key);
+}
+
+function levelKey(s: KeyState, key: string): Command {
+  // A finished level has no game to go back to: M leads to the title screen instead of the menu.
+  if (key === 'm') return s.status === 'playing' ? { type: 'openMenu' } : { type: 'toTitle' };
+  if (s.action === 'mute') return { type: 'toggleMute' };
+  if (s.action === 'music') return { type: 'toggleMusic' };
+  if (s.status === 'won') return wonKey(s, key);
+  if (s.status === 'lost') return key === 'enter' ? { type: 'replay' } : NONE;
+  if (s.paused) return s.action === 'pause' ? { type: 'pause', on: false } : NONE;
+  switch (s.action) {
+    case 'pause':
+      return { type: 'pause', on: true };
+    case 'newLevel':
+      return { type: 'newLevel' };
+    case 'yourView':
+      return { type: 'toggleYourView' };
+    case 'keeperSight':
+      return { type: 'toggleKeeperSight' };
+    case 'orbit':
+      return { type: 'toggleOrbit' };
+  }
+  if (s.mode !== 'first-person') return NONE;
+  if (s.action === 'scatter') return { type: 'act', intent: { type: 'scatter' } };
+  if (s.target === null) return NONE;
+  const cell = s.target;
+  switch (s.action) {
+    case 'harvest':
+      return { type: 'act', intent: { type: 'harvest', cell } };
+    case 'shard':
+    case 'husk':
+    case 'seed':
+      return { type: 'act', intent: { type: 'place', cell, kind: s.action } };
+    case 'feed':
+      return { type: 'act', intent: { type: 'feed', cell } };
+    case 'transfer':
+      return { type: 'act', intent: { type: 'transfer', cell } };
+  }
+  return NONE;
+}
+
+/** On the win screen: the next level (or the next tier's flyover first), replay, or the level maker. */
+function wonKey(s: KeyState, key: string): Command {
+  const i = s.campaignIndex;
+  const free = !s.tutorial && i < 0;
+  // The last level of a tier: fly over the next tier's first level first.
+  const stepUp = i >= 0 && (i + 1) % s.levelsPerTier === 0 && i + 1 < s.campaignLength;
+  if (key === 'enter' && stepUp) return { type: 'tierFlyover', index: i + 1 };
+  if (key === 'enter' && !free) return { type: 'nextLevel' };
+  if (key === 'r') return { type: 'replay' };
+  if (key === 'l' && free) return { type: 'levelMaker' };
+  return NONE;
+}

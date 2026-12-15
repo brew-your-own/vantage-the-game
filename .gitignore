@@ -5,3 +5,6 @@ dist/
 .vite/
 coverage/
 .env
+
+# Play logs downloaded from the game, kept locally for tuning
+gamelogs/

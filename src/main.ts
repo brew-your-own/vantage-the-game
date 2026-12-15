@@ -51,6 +51,7 @@ import { KeeperVoice } from './audio/voice';
 import { KeeperSpeech } from './audio/keeperSpeech';
 import { LinesPanel } from './audio/linesPanel';
 import { type GameAction, actionFor, keyLabel } from './input/keymap';
+import { type Command, type Screen, routeKey } from './input/router';
 import { loadSettings, saveSettings } from './settings';
 import { TargetHighlight, VisibilityOverlay, createWispMarker } from './render/overlays';
 import { access } from './render/access';
@@ -181,7 +182,6 @@ let simClock = 0;
  * level (playing, won or lost: world.status). The menu, pause and the panels (level maker,
  * browser, stats, Keeper's lines) open over a screen.
  */
-type Screen = 'title' | 'flyover' | 'level';
 let screen: Screen = 'title';
 
 /** The number part of the level being played's code: its generator seed (never the Seed object). */
@@ -833,89 +833,86 @@ function setPaused(next: boolean): void {
   }
 }
 
-// Keys go to the first thing that takes them: a key being rebound, the level maker, the
-// flyover, the dev music panel, an open panel, the menu, then the screen.
+// Keys: routeKey (src/input/router.ts) decides what a key does from the game's state; this
+// carries it out.
 window.addEventListener('keydown', (e) => {
   unlockAudio();
-  if (menu.captureKey(e)) return;
-  if (levelMaker.open) {
-    if (e.key === 'Escape') levelMaker.hide();
-    return;
-  }
-  if (screen === 'flyover') {
-    if (['Enter', 'Escape', ' '].includes(e.key)) {
-      e.preventDefault();
-      endTierFlyover();
-    }
-    return;
-  }
-  if (e.repeat || e.target instanceof HTMLInputElement) return;
-  const key = e.key.toLowerCase();
-  const action = actionFor(settings.keys, e.key);
-  if (moodPanel && action === 'musicPanel') {
-    document.exitPointerLock();
-    return moodPanel.toggle();
-  }
-  const panel = [linesPanel, levelBrowser, statsScreen].find((p) => p.open);
-  if (panel) {
-    if (key === 'escape') panel.hide();
-    return;
-  }
-  if (menu.open) {
-    if (screen === 'title') return void title.skip();
-    // The title screen has no game behind its menu to go back to.
-    if (key === 'm' || key === 'escape') closeMenu();
-    return;
-  }
-  if (screen === 'level') levelKey(key, action);
+  const command = routeKey({
+    key: e.key,
+    action: actionFor(settings.keys, e.key),
+    repeat: e.repeat,
+    inInput: e.target instanceof HTMLInputElement,
+    screen,
+    rebinding: menu.rebinding,
+    makerOpen: levelMaker.open,
+    musicPanel: !!moodPanel,
+    panelOpen: [linesPanel, levelBrowser, statsScreen].some((p) => p.open),
+    menuOpen: menu.open,
+    status: world.status,
+    paused,
+    mode,
+    target: target?.cell ?? null,
+    tutorial,
+    campaignIndex: currentCampaignIndex(),
+    campaignLength: CAMPAIGN.length,
+    levelsPerTier: LEVELS_PER_TIER,
+  });
+  if (command.type === 'rebind' || command.type === 'endFlyover') e.preventDefault();
+  run(command, e);
 });
 
-/** A key in a level, with no menu or panel open: by whether it is playing, won or lost, or paused. */
-function levelKey(key: string, action: GameAction | null): void {
-  // A finished level has no game to go back to: M leads to the title screen instead of the pause menu.
-  if (key === 'm') return world.status === 'playing' ? openMenu() : showTitle();
-  if (action === 'mute') return toggleMute();
-  if (action === 'music') return toggleMusic();
-  if (world.status === 'won') return wonKey(key);
-  if (world.status === 'lost') {
-    if (key === 'enter') loadLevel(levelSeed, tutorial, spec);
-    return;
+/** Carries out what a key press does. */
+function run(command: Command, e: KeyboardEvent): void {
+  switch (command.type) {
+    case 'none':
+      return;
+    case 'rebind':
+      return void menu.captureKey(e);
+    case 'closeMaker':
+      return levelMaker.hide();
+    case 'endFlyover':
+      return endTierFlyover();
+    case 'toggleMusicPanel':
+      document.exitPointerLock();
+      return moodPanel?.toggle();
+    case 'closePanel':
+      return [linesPanel, levelBrowser, statsScreen].find((p) => p.open)?.hide();
+    case 'skipIntro':
+      return void title.skip();
+    case 'openMenu':
+      return openMenu();
+    case 'closeMenu':
+      return closeMenu();
+    case 'toTitle':
+      return showTitle();
+    case 'toggleMute':
+      return toggleMute();
+    case 'toggleMusic':
+      return toggleMusic();
+    case 'tierFlyover':
+      return startTierFlyover(tierOf(command.index), CAMPAIGN[command.index].code);
+    case 'nextLevel':
+      return loadLevel(tutorial ? CAMPAIGN[0].code : nextCode());
+    case 'replay':
+      return loadLevel(levelSeed, tutorial, spec);
+    case 'levelMaker':
+      return levelMaker.show(spec);
+    case 'pause':
+      return setPaused(command.on);
+    case 'newLevel':
+      return loadLevel(randomCode());
+    case 'toggleYourView':
+      overlay.mesh.visible = !overlay.mesh.visible;
+      return;
+    case 'toggleKeeperSight':
+      keeperOverlay.mesh.visible = !keeperOverlay.mesh.visible;
+      tutorialSignal({ type: 'keeperSight' });
+      return updateKeeperOverlay();
+    case 'toggleOrbit':
+      return setMode(mode === 'orbit' ? 'first-person' : 'orbit');
+    case 'act':
+      return void act(command.intent);
   }
-  if (paused) {
-    if (action === 'pause') setPaused(false);
-    return;
-  }
-  if (action === 'pause') return setPaused(true);
-  if (action === 'newLevel') return loadLevel(randomCode());
-  if (action === 'yourView') return void (overlay.mesh.visible = !overlay.mesh.visible);
-  if (action === 'keeperSight') {
-    keeperOverlay.mesh.visible = !keeperOverlay.mesh.visible;
-    tutorialSignal({ type: 'keeperSight' });
-    return updateKeeperOverlay();
-  }
-  if (action === 'orbit') return setMode(mode === 'orbit' ? 'first-person' : 'orbit');
-  if (mode !== 'first-person') return;
-  if (action === 'scatter') return void act({ type: 'scatter' });
-  if (!target) return;
-  const cell = target.cell;
-  if (action === 'harvest') act({ type: 'harvest', cell });
-  else if (action === 'shard') act({ type: 'place', cell, kind: 'shard' });
-  else if (action === 'husk') act({ type: 'place', cell, kind: 'husk' });
-  else if (action === 'seed') act({ type: 'place', cell, kind: 'seed' });
-  else if (action === 'feed') act({ type: 'feed', cell });
-  else if (action === 'transfer') act({ type: 'transfer', cell });
-}
-
-/** A key on the win screen: the next level (or the next tier's flyover), replay, or the level maker. */
-function wonKey(key: string): void {
-  const i = currentCampaignIndex();
-  const free = !tutorial && i < 0;
-  // The last level of a tier: fly over the next tier's first level first.
-  const stepUp = i >= 0 && (i + 1) % LEVELS_PER_TIER === 0 && i + 1 < CAMPAIGN.length;
-  if (key === 'enter' && stepUp) startTierFlyover(tierOf(i + 1), CAMPAIGN[i + 1].code);
-  else if (key === 'enter' && !free) loadLevel(tutorial ? CAMPAIGN[0].code : nextCode());
-  else if (key === 'r') loadLevel(levelSeed, tutorial, spec);
-  else if (key === 'l' && free) levelMaker.show(spec);
 }
 
 // Closing or leaving the page ends the attempt being played (a later visit starts a new one).

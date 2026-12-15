@@ -6,6 +6,8 @@ Rough priority: bugs first, then architecture, data model, performance and small
 
 Status: `[ ]` open · `[x]` done.
 
+(Line numbers are as of the review; the code has moved since.)
+
 ## Bugs
 
 - [x] **B1. `beamEta` throws after you harvest a Husk the beam is draining.**
@@ -88,48 +90,71 @@ Status: `[ ]` open · `[x]` done.
 
 ## Data model
 
-- [ ] **D1. A type per entity kind.**
+- [x] **D1. A type per entity kind.**
   `Entity` has optional `level?`, `fed?`, `grow?`, `lit?` and `drained?`, which only make
   sense for some kinds. A union per kind (`{kind:'seed', level, fed, grow}`, `{kind:'husk',
   drained}` …) would remove most of the `?? 0` and let the compiler check the code.
 
-- [ ] **D2. Store resolved options on `World` once.**
+- [x] **D2. Store resolved options on `World` once.**
   `World` copies `WorldOptions` as optional fields (`beamScale?`, `relayReach?`,
   `hatchScale?`, `drainScale?`, `searchTime?`, `keeperFade?`), with a `?? 1` default at
   every use. Store one resolved `Required<…>` options object instead.
 
-- [ ] **D3. Store the tier on `LevelSpec`.**
+- [x] **D3. Store the tier on `LevelSpec`.**
   `tierOfSpec` (`src/core/levels.ts:104`) finds the tier by comparing
   `t.options === s.options`. A spread, a clone or a deserialised spec gives -1 without any
   error, which falls back to `ENERGY_SHARE` and logs tier 1. `relays` is also stored twice:
   in `LevelSpec.relays` and in `options.relays`.
 
-- [ ] **D4. Rename `seed` in `main.ts`.**
+- [x] **D4. Rename `seed` in `main.ts`.**
   The variable `seed` (the level code) still sits next to `kind: 'seed'` (the Seed object).
   Rename it to `levelSeed` or `code`, as the docs already do in what players see.
 
-## Performance (likely, not measured)
+## Performance
 
-- [ ] **P1. Stop rebuilding every entity mesh on each change.**
-  `refresh()` → `entities.rebuild(world)` (`main.ts:653`) throws away and recreates every
-  mesh. It runs for every moss spawned by a drain tick, every time a Moth eats moss, and
-  every action, which means steady garbage-collection churn with many Moths.
-  *Proposal:* match meshes by entity `id` and add, remove or move only what changed.
-  Profile before and after.
+Measured on 2026-12-15 with two tools added for this:
 
-- [ ] **P2. Cache the per-frame sight tests.**
-  `updateBeamUi` and `beamLevel` call `playerLit`, `lampEta` for each lamp and `playerLitBy`
-  several times per frame. Each call is a line-of-sight test sampling the ground every 0.08
-  units. Work these out once per simulation step and cache them. That matters most on Peaks
-  levels, which have up to five lamps.
+- `npm run perf`: headless and deterministic. Each Peaks level is played idle for 60 s at
+  60 frames and 20 steps a second, timing the simulation and the HUD's beam work.
+- `__vantage.bench({ level, seconds })` in a dev build: replays a fixed scene frame by frame
+  (the live loop paused) and times each part of a frame (`src/perf.ts`).
+
+Before any change, a frame on level 46 (Peaks, 5 lamps) cost about 1.6 ms of CPU, out of a
+16.7 ms budget at 60 fps. The game is far from CPU-bound on the machine measured. GPU time
+isn't measured.
+
+- [x] **P1. Stop rebuilding every entity mesh on each change.**
+  `EntityView.rebuild` now keeps each entity's object by id. It builds objects only for new
+  entities, or ones whose look changed, and removes the gone ones.
+  *Measured:* a refresh's mesh work dropped from 0.66 to 0.34 ms (level 46) and from 0.81
+  to 0.24 ms (level 1). Objects built in 20 s dropped from 294 to 0 (level 46) and from
+  1,148 to 20 (level 1), so far less garbage. Refreshes are rare (13–29 in 20 s), so the
+  average frame gains under 0.02 ms.
+
+- [x] **P2. Cache the per-frame sight tests.**
+  `beamReport` (`src/core/keeper.ts`) works out what the beams mean for the Wisp once per
+  simulation step and after each change. The HUD and the beam's hum read it every frame,
+  with the same values as before (a test checks it step by step).
+  *Measured:* headless, the HUD's beam work dropped from 0.123 to 0.022 ms a frame (mean of
+  Peaks levels, 5.6× less). In the browser it dropped from 0.13 to 0.04 ms.
+
+- [ ] **P3. The beam volumes recompute their horizon every frame.**
+  This is the largest CPU cost in a frame, and it wasn't in the review: the review guessed
+  P1/P2. Each beam's light volume (`BeamVolume.update`, `src/render/beamVolume.ts`) samples
+  the terrain 32 × 64 times every frame to shape its shadows, then uploads a texture. That
+  costs about 0.15 ms per lamp. On level 46 that's 0.6 ms for the four Relay lamps plus
+  about 0.15 ms for the Keeper's, nearly half of the frame's CPU.
+  *Options:* recompute only when the beam has turned by a fraction of a slice. Or sample the
+  terrain around each lamp once per level, in polar form, and read the horizon from that
+  table each frame. Check that it looks the same, because it changes what you see.
 
 ## Smaller points
 
 - [x] **S1.** Remove the stale `// M8: adaptive music on top of M7…` header in `main.ts`.
 - [x] **S2.** `faceNearestMoss` writes out hex distance by hand; use `hexDistance`.
-- [ ] **S3.** Add tests for the input routing and the menu and screen flow. They have none
+- [x] **S3.** Add tests for the input routing and the menu and screen flow. They have none
   today, and A1 makes them testable.
-- [ ] **S4.** `gamelogs/` is untracked: add it to `.gitignore` if the logs aren't meant to
+- [x] **S4.** `gamelogs/` is untracked: add it to `.gitignore` if the logs aren't meant to
   be committed.
 
 ## Suggested order
@@ -137,4 +162,5 @@ Status: `[ ]` open · `[x]` done.
 1. B1–B4: small, separate fixes, each with a regression test.
 2. A2 + A3 + A4: events, subscribers and the `RunRecorder`.
 3. A1, then A6: the explicit screen state, then splitting `main.ts`.
-4. D1–D4 and P1–P2 as they come up. Profile before working on P1.
+4. D1–D4, P1–P2, S3–S4: done.
+5. P3 if frame time matters: it is the largest CPU cost measured.

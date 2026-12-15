@@ -60,7 +60,7 @@ export class Menu {
   /** The controls & settings section is open. */
   private controlsOpen = false;
   /** The action waiting for a new key, if any. */
-  private rebinding: GameAction | null = null;
+  private rebindingAction: GameAction | null = null;
 
   constructor(
     private readonly el: HTMLElement,
@@ -69,6 +69,11 @@ export class Menu {
 
   get open(): boolean {
     return this.shown;
+  }
+
+  /** A key is being rebound: the next key press is the new binding (captureKey). */
+  get rebinding(): boolean {
+    return this.rebindingAction !== null;
   }
 
   /** Opens it, or renders it again if open. */
@@ -82,7 +87,7 @@ export class Menu {
   hide(): void {
     this.shown = false;
     document.body.classList.remove('menu-open');
-    this.rebinding = null;
+    this.rebindingAction = null;
     this.el.style.display = 'none';
   }
 
@@ -98,12 +103,12 @@ export class Menu {
 
   /** While a key is being rebound, takes the next key press; true if it did. */
   captureKey(e: KeyboardEvent): boolean {
-    if (!this.rebinding) return false;
+    if (!this.rebindingAction) return false;
     e.preventDefault();
     const s = this.host.settings;
-    if (e.key !== 'Escape') s.keys = rebind(s.keys, this.rebinding, e.key);
+    if (e.key !== 'Escape') s.keys = rebind(s.keys, this.rebindingAction, e.key);
     saveSettings(s);
-    this.rebinding = null;
+    this.rebindingAction = null;
     this.host.rebound();
     this.show();
     return true;
@@ -169,7 +174,7 @@ export class Menu {
     details.addEventListener('toggle', () => (this.controlsOpen = details.open));
     el.querySelectorAll<HTMLButtonElement>('button[data-action]').forEach((b) => {
       b.addEventListener('click', () => {
-        this.rebinding = b.dataset.action as GameAction;
+        this.rebindingAction = b.dataset.action as GameAction;
         b.textContent = 'press a key…';
       });
     });
