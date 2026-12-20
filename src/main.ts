@@ -482,7 +482,7 @@ function act(intent: Intent): ActionResult {
 function updateTarget(): void {
   target =
     flow.mode === 'first-person'
-      ? aimAt(world, visible, playerEye(world), look.direction(), (m) => MothView.position(world, m, clock.elapsedTime))
+      ? aimAt(world, visible, playerEye(world), look.direction(), (m) => MothView.position(world, m, timer.getElapsed()))
       : null;
   if (target) highlight.show(world.terrain, target.cell, target.canAct);
   else highlight.hide();
@@ -790,10 +790,15 @@ if (query.has('tutorial')) {
 }
 applyMode();
 
-const clock = new THREE.Clock();
+/** Frame time; it stops while the tab is hidden, so animations don't jump on return. */
+const timer = new THREE.Timer();
+timer.connect(document);
 const listenDir = new THREE.Vector3();
 let camY = 0;
-const loop = () => frame(Math.min(clock.getDelta(), 0.1));
+const loop = (timestamp?: number) => {
+  timer.update(timestamp);
+  frame(Math.min(timer.getDelta(), 0.1));
+};
 view.renderer.setAnimationLoop(loop);
 
 /** One frame: camera, simulation, scene, sound, HUD, render. */
@@ -806,7 +811,7 @@ function frameParts(dt: number): void {
   if (flow.screen === 'flyover') {
     if (flyover.update(dt, world, view.camera)) endTierFlyover();
   } else if (flow.screen === 'title') {
-    title.update(dt, clock.elapsedTime, world);
+    title.update(dt, timer.getElapsed(), world);
   } else if (flow.mode === 'first-person') {
     look.update(dt);
     const eye = playerEye(world);
@@ -824,7 +829,7 @@ function frameParts(dt: number): void {
     ensureTutorialMoth();
     if (trackLook(s, look.yaw)) tutorialSignal({ type: 'looked' });
   }
-  views.update(world, clock.elapsedTime, dt);
+  views.update(world, timer.getElapsed(), dt);
   const cam = view.camera;
   sfx.setListener(cam.position, cam.getWorldDirection(listenDir));
   sfx.setArcs(flow.screen === 'title' || quiet(flow) ? [] : relayArcs.sounds(cam.position));
