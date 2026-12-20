@@ -35,6 +35,7 @@ import { markTutorialDone, recordStars } from './storage/progress';
 import { LookControls } from './input/controls';
 import { EntityView, applyMossTint } from './render/entityMeshes';
 import { WorldViews } from './render/view';
+import { AutoResolution, resolutionScale } from './render/resolution';
 import { MothView, mothTint } from './render/mothView';
 import { ActionFx, MOTE_FLIGHT, MOTE_STAGGER } from './render/actionFx';
 import { KeeperView } from './render/keeperView';
@@ -130,10 +131,16 @@ const keeperOverlay = new VisibilityOverlay(0xff3020, 0.4);
 /** Tiles lit up during a flyover shot (a Relay's reach). */
 const flyoverTiles = new VisibilityOverlay(0xffd36a, 0.55);
 
-/** Applies the accessibility settings to the renderers and the page. */
+/** Picks the resolution from how long frames take, when the setting is auto. */
+const autoResolution = new AutoResolution();
+
+/** Applies the accessibility and display settings to the renderers and the page. */
 function applyAccess(): void {
   setAccess({ colorBlind: settings.colorBlind, reducedMotion: settings.reducedMotion });
   view.effects = settings.effects;
+  // Choosing auto again starts it over from full resolution.
+  if (settings.resolution === 'auto') autoResolution.reset();
+  view.setResolution(resolutionScale(settings.resolution, autoResolution.scale));
   // Colour-blind: magenta stripes, which read on every palette and without colour at all.
   if (settings.colorBlind) keeperOverlay.setStyle(0xff3ce0, 0.6, true);
   else keeperOverlay.setStyle(0xff3020, 0.4, false);
@@ -597,6 +604,7 @@ const menu = new Menu(el('menu'), {
   toggleVoice,
   toggleFullscreen: () => fullscreen.toggle(),
   applySettings: applyAccess,
+  resolution: () => view.resolution,
   rebound: () => sfx.play('click'),
 });
 
@@ -797,7 +805,9 @@ const listenDir = new THREE.Vector3();
 let camY = 0;
 const loop = (timestamp?: number) => {
   timer.update(timestamp);
-  frame(Math.min(timer.getDelta(), 0.1));
+  const dt = timer.getDelta();
+  if (settings.resolution === 'auto') view.setResolution(autoResolution.frame(dt));
+  frame(Math.min(dt, 0.1));
 };
 view.renderer.setAnimationLoop(loop);
 

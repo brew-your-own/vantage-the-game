@@ -255,13 +255,32 @@ GPU time is measured with WebGL timer queries (`EXT_disjoint_timer_query_webgl2`
 
 ## Performance
 
-- [ ] **P4. GPU time follows the pixel count.**
+- [x] **P4. GPU time follows the pixel count.**
   Halving the pixels halves GPU time; draw calls and triangles are low. The machine
   measured has room to spare, but on high-resolution laptops and weaker integrated GPUs the
   cost grows with the screen. `antialias: true` on the page's canvas is likely wasted:
   everything is drawn into the composer's own 4× multisampled target first.
   *Options:* turn off the canvas's antialias and measure; a resolution scale that lowers
   itself when frames run slow, or a quality setting.
+  *Done, step 1:* the canvas has no multisampling now. The picture is the same (no pixel of
+  a full-resolution crop differs by more than 1/255; the scene's own flicker is up to 3),
+  and the canvas no longer needs a multisampled buffer (by calculation about 160 MB of GPU
+  memory at 2515×2006). GPU time didn't measurably change: the canvas's resolve happens when
+  the frame is shown, outside what timer queries see. `__vantage.gpuTime()` is back in dev
+  builds (`src/dev/gpuTime.ts`): it times the bench's fixed scene, one frame per refresh.
+  Its frame times fall in two groups (about 3 and 11 ms here), so its median is noisy:
+  compare before and after, and look at the 10th and 90th percentiles too.
+  *Done, step 2:* a resolution setting in the menu: auto (the default), 100%, 75% or 50% of
+  the screen's pixels across (`src/render/resolution.ts`). Auto judges frames half a second
+  at a time: under ~54 fps it steps down (1, 0.85, 0.7, 0.6, 0.5); after 4 s at ~58 fps or
+  more it tries a step sharper. A step that runs slow within 2 s is not tried again for
+  10 s, then 20, 40, up to 2 minutes. Frames over 0.25 s, and those just after a change
+  (the switch itself is slow), are not judged. Tested in `tests/resolution.test.ts`.
+  *Measured* (level 46, GPU time per frame, 10th / 90th percentile): 100% 2.5 / 11 ms,
+  75% 1.5 / 6.6 ms, 50% 0.8 / 3.4 ms. In the browser, with 30 ms of extra work per frame,
+  auto went to 50% in 2 s, and back to 100% 17 s after the load stopped.
+  *Limits:* auto can't tell a slow GPU from a slow CPU, and lowers the resolution either
+  way; and it aims at 60 fps, so a 50 Hz screen reads as slow and drops to 50%.
 
 - [ ] **P5. Relay meshes are rebuilt on every world change.**
   `RelayView.rebuild` (called from `refresh`) throws away and rebuilds every Relay mesh,
@@ -344,7 +363,7 @@ GPU time is measured with WebGL timer queries (`EXT_disjoint_timer_query_webgl2`
 ## Suggested order
 
 1. B5: done.
-2. P4: turn off the canvas's antialias and measure, then consider a resolution scale.
+2. P4: done (no canvas antialias; a resolution setting, auto by default).
 3. A8, A9, A10: done.
 4. Q1, Q2, Q3: done.
 

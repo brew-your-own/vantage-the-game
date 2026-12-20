@@ -2,6 +2,7 @@ import { CAMPAIGN, LEVELS_PER_TIER, TIERS, tierOf } from '../core/levels';
 import { ACTIONS, ACTION_LABELS, DEFAULT_KEYS, type GameAction, keyLabel, rebind } from '../input/keymap';
 import { tierLabel, tierSummary } from './tiers';
 import { bestStars, totalStars, tutorialDone, unlocked } from '../storage/progress';
+import { RESOLUTIONS, resolutionLabel } from '../render/resolution';
 import { TEXT_SIZES, type Settings, saveSettings } from '../storage/settings';
 import { REPO_URL, VERSION, versionUrl } from '../version';
 import { VOICE_CREDIT, anyRecording } from '../audio/voice';
@@ -10,6 +11,9 @@ import { type Html, html, setHtml, trusted } from './html';
 const GITHUB_MARK = trusted(
   '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>',
 );
+
+const RESOLUTION_TITLE =
+  'how many of the screen’s pixels to draw: fewer is faster but softer. Auto draws fewer while frames run slow, and more when there is room';
 
 /** GitHub link and the build's version (a tag, or a commit), bottom right of the menu. */
 function creditsHtml(): Html {
@@ -29,6 +33,8 @@ export interface MenuHost {
   campaignIndex(): number;
   muted(): boolean;
   musicOn(): boolean;
+  /** The share of the screen's pixels across the game draws at now (auto changes it). */
+  resolution(): number;
   /** Name of the local voice the Keeper speaks with, if one was found. */
   voiceName(): string | null;
   playLevel(code: number): void;
@@ -190,6 +196,7 @@ export class Menu {
     setting('#toggle-cb', (s) => (s.colorBlind = !s.colorBlind));
     setting('#toggle-motion', (s) => (s.reducedMotion = !s.reducedMotion));
     setting('#toggle-effects', (s) => (s.effects = !s.effects));
+    setting('#resolution', (s) => (s.resolution = RESOLUTIONS[(RESOLUTIONS.indexOf(s.resolution) + 1) % RESOLUTIONS.length]));
     setting('#text-size', (s) => (s.textSize = TEXT_SIZES[(TEXT_SIZES.indexOf(s.textSize) + 1) % TEXT_SIZES.length]));
     setting('#reset-keys', (s) => (s.keys = { ...DEFAULT_KEYS }));
     el.querySelectorAll<HTMLButtonElement>('.levels button').forEach((b) => {
@@ -226,7 +233,8 @@ export class Menu {
       <p><button id="toggle-cb">colour-blind mode: ${settings.colorBlind ? 'on' : 'off'}</button>
       <button id="toggle-motion">reduced motion: ${settings.reducedMotion ? 'on' : 'off'}</button>
       <button id="text-size">text size: ${Math.round(settings.textSize * 100)}%</button>
-      <button id="toggle-effects">glow &amp; mist: ${settings.effects ? 'on' : 'off'}</button></p>
+      <button id="toggle-effects">glow &amp; mist: ${settings.effects ? 'on' : 'off'}</button>
+      <button id="resolution" title="${RESOLUTION_TITLE}">resolution: ${resolutionLabel(settings.resolution, this.host.resolution())}</button></p>
       <table class="controls">${rows}</table>
       <p class="keys">click a key, then press the new one · M, Esc and Enter are fixed · mouse: look, click harvests</p>
     </details>`;

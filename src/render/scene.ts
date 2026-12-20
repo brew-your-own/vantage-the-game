@@ -36,13 +36,14 @@ export class GameScene {
   /** Heat shimmer at the screen's edges, 0 to 1 (the beam burning the Wisp). */
   heat = 0;
   private readonly shimmer = new ShaderPass(SHIMMER);
+  private scale = 1;
 
   constructor(private readonly container: HTMLElement) {
     // No multisampling on the page's canvas: the scene is drawn into the composer's own
     // multisampled target (below), and the canvas only receives the finished picture, so
     // the canvas's would smooth nothing and cost memory and a resolve every frame.
     this.renderer = new THREE.WebGLRenderer({ antialias: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.pixelRatio());
     container.appendChild(this.renderer.domElement);
 
     this.scene.background = new THREE.Color(0x05060f);
@@ -91,8 +92,27 @@ export class GameScene {
     this.dressing.place(center, radius);
   }
 
+  /** The share of the screen's pixels across the game draws at (resolution.ts). */
+  get resolution(): number {
+    return this.scale;
+  }
+
+  /** Draws at `scale` of the screen's pixels across from the next frame (1: all of them). */
+  setResolution(scale: number): void {
+    if (scale === this.scale) return;
+    this.scale = scale;
+    this.resize();
+  }
+
+  /** Pixels drawn per CSS pixel: the screen's (at most 2), times the resolution. */
+  private pixelRatio(): number {
+    return Math.min(window.devicePixelRatio, 2) * this.scale;
+  }
+
   resize(): void {
     const { clientWidth: w, clientHeight: h } = this.container;
+    // The screen's pixel ratio changes when the window moves to another display.
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(w, h);
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.composer.setSize(w, h);

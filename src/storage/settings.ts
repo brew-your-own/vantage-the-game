@@ -1,4 +1,5 @@
 import { type KeyMap, parseKeyMap } from '../input/keymap';
+import { RESOLUTIONS, type Resolution } from '../render/resolution';
 
 /** Player settings, kept in this browser. Storage may be unavailable: defaults then apply. */
 const KEY = 'vantage.settings.v1';
@@ -32,6 +33,8 @@ export interface Settings {
   textSize: number;
   /** Glow and mist (bloom, haze, valley mist). Off is lighter on slow machines. */
   effects: boolean;
+  /** How many of the screen's pixels to draw: auto (fewer while frames run slow), or a fixed share. */
+  resolution: Resolution;
 }
 
 /** Text sizes the menu cycles through. */
@@ -64,6 +67,7 @@ export function loadSettings(): Settings {
     reducedMotion: typeof raw.reducedMotion === 'boolean' ? raw.reducedMotion : systemReducedMotion(),
     textSize: TEXT_SIZES.includes(raw.textSize as number) ? (raw.textSize as number) : 1,
     effects: raw.effects !== false,
+    resolution: RESOLUTIONS.includes(raw.resolution as Resolution) ? (raw.resolution as Resolution) : 'auto',
   };
 }
 
