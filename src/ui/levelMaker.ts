@@ -14,7 +14,6 @@ import {
 } from '../core/levelCode';
 import {
   FREE_TIER,
-  LEVELS_PER_TIER,
   type LevelSpec,
   TIERS,
   buildWorld,
@@ -32,7 +31,7 @@ import { type World, totalEnergy } from '../core/world';
 import type { DifficultyReply, DifficultyRequest } from './difficultyWorker';
 import { tierLabel, tierSummary } from './tiers';
 import { type HtmlValue, html, setHtml, trusted } from './html';
-import { bestStars, unlocked } from '../storage/progress';
+import { bestStars, topTier, unlocked } from '../storage/progress';
 import { drawLevelMap } from '../render/levelMap';
 import type { LevelViewer } from '../render/levelViewer';
 import { PALETTES, paletteFor } from '../render/palettes';
@@ -86,14 +85,6 @@ const HOW_IT_GROWS = trusted(
     'and keeps your dials.</p>' +
     '</details>',
 );
-
-/** Highest tier a free code may be played at: the furthest unlocked, at least FREE_TIER; any in dev builds. */
-function topTier(): number {
-  if (import.meta.env.DEV) return TIERS.length - 1;
-  let top = FREE_TIER;
-  for (let t = 0; t < TIERS.length; t++) if (unlocked(t * LEVELS_PER_TIER)) top = Math.max(top, t);
-  return top;
-}
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);

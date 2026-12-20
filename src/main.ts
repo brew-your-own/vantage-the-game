@@ -635,7 +635,7 @@ function go(e: FlowEvent): void {
 const levelBrowser = new LevelBrowser(
   el('browser'),
   (s) => loadLevel(s.code, false, s),
-  () => session?.code ?? 0,
+  () => (session && !session.tutorial ? levelCodeOf(session.spec) : null),
   (s) => levelMaker.show(s),
   (t) => startTierFlyover(t, CAMPAIGN[t * LEVELS_PER_TIER].code),
 );

@@ -1,10 +1,24 @@
 import { hiddenTiles, isFairWorld } from '../core/fair';
 import { keeperSightTiles, playerInLampSight } from '../core/keeper';
-import { CAMPAIGN, LEVELS_PER_TIER, type LevelSpec, TIERS, buildWorld, campaignIndex, specAt, tierOf } from '../core/levels';
+import { parseLevelCode } from '../core/levelCode';
+import {
+  CAMPAIGN,
+  LEVELS_PER_TIER,
+  type LevelSpec,
+  TIERS,
+  buildWorld,
+  campaignIndex,
+  levelCodeOf,
+  specAt,
+  specFromCode,
+  tierOf,
+} from '../core/levels';
 import type { World } from '../core/world';
-import { bestStars, unlocked } from '../storage/progress';
+import { type LevelStats, allRuns, summarize } from '../storage/playLog';
+import { allBest, bestStars, topTier, unlocked } from '../storage/progress';
 import { drawLevelMap } from '../render/levelMap';
 import { paletteFor } from '../render/palettes';
+import { clockText } from './hud';
 import { ROMAN, tierLabel, tierSummary } from './tiers';
 import { type Html, html, setHtml } from './html';
 import { find } from './dom';
@@ -44,6 +58,26 @@ class MapQueue {
 
 type View = 'campaign' | 'explore';
 
+/** A level outside the campaign from the high scores: its numbers, and the level its code stands for (null if it can't be read). */
+export interface PlayedLevel {
+  stats: LevelStats;
+  spec: LevelSpec | null;
+}
+
+/**
+ * The levels outside the campaign on the high scores (typed, linked, random or made), in the
+ * order they were first played. A code from a loaded log that doesn't read as a level code
+ * keeps its numbers, with no level to show or play.
+ */
+export function playedFreeLevels(levels: readonly LevelStats[]): PlayedLevel[] {
+  return levels
+    .filter((l) => l.campaign === null)
+    .map((stats) => {
+      const parsed = parseLevelCode(stats.code);
+      return { stats, spec: parsed.ok ? specFromCode(parsed.code) : null };
+    });
+}
+
 /**
  * The level browser: every campaign level as a map from above, by tier, with its code and
  * stars; click one you have unlocked to play it, or open it in the level maker. In dev builds
@@ -60,8 +94,8 @@ export class LevelBrowser {
   constructor(
     private readonly el: HTMLElement,
     private readonly play: (spec: LevelSpec) => void,
-    /** The level being played, highlighted. */
-    private readonly current: () => number,
+    /** The level being played (its full level code), highlighted. */
+    private readonly current: () => string | null,
     /** Opens a level in the level maker, over the browser. */
     private readonly openMaker: (spec: LevelSpec) => void,
     /** Plays the flyover into a tier (1 and up), then its first level. */
@@ -142,7 +176,7 @@ export class LevelBrowser {
           html`<b>${i + 1}</b><span class="stars">${open ? stars(bestStars(spec.code)) : 'locked'}</span><span class="code">code ${spec.code}</span>`,
         );
         card.classList.toggle('locked', !open);
-        card.classList.toggle('current', spec.code === this.current());
+        card.classList.toggle('current', String(spec.code) === this.current());
         card.title = open ? `level ${i + 1} · code ${spec.code}: play` : `level ${i + 1}: win level ${i} to unlock`;
         if (open) card.addEventListener('click', () => this.play(spec));
         else card.disabled = true;
@@ -151,6 +185,45 @@ export class LevelBrowser {
       section.appendChild(grid);
       body.appendChild(section);
     }
+    this.renderPlayed(body);
+  }
+
+  /** Below the tiers: every level outside the campaign on the high scores, with its numbers. */
+  private renderPlayed(body: HTMLElement): void {
+    const played = playedFreeLevels(summarize(allRuns(), allBest()));
+    const section = document.createElement('section');
+    const count = played.length === 1 ? '1 level' : `${played.length} levels`;
+    setHtml(
+      section,
+      html`<h3>Other levels <span>${played.length ? `${count} played outside the campaign, from the high scores` : ''}</span></h3>
+        ${!played.length && html`<p class="note">Levels you play outside the campaign show here: typed or linked codes, random ones (N), and the level maker’s.</p>`}`,
+    );
+    const grid = document.createElement('div');
+    grid.className = 'cards';
+    const top = topTier();
+    for (const { stats, spec } of played) {
+      const tier = spec?.tier ?? stats.tier - 1;
+      const time = stats.bestTime === null ? '' : ` · best ${clockText(stats.bestTime)} / ${clockText(stats.par)}`;
+      const caption = html`<b>${stats.code}</b><span class="stars">${stars(Math.max(0, Math.min(3, stats.bestStars)))}</span>
+        <small>${TIERS[tier] ? tierLabel(tier) : `tier ${tier + 1}`}<br>${stats.won} won of ${stats.tries}${time}</small>`;
+      if (!spec) {
+        const card = document.createElement('div');
+        card.className = 'card locked';
+        setHtml(card, html`<div class="cap">${caption}<small>this code can’t be read as a level</small></div>`);
+        grid.appendChild(card);
+        continue;
+      }
+      const open = tier <= top;
+      const card = this.card(spec, caption);
+      card.classList.toggle('locked', !open);
+      card.classList.toggle('current', levelCodeOf(spec) === this.current());
+      card.title = open ? `code ${stats.code}: play` : `unlock tier ${tierLabel(tier)} in the campaign to play it`;
+      if (open) card.addEventListener('click', () => this.play(spec));
+      else card.disabled = true;
+      grid.appendChild(this.withButtons(card, spec));
+    }
+    section.appendChild(grid);
+    body.appendChild(section);
   }
 
   private renderExplore(body: HTMLElement): void {

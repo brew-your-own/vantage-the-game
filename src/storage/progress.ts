@@ -1,4 +1,4 @@
-import { CAMPAIGN } from '../core/levels';
+import { CAMPAIGN, FREE_TIER, LEVELS_PER_TIER, TIERS } from '../core/levels';
 
 /** Best stars per level code, kept in this browser only. Storage may be unavailable. */
 const KEY = 'vantage.progress.v1';
@@ -69,6 +69,14 @@ export function mergeBest(incoming: Readonly<Record<string, number>>): number {
 export function unlocked(index: number): boolean {
   if (index >= CAMPAIGN.length) return false;
   return index === 0 || bestStars(CAMPAIGN[index - 1].code) > 0 || bestStars(CAMPAIGN[index].code) > 0;
+}
+
+/** Highest tier a free code may be played at: the furthest unlocked, at least FREE_TIER; any in dev builds. */
+export function topTier(): number {
+  if (import.meta.env.DEV) return TIERS.length - 1;
+  let top = FREE_TIER;
+  for (let t = 0; t < TIERS.length; t++) if (unlocked(t * LEVELS_PER_TIER)) top = Math.max(top, t);
+  return top;
 }
 
 export function totalStars(): number {

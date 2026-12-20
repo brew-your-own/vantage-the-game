@@ -30,7 +30,9 @@ you drain its Relay. From Crags the Keeper hunts: slip out of its beam and it se
 saw you last, so you need real cover, or a scatter. Finishing a tier plays a flyover of the
 next one, showing what changes. **Browse levels**, in the menu, shows every level as a
 map from above (the Keeper, its Relays, your start, moss, and optionally the Keeper's
-sight), with your stars; click one you've unlocked to play it.
+sight), with your stars; click one you've unlocked to play it. Below the tiers, the levels
+you've played outside the campaign (typed, linked, random or made) are listed with their
+code, tier, stars, wins and best time.
 
 | Key | Action |
 | --- | --- |
