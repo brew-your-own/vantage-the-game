@@ -101,13 +101,21 @@ export function sessionLabel(s: Session): string {
 }
 
 /**
+ * The tier (index) a random level is played at from here: the tier of the level on screen (a
+ * campaign level's, or a free level's own tier dial); FREE_TIER in the tutorial or with no level.
+ */
+export function randomTier(s: Session | null): number {
+  return !s || s.tutorial ? FREE_TIER : (s.spec.tier ?? FREE_TIER);
+}
+
+/**
  * The level after this one: level 1 after the tutorial, the next campaign level, else a random
  * one at the tier of this one (after level 50, a Peaks level), from `randomLevel(tier)`.
  */
 export function nextLevel(s: Session, randomLevel: (tier: number) => LevelSpec): LevelSpec {
   if (s.tutorial) return CAMPAIGN[0];
   const i = s.campaignIndex;
-  return i >= 0 && i + 1 < CAMPAIGN.length ? CAMPAIGN[i + 1] : randomLevel(s.spec.tier ?? FREE_TIER);
+  return i >= 0 && i + 1 < CAMPAIGN.length ? CAMPAIGN[i + 1] : randomLevel(randomTier(s));
 }
 
 export interface Notice {

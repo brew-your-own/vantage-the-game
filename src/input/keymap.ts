@@ -35,7 +35,7 @@ export const ACTION_LABELS: Record<GameAction, string> = {
   pause: 'pause',
   mute: 'all sound on/off',
   music: 'music on/off',
-  newLevel: 'random new level',
+  newLevel: 'random level at this tier',
   musicPanel: 'music panel (dev)',
 };
 

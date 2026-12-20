@@ -22,7 +22,7 @@ import {
 import { LevelBrowser } from './ui/levelBrowser';
 import { LevelMaker } from './ui/levelMaker';
 import { StatsScreen } from './ui/statsScreen';
-import { randomFairCode, randomLevelAt } from './core/fair';
+import { randomLevelAt } from './core/fair';
 import { parseLevelCode } from './core/levelCode';
 import { STEPS, type TutorialSignal, hatchTutorialMoth } from './game/tutorial';
 import { aimAt, nearestMoss, pitchToward, yawToward } from './game/aim';
@@ -54,6 +54,7 @@ import { type Flow, type FlowEvent, START, nextFlow, quiet, simulating } from '.
 import {
   type Session,
   nextLevel,
+  randomTier,
   sessionLabel,
   sessionUrl,
   startNotices,
@@ -180,8 +181,11 @@ let target: Target | null = null;
 /** The beams as the Wisp stands, as of the last step or change (the HUD reads it every frame). */
 let beams: BeamReport;
 
-/** A random level code that passes the fairness checks (the Keeper can't see everything). */
-const randomCode = () => randomFairCode(specFor(0).options, Math.random);
+/** A random level, fair at `tier` (the Keeper can't see everything) and played at it. */
+const randomLevel = (tier: number) => randomLevelAt(tier, Math.random);
+
+/** Plays a spec: its code, at its tier and dials. */
+const playSpec = (s: LevelSpec) => loadLevel(s.code, false, s);
 
 // Game events: each part of the game reacts to what happened, in this order.
 const bus = new EventBus();
@@ -725,10 +729,7 @@ function run(command: Command, e: KeyboardEvent): void {
     case 'tierFlyover':
       return startTierFlyover(tierOf(command.index), CAMPAIGN[command.index].code);
     case 'nextLevel':
-      if (session) {
-        const next = nextLevel(session, (tier) => randomLevelAt(tier, Math.random));
-        loadLevel(next.code, false, next);
-      }
+      if (session) playSpec(nextLevel(session, randomLevel));
       return;
     case 'replay':
       if (session) loadLevel(session.code, session.tutorial, session.spec);
@@ -738,7 +739,7 @@ function run(command: Command, e: KeyboardEvent): void {
     case 'pause':
       return go({ type: 'pause', on: command.on });
     case 'newLevel':
-      return loadLevel(randomCode());
+      return playSpec(randomLevel(randomTier(session)));
     case 'toggleYourView':
       overlay.mesh.visible = !overlay.mesh.visible;
       return;

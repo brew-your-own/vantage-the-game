@@ -17,6 +17,7 @@ import { MAX_RANDOM_CODE, isFairCode, randomLevelAt, seededRandom } from '../src
 import { parseLevelCode } from '../src/core/levelCode';
 import {
   nextLevel,
+  randomTier,
   sessionLabel,
   sessionUrl,
   startNotices,
@@ -99,6 +100,31 @@ describe('the next level', () => {
     expect(nextLevel(startSession(999_999), randomAt).tier).toBe(FREE_TIER);
     const peaks = specAt(999_999, 4);
     expect(nextLevel(startSession(peaks.code, false, peaks), randomAt).tier).toBe(4);
+  });
+});
+
+describe('the tier of a random level (N)', () => {
+  it('a campaign level’s tier', () => {
+    expect(randomTier(startSession(CAMPAIGN[0].code))).toBe(0);
+    expect(randomTier(startSession(CAMPAIGN[LEVELS_PER_TIER * 2 + 3].code))).toBe(2);
+    expect(randomTier(startSession(CAMPAIGN[CAMPAIGN.length - 1].code))).toBe(TIERS.length - 1);
+  });
+
+  it('a free level’s own tier dial, or FREE_TIER without one', () => {
+    const typed = (code: string) => {
+      const parsed = parseLevelCode(code);
+      if (!parsed.ok) throw new Error(parsed.error);
+      const spec = specFromCode(parsed.code);
+      return startSession(spec.code, false, spec);
+    };
+    expect(randomTier(typed('999999-s5'))).toBe(4);
+    expect(randomTier(typed('999999-s1'))).toBe(0);
+    expect(randomTier(typed('999999'))).toBe(FREE_TIER);
+  });
+
+  it('FREE_TIER in the tutorial and on the title screen (no level)', () => {
+    expect(randomTier(startSession(TUTORIAL.code, true))).toBe(FREE_TIER);
+    expect(randomTier(null)).toBe(FREE_TIER);
   });
 });
 

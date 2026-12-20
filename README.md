@@ -44,7 +44,7 @@ sight), with your stars; click one you've unlocked to play it.
 | O | orbit view |
 | P | pause |
 | U / J | all sound / music on or off |
-| N | random new level (always a fair one) |
+| N | random level at this tier (always a fair one) |
 | M | menu: levels by tier, level maker (any level code, or dials to shape one), level browser, settings, key remapping |
 
 All game keys can be remapped in the menu. Progress and settings are saved in the browser.

@@ -372,7 +372,7 @@ future session.
   `<code>-s5`. The win screen says "[Enter] a new Peaks level". Tests in
   `tests/session.test.ts` and `tests/endScreens.test.ts`.
 
-- [ ] **G2. The random-level key (N) follows the tier of the level being played.**
+- [x] **G2. The random-level key (N) follows the tier of the level being played.**
   Today N always loads a random code at `FREE_TIER` (Uplands). Decided 2026-12-15: it should
   give a random fair level at the tier of the level on screen (a campaign level's tier, or
   a free level's own tier dial), played at that tier with the tier as a dial, as in G1.
@@ -380,3 +380,7 @@ future session.
   Shares its code with G1: one helper, e.g. `randomLevelAt(tier)`, returning the spec.
   Tests: `nextLevelCode` after the last campaign level, and the tier N picks from a campaign
   level, a free level with an `s` dial, the tutorial and the title.
+  *Done:* `randomTier(session)` (`src/game/session.ts`) is the tier of the level on screen,
+  or `FREE_TIER` in the tutorial or with no level; N plays `randomLevelAt(randomTier(…))`,
+  and `nextLevel` uses the same rule (G1). The old Uplands-only `randomCode` in `main.ts` is
+  gone. Tests in `tests/session.test.ts`.
