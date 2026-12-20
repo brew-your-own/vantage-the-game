@@ -8,6 +8,7 @@ import {
   ENERGY,
   type EntityKind,
   PLACEABLE,
+  type Relay,
   type World,
   columnTop,
   entityEnergy,
@@ -77,8 +78,9 @@ export function applyIntent(world: World, intent: Intent): ActionResult {
     if (intent.type === 'transfer') return takeSummit(world);
     return fail('the Keeper stands there');
   }
-  if (intent.type !== 'scatter' && relayAt(world, intent.cell)) {
-    if (intent.type === 'harvest' && mothsOn(world, intent.cell).length === 0) return drainRelay(world, intent.cell);
+  const relay = intent.type === 'scatter' ? undefined : relayAt(world, intent.cell);
+  if (relay) {
+    if (intent.type === 'harvest' && mothsOn(world, intent.cell).length === 0) return drainRelay(world, relay);
     if (intent.type !== 'harvest') return fail('a Relay stands there');
   }
   switch (intent.type) {
@@ -159,8 +161,8 @@ export function inRelayReach(world: World, cell: number): boolean {
  * Drains a Relay. It must be within reach, and your eye must be above its top, with a clear view of its top:
  * Relays are fed from the Keeper and only give way to a Wisp standing higher.
  */
-function drainRelay(world: World, cell: number): ActionResult {
-  const relay = relayAt(world, cell)!;
+function drainRelay(world: World, relay: Relay): ActionResult {
+  const { cell } = relay;
   if (relay.drained) return fail('already drained');
   if (!inRelayReach(world, cell)) return fail(`too far: drain it from within ${world.rules.relayReach} tiles`);
   const eye = playerEye(world);

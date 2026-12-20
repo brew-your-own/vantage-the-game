@@ -1,6 +1,6 @@
 import { KEEPER_SUMMIT } from './level';
 import { hashString } from './rng';
-import { DEFAULT_TERRAIN, type Terrain, generateTerrain } from './terrain';
+import { DEFAULT_TERRAIN, type GeneratedTerrain, generateTerrain } from './terrain';
 import type { WorldOptions } from './world';
 
 /**
@@ -31,12 +31,12 @@ export interface Dial {
 export const PALETTE_COUNT = 8;
 export const TIER_COUNT = 5;
 
-/** The dials, in the order a canonical code writes them. */
-export const DIALS: readonly Dial[] = [
-  { key: 'c', name: 'cliffs', min: 1, max: 4, usual: DEFAULT_TERRAIN.maxStep, low: 'soft slopes', high: 'sheer cliffs' },
-  { key: 'e', name: 'island edge', min: 0, max: 4, usual: 2, low: 'a rim of hills', high: 'low shores' },
-  { key: 'h', name: 'hill size', min: 0, max: 9, usual: null, low: 'broad massifs', high: 'many small hills' },
-  {
+/** Each dial, by its letter (so every letter has one). */
+const DIAL_INFO: { readonly [K in DialKey]: Dial & { key: K } } = {
+  c: { key: 'c', name: 'cliffs', min: 1, max: 4, usual: DEFAULT_TERRAIN.maxStep, low: 'soft slopes', high: 'sheer cliffs' },
+  e: { key: 'e', name: 'island edge', min: 0, max: 4, usual: 2, low: 'a rim of hills', high: 'low shores' },
+  h: { key: 'h', name: 'hill size', min: 0, max: 9, usual: null, low: 'broad massifs', high: 'many small hills' },
+  k: {
     key: 'k',
     name: 'Keeper height',
     min: 0,
@@ -45,13 +45,16 @@ export const DIALS: readonly Dial[] = [
     low: 'the lowest hilltop',
     high: 'the highest summit',
   },
-  { key: 'p', name: 'palette', min: 1, max: PALETTE_COUNT, usual: null, low: '', high: '' },
-  { key: 'r', name: 'relief', min: 0, max: 9, usual: null, low: 'gentle land', high: 'deep valleys, sharp peaks' },
-  { key: 's', name: 'tier', min: 1, max: TIER_COUNT, usual: null, low: 'I', high: 'V' },
-  { key: 't', name: 'terraces', min: 0, max: 4, usual: 2, low: 'jagged', high: 'wide flat ledges' },
-];
+  p: { key: 'p', name: 'palette', min: 1, max: PALETTE_COUNT, usual: null, low: '', high: '' },
+  r: { key: 'r', name: 'relief', min: 0, max: 9, usual: null, low: 'gentle land', high: 'deep valleys, sharp peaks' },
+  s: { key: 's', name: 'tier', min: 1, max: TIER_COUNT, usual: null, low: 'I', high: 'V' },
+  t: { key: 't', name: 'terraces', min: 0, max: 4, usual: 2, low: 'jagged', high: 'wide flat ledges' },
+};
 
-export const dialInfo = (key: DialKey): Dial => DIALS.find((d) => d.key === key)!;
+/** The dials, in the order a canonical code writes them (by letter). */
+export const DIALS: readonly Dial[] = Object.values(DIAL_INFO);
+
+export const dialInfo = (key: DialKey): Dial => DIAL_INFO[key];
 
 export type Dials = Partial<Record<DialKey, number>>;
 
@@ -119,7 +122,7 @@ export function formatLevelCode({ seed, dials }: LevelCode): string {
 }
 
 /** The land a seed grows with these dials (c, e, h, r, t). */
-export function terrainFor(seed: number, dials: Dials = {}): Terrain {
+export function terrainFor(seed: number, dials: Dials = {}): GeneratedTerrain {
   return generateTerrain({
     ...DEFAULT_TERRAIN,
     seed,

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash2, Rng } from '../core/rng';
+import { boxOf } from './bounds';
 
 /**
  * Moss as small crystal trees: faceted, partly see-through, lit from inside. Each tree is a
@@ -101,9 +102,7 @@ class Kit {
   build(): MossShape {
     const shell = mergeGeometries(this.shell.map(clean));
     const core = mergeGeometries(this.core.map(clean));
-    shell.computeBoundingBox();
-    core.computeBoundingBox();
-    let height = Math.max(shell.boundingBox!.max.y, core.boundingBox!.max.y);
+    let height = Math.max(boxOf(shell).max.y, boxOf(core).max.y);
     for (const b of this.beads) height = Math.max(height, b.pos.y + b.size + b.bob);
     return { shell, core, beads: this.beads, height };
   }

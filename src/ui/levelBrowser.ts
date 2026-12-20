@@ -7,6 +7,7 @@ import { drawLevelMap } from '../render/levelMap';
 import { paletteFor } from '../render/palettes';
 import { ROMAN, tierLabel, tierSummary } from './tiers';
 import { type Html, html, setHtml } from './html';
+import { find } from './dom';
 
 const MAP_PX = 132;
 /** Codes per page in the explorer. */
@@ -31,7 +32,11 @@ class MapQueue {
   private run(): void {
     this.running = true;
     const started = performance.now();
-    while (this.jobs.length && performance.now() - started < 12) this.jobs.shift()!();
+    while (performance.now() - started < 12) {
+      const job = this.jobs.shift();
+      if (!job) break;
+      job();
+    }
     if (this.jobs.length) requestAnimationFrame(() => this.run());
     else this.running = false;
   }
@@ -83,7 +88,7 @@ export class LevelBrowser {
     wrap.className = 'excard';
     const buttons = document.createElement('div');
     setHtml(buttons, html`${extra}<button data-a="maker" title="look it over in the level maker: map, 3D, numbers">level maker</button>`);
-    buttons.querySelector('[data-a="maker"]')!.addEventListener('click', () => this.openMaker(spec));
+    find(buttons, '[data-a="maker"]').addEventListener('click', () => this.openMaker(spec));
     wrap.append(card, buttons);
     return wrap;
   }
@@ -101,8 +106,8 @@ export class LevelBrowser {
         <label><input type="checkbox" id="browser-sight" ${this.sight && html`checked`}> Keeper’s sight</label></p>
         <div id="browser-body"></div></div>`,
     );
-    this.el.querySelector('#browser-close')!.addEventListener('click', () => this.hide());
-    this.el.querySelector('#browser-sight')!.addEventListener('change', (e) => {
+    find(this.el, '#browser-close').addEventListener('click', () => this.hide());
+    find(this.el, '#browser-sight').addEventListener('change', (e) => {
       this.sight = (e.target as HTMLInputElement).checked;
       this.render();
     });
@@ -112,7 +117,7 @@ export class LevelBrowser {
         this.render();
       }),
     );
-    const body = this.el.querySelector<HTMLElement>('#browser-body')!;
+    const body = find<HTMLElement>(this.el, '#browser-body');
     if (this.view === 'explore' && import.meta.env.DEV) this.renderExplore(body);
     else this.renderCampaign(body);
   }
@@ -161,24 +166,24 @@ export class LevelBrowser {
         </form><p class="note">${tierSummary(this.exploreTier)} · fair: every Relay placed, start hidden, 20+ hidden tiles</p>`,
     );
     const read = () => {
-      this.exploreFrom = Math.max(1, Number(body.querySelector<HTMLInputElement>('#ex-from')!.value) || 1);
-      this.exploreTier = Number(body.querySelector<HTMLSelectElement>('#ex-tier')!.value);
+      this.exploreFrom = Math.max(1, Number(find<HTMLInputElement>(body, '#ex-from').value) || 1);
+      this.exploreTier = Number(find<HTMLSelectElement>(body, '#ex-tier').value);
     };
-    body.querySelector('form')!.addEventListener('submit', (e) => {
+    find(body, 'form').addEventListener('submit', (e) => {
       e.preventDefault();
       read();
       this.render();
     });
-    body.querySelector('#ex-tier')!.addEventListener('change', () => {
+    find(body, '#ex-tier').addEventListener('change', () => {
       read();
       this.render();
     });
-    body.querySelector('#ex-next')!.addEventListener('click', () => {
+    find(body, '#ex-next').addEventListener('click', () => {
       read();
       this.exploreFrom += PAGE;
       this.render();
     });
-    body.querySelector('#ex-prev')!.addEventListener('click', () => {
+    find(body, '#ex-prev').addEventListener('click', () => {
       read();
       this.exploreFrom = Math.max(1, this.exploreFrom - PAGE);
       this.render();
@@ -205,7 +210,7 @@ export class LevelBrowser {
       Relays ${world.relays.length}/${spec.options.relays} · peak ${peak}${ci >= 0 && html`<br>campaign ${ci + 1} (tier ${ROMAN[tierOf(ci)]})`}</small>`;
     const card = this.card(spec, info, world);
     const wrap = this.withButtons(card, spec, html`<button data-a="play">play</button> `);
-    wrap.querySelector('[data-a=play]')!.addEventListener('click', () => this.play(spec));
+    find(wrap, '[data-a=play]').addEventListener('click', () => this.play(spec));
     card.addEventListener('click', () => this.play(spec));
     return wrap;
   }

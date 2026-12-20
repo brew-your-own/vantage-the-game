@@ -3,7 +3,7 @@ import { hash2 } from './rng';
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** 2D value noise in [0, 1), seeded. */
-export function valueNoise(x: number, y: number, seed: number): number {
+function valueNoise(x: number, y: number, seed: number): number {
   const x0 = Math.floor(x);
   const y0 = Math.floor(y);
   const tx = smooth(x - x0);

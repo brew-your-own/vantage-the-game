@@ -10,7 +10,7 @@ export type Resolution = 'auto' | 'full' | 'high' | 'low';
 export const RESOLUTIONS: readonly Resolution[] = ['auto', 'full', 'high', 'low'];
 
 /** The share of each fixed choice. */
-export const FIXED_SCALE: Readonly<Record<Exclude<Resolution, 'auto'>, number>> = { full: 1, high: 0.75, low: 0.5 };
+const FIXED_SCALE: Readonly<Record<Exclude<Resolution, 'auto'>, number>> = { full: 1, high: 0.75, low: 0.5 };
 
 /** What the menu's button says: the choice, and for auto the share it draws at now. */
 export function resolutionLabel(choice: Resolution, scale: number): string {

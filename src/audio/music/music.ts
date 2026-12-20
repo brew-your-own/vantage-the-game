@@ -116,17 +116,18 @@ export class Music {
 
   /** A short phrase for a game event, on the next beat. Win and lose end the level's music. */
   stinger(kind: Stinger): void {
-    if (!this.ctx || !this.running) return;
+    const { ctx, master } = this;
+    if (!ctx || !master || !this.running) return;
     const spb = 60 / this.bpm;
-    const now = this.ctx.currentTime;
+    const now = ctx.currentTime;
     const beat = this.barStart + Math.ceil((now + 0.05 - this.barStart) / spb) * spb;
     const mode = kind === 'win' ? this.id.mode : this.mode;
-    this.schedule(composeStinger(this.id, kind, this.chord, mode), beat, spb, true);
+    this.schedule(ctx, composeStinger(this.id, kind, this.chord, mode), beat, spb, true);
     if (kind === 'win' || kind === 'lose') {
       this.running = false;
       // Let the cadence or the wind-down ring, then fade.
       const fadeAt = beat + (kind === 'win' ? 10 : 6) * spb;
-      this.master!.gain.setTargetAtTime(0, fadeAt, 1.2);
+      master.gain.setTargetAtTime(0, fadeAt, 1.2);
     }
   }
 
@@ -159,14 +160,13 @@ export class Music {
       this.chord = bar.chord;
       this.mode = bar.mode;
       this.barStart = this.nextBar;
-      this.schedule(bar.events, this.nextBar, spb, false);
+      this.schedule(this.ctx, bar.events, this.nextBar, spb, false);
       this.nextBar += BEATS_PER_BAR * spb;
       this.bar++;
     }
   }
 
-  private schedule(events: NoteEvent[], start: number, spb: number, force: boolean): void {
-    const ctx = this.ctx!;
+  private schedule(ctx: AudioContext, events: NoteEvent[], start: number, spb: number, force: boolean): void {
     const now = ctx.currentTime;
     this.voices = this.voices.filter((v) => v.end > now);
     for (const e of events) {

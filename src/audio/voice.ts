@@ -44,10 +44,11 @@ export class KeeperVoice {
   private audio: HTMLAudioElement | null = null;
 
   constructor() {
-    if (!this.synth) return;
-    this.chooseVoice();
+    const synth = this.synth;
+    if (!synth) return;
+    this.chooseVoice(synth);
     // Voices often load after the page does.
-    this.synth.addEventListener('voiceschanged', () => this.chooseVoice());
+    synth.addEventListener('voiceschanged', () => this.chooseVoice(synth));
   }
 
   /** Name of the synthetic voice in use, or null when no local voice is available. */
@@ -59,8 +60,8 @@ export class KeeperVoice {
     return (!!this.audio && !this.audio.paused && !this.audio.ended) || !!this.synth?.speaking;
   }
 
-  private chooseVoice(): void {
-    const local = this.synth!.getVoices().filter((v) => v.localService && v.lang.toLowerCase().startsWith('en'));
+  private chooseVoice(synth: SpeechSynthesis): void {
+    const local = synth.getVoices().filter((v) => v.localService && v.lang.toLowerCase().startsWith('en'));
     const named = (n: string) => local.find((v) => v.name === n || v.name.startsWith(`${n} `));
     this.voice = PREFERRED.map(named).find((v) => v) ?? local.find((v) => v.default) ?? local[0] ?? null;
   }

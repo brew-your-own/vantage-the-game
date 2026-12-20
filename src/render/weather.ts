@@ -5,6 +5,7 @@ import { Rng } from '../core/rng';
 import type { Terrain } from '../core/terrain';
 import type { WeatherKind } from './palettes';
 import { BASE_Y } from './terrainMesh';
+import { context2d } from '../ui/dom';
 
 /** How a kind of weather looks: how many particles, drawn as dots or streaks, and in what colour. */
 interface Look {
@@ -20,7 +21,7 @@ interface Look {
   opacity: number;
 }
 
-export const WEATHER: Record<WeatherKind, Look> = {
+const WEATHER: Record<WeatherKind, Look> = {
   snow: { count: 1400, draw: 'dot', color: 0xeef6ff, size: 0.09, glow: false, opacity: 0.9 },
   rain: { count: 700, draw: 'streak', color: 0xa8b4c8, tail: 0.035, glow: false, opacity: 0.38 },
   embers: { count: 220, draw: 'dot', color: 0xff8a3a, size: 0.1, glow: true, opacity: 1 },
@@ -43,7 +44,7 @@ const WIND = new THREE.Vector2(0.8, 0.6).normalize();
 const DOT_TEXTURE = (() => {
   const c = document.createElement('canvas');
   c.width = c.height = 32;
-  const g = c.getContext('2d')!;
+  const g = context2d(c);
   const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
   grad.addColorStop(0, 'rgba(255,255,255,1)');
   grad.addColorStop(0.45, 'rgba(255,255,255,0.6)');

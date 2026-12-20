@@ -13,7 +13,7 @@ import { html, setHtml } from '../ui/html';
 export type LitShot = Shot & { tiles?: Uint8Array };
 
 /** What a flyover line shows, in the world on screen: points to frame, tiles to light up. */
-export function flyoverShot(world: World, focus: Focus, seconds: number): LitShot {
+function flyoverShot(world: World, focus: Focus, seconds: number): LitShot {
   const top = (cell: number, up = 0) => {
     const c = cellTop(world.terrain, cell);
     return new THREE.Vector3(c.x, c.y + up, c.z);

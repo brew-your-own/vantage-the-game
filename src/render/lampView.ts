@@ -3,7 +3,7 @@ import { lampPoint, lampVisibleTiles, tileLit } from '../core/keeper';
 import { type Lamp, type World, lampOn, lampParams } from '../core/world';
 import { access, wobble } from './access';
 import { BEAM_HALF_ANGLE, BeamVolume } from './beamVolume';
-import { DARK, disposeInstanced, litTileMesh } from './litTiles';
+import { colorsChanged, DARK, disposeInstanced, litTileMesh } from './litTiles';
 import type { WorldView } from './view';
 import { perf } from '../dev/perf';
 
@@ -77,6 +77,6 @@ export class RelayLampView implements WorldView {
       const on = this.beams.some(({ lamp }, k) => tileLit(world, lamp, i, this.sight[k]?.[i] === 1));
       this.tiles.setColorAt(i, on ? this.lit : DARK);
     }
-    this.tiles.instanceColor!.needsUpdate = true;
+    colorsChanged(this.tiles);
   }
 }

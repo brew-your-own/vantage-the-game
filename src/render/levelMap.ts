@@ -2,6 +2,7 @@ import { HEX_SIZE } from '../core/constants';
 import { SQRT3, cornerOffset, hexToWorld } from '../core/hex';
 import type { World } from '../core/world';
 import type { LevelPalette } from './palettes';
+import { context2d } from '../ui/dom';
 
 const css = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -25,7 +26,7 @@ export interface MapOptions {
  * moss, the Keeper (red ring), its Relays (gold) and the Wisp's starting Husk (white).
  */
 export function drawLevelMap(canvas: HTMLCanvasElement, world: World, palette: LevelPalette, opts: MapOptions = {}): void {
-  const g = canvas.getContext('2d')!;
+  const g = context2d(canvas);
   const { grid, heights, params } = world.terrain;
   const w = canvas.width;
   const h = canvas.height;

@@ -1,6 +1,7 @@
 import { TAUNTS, TRIGGER_NOTES, type Line, type TauntTrigger } from './taunts';
 import { type KeeperVoice, anyRecording, hasRecording } from './voice';
 import { html, setHtml } from '../ui/html';
+import { find } from '../ui/dom';
 
 /**
  * Settings panel listing every line the Keeper says, grouped by game moment: whether each
@@ -42,11 +43,14 @@ export class LinesPanel {
       </div>`,
     );
     this.el.style.display = 'flex';
-    this.el.querySelector('#lines-close')!.addEventListener('click', () => this.hide());
+    find(this.el, '#lines-close').addEventListener('click', () => this.hide());
     const byId = new Map(all.map((l) => [l.id, l]));
-    this.el
-      .querySelectorAll<HTMLButtonElement>('button[data-id]')
-      .forEach((b) => b.addEventListener('click', () => this.voice.preview(byId.get(b.dataset.id!)!)));
+    this.el.querySelectorAll<HTMLButtonElement>('button[data-id]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const line = byId.get(b.dataset.id ?? '');
+        if (line) this.voice.preview(line);
+      }),
+    );
   }
 
   hide(): void {

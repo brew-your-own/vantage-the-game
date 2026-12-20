@@ -243,7 +243,7 @@ export interface WorldOptions {
   keeperFade?: number;
 }
 
-export const DEFAULT_OPTIONS: WorldOptions = { relays: 4 };
+const DEFAULT_OPTIONS: WorldOptions = { relays: 4 };
 
 /** What a level's options set for play, with every default filled in (see WorldOptions). */
 export interface Rules {
@@ -296,7 +296,7 @@ export interface World {
   readonly rules: Rules;
 }
 
-export const START_ENERGY = 10;
+const START_ENERGY = 10;
 /** Fraction of tiles that start with moss on them, by default. */
 export const MOSS_DENSITY = 0.1;
 
@@ -398,7 +398,7 @@ export function beamParams(world: World): { halfAngle: number; speed: number } {
 }
 
 /** A new entity of `kind`, as created (nothing grown, fed, lit or drained yet). */
-export function newEntity<K extends EntityKind>(id: number, kind: K): EntityOf<K> {
+function newEntity<K extends EntityKind>(id: number, kind: K): EntityOf<K> {
   const fresh: { [T in EntityKind]: () => EntityOf<T> } = {
     moss: () => ({ id, kind: 'moss', lit: 0 }),
     shard: () => ({ id, kind: 'shard' }),

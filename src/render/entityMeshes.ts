@@ -9,6 +9,7 @@ import { ENERGY, type Entity, type EntityKind, type SeedEntity, type World, enti
 import type { MossTint } from './palettes';
 import type { WorldView } from './view';
 import { perf } from '../dev/perf';
+import { context2d } from '../ui/dom';
 
 const mat = (color: number, emissive = 0x000000) => new THREE.MeshLambertMaterial({ color, emissive, flatShading: true });
 
@@ -72,7 +73,7 @@ function huskGroup(): THREE.Group {
 const GLOW_TEXTURE = (() => {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
-  const g = c.getContext('2d')!;
+  const g = context2d(c);
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   grad.addColorStop(0, 'rgba(255,255,255,1)');
   grad.addColorStop(0.35, 'rgba(255,255,255,0.45)');
@@ -207,7 +208,7 @@ function spireView(entity: SeedEntity): { group: THREE.Group; view: SpireView } 
 }
 
 /** Current visual height of a Spire, including progress on the level it is growing. */
-export function spireVisualHeight(e: SeedEntity): number {
+function spireVisualHeight(e: SeedEntity): number {
   const growing = e.grow ? 1 - e.grow / SPIRE_GROW_TIME : 0;
   return (e.level + growing) * SPIRE_STEP;
 }

@@ -58,7 +58,7 @@ export const DEFAULT_KEYS: KeyMap = {
 };
 
 /** Keys that stay fixed: menu, confirm, back. */
-export const RESERVED_KEYS = new Set(['m', 'escape', 'enter']);
+const RESERVED_KEYS = new Set(['m', 'escape', 'enter']);
 
 /**
  * Keys that can't be bound: dead keys (accents, and ` on many European layouts) report
@@ -67,7 +67,7 @@ export const RESERVED_KEYS = new Set(['m', 'escape', 'enter']);
 const UNBINDABLE_KEYS = new Set(['dead', 'unidentified', 'process']);
 
 /** Normalises a KeyboardEvent.key: letters lower-case, space named. */
-export const normaliseKey = (key: string) => (key === ' ' ? 'space' : key.length === 1 ? key.toLowerCase() : key.toLowerCase());
+const normaliseKey = (key: string) => (key === ' ' ? 'space' : key.length === 1 ? key.toLowerCase() : key.toLowerCase());
 
 export function actionFor(map: KeyMap, key: string): GameAction | null {
   const k = normaliseKey(key);

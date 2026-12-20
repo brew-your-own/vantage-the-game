@@ -5,7 +5,7 @@ import { cellTop } from '../core/surface';
 import { type World, beamParams, keeperDark, keeperLamp } from '../core/world';
 import { access, wobble } from './access';
 import { BEAM_HALF_ANGLE, BeamVolume } from './beamVolume';
-import { DARK, disposeInstanced, litTileMesh } from './litTiles';
+import { colorsChanged, DARK, disposeInstanced, litTileMesh } from './litTiles';
 import type { WorldView } from './view';
 import { MOSAIC_GOLD, MOSAIC_HOOD, MOSAIC_TONES, mosaicPrism, trim } from './mosaic';
 
@@ -129,7 +129,8 @@ export class KeeperView implements WorldView {
     this.wasDark = isDark;
     if (this.dying !== null) this.dying += dt;
     // Going dark: the lamp gutters for a moment, then the tower shatters.
-    const guttering = this.dying !== null && this.dying < GUTTER_TIME;
+    const dying = this.dying;
+    const guttering = dying !== null && dying < GUTTER_TIME;
     if (this.dying !== null && this.dying >= GUTTER_TIME && !this.shattered) {
       this.shattered = true;
       this.shatter();
@@ -143,7 +144,7 @@ export class KeeperView implements WorldView {
     const left = total ? world.relays.filter((r) => !r.drained).length / total : 1;
     this.flareLevel = Math.max(0, this.flareLevel - dt * 1.6);
     let lampLevel = 0.55 + 0.45 * left + 1.5 * this.flareLevel;
-    if (guttering) lampLevel = Math.random() < 0.35 + 0.5 * (1 - this.dying! / GUTTER_TIME) ? 0.05 : 0.9 * (1 - this.dying! / GUTTER_TIME);
+    if (guttering) lampLevel = Math.random() < 0.35 + 0.5 * (1 - dying / GUTTER_TIME) ? 0.05 : 0.9 * (1 - dying / GUTTER_TIME);
     this.glow.color.copy(LAMP_COLOR).multiplyScalar(lampLevel);
     this.head.rotation.y = -keeperLamp(world).yaw;
     const beam = this.beam.mesh;
@@ -158,7 +159,7 @@ export class KeeperView implements WorldView {
     for (let i = 0; i < this.lampVisible.length; i++) {
       this.tiles.setColorAt(i, tileLit(world, keeperLamp(world), i, this.lampVisible[i] === 1) ? lit : DARK);
     }
-    this.tiles.instanceColor!.needsUpdate = true;
+    colorsChanged(this.tiles);
   }
 
   /** Breaks the tower into falling pieces of stained glass and gold. */

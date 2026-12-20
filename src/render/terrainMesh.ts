@@ -14,7 +14,7 @@ export interface TerrainPalette {
   skirt: THREE.ColorRepresentation;
 }
 
-export const DEFAULT_PALETTE: TerrainPalette = {
+const DEFAULT_PALETTE: TerrainPalette = {
   tops: [0x3f8f4a, 0x4c9e55, 0x357d40],
   flat: 0x2f6e38,
   slope: 0x8a6a3c,

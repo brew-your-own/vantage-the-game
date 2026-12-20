@@ -36,6 +36,7 @@ import { bestStars, unlocked } from '../storage/progress';
 import { drawLevelMap } from '../render/levelMap';
 import type { LevelViewer } from '../render/levelViewer';
 import { PALETTES, paletteFor } from '../render/palettes';
+import { find } from './dom';
 
 /** Size of the map from above, in CSS pixels. */
 const MAP_PX = 260;
@@ -152,7 +153,7 @@ export class LevelMaker {
     else {
       this.renderTiers();
       this.syncDials();
-      this.el.querySelector<HTMLInputElement>('#maker-code')!.focus();
+      find<HTMLInputElement>(this.el, '#maker-code').focus();
     }
   }
 
@@ -195,17 +196,17 @@ export class LevelMaker {
         ${HOW_IT_GROWS}
       </div>`,
     );
-    const map = this.el.querySelector<HTMLCanvasElement>('#maker-map')!;
+    const map = find<HTMLCanvasElement>(this.el, '#maker-map');
     map.width = map.height = MAP_PX * Math.min(2, window.devicePixelRatio || 1);
-    this.el.querySelector('#maker-close')!.addEventListener('click', () => this.hide());
-    this.el.querySelector('#maker-form')!.addEventListener('submit', (e) => {
+    find(this.el, '#maker-close').addEventListener('click', () => this.hide());
+    find(this.el, '#maker-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const parsed = parseLevelCode(this.el.querySelector<HTMLInputElement>('#maker-code')!.value);
+      const parsed = parseLevelCode(find<HTMLInputElement>(this.el, '#maker-code').value);
       if (!parsed.ok) return this.note(parsed.error, true);
       this.code = parsed.code;
       void this.view();
     });
-    this.el.querySelector('#maker-random')!.addEventListener('click', () => this.random());
+    find(this.el, '#maker-random').addEventListener('click', () => this.random());
     this.el
       .querySelectorAll<HTMLInputElement>('input[data-dial]')
       .forEach((input) => input.addEventListener('input', () => this.setDial(input.dataset.dial as DialKey, Number(input.value))));
@@ -216,22 +217,22 @@ export class LevelMaker {
         this.setDial(key, box.checked ? undefined : this.rolledValue(key));
       }),
     );
-    this.el.querySelector<HTMLSelectElement>('#maker-palette')!.addEventListener('change', (e) => {
+    find<HTMLSelectElement>(this.el, '#maker-palette').addEventListener('change', (e) => {
       const v = (e.target as HTMLSelectElement).value;
       this.setDial('p', v === '' ? undefined : Number(v));
     });
-    this.el.querySelector('#maker-reset')!.addEventListener('click', () => {
+    find(this.el, '#maker-reset').addEventListener('click', () => {
       if (!this.code) return;
       const { s } = this.code.dials;
       this.code = { seed: this.code.seed, dials: s === undefined ? {} : { s } };
       this.schedule();
     });
-    this.el.querySelector('#maker-sight')!.addEventListener('change', (e) => {
+    find(this.el, '#maker-sight').addEventListener('change', (e) => {
       this.sight = (e.target as HTMLInputElement).checked;
       if (this.spec) this.drawMap(buildWorld(this.spec), this.spec);
       this.viewer?.setSight(this.sight);
     });
-    this.el.querySelector('#maker-play')!.addEventListener('click', () => {
+    find(this.el, '#maker-play').addEventListener('click', () => {
       if (!this.spec) return;
       this.hide();
       this.play(this.spec);
@@ -255,7 +256,7 @@ export class LevelMaker {
   private rolledValue(key: DialKey): number {
     const seed = this.code?.seed ?? 1;
     if (key === 'p') return rolledPalette(seed) + 1;
-    const shape = terrainFor(seed).shape!;
+    const { shape } = terrainFor(seed);
     return key === 'h' ? hillDial(shape.rolledHillFreq) : reliefDial(shape.rolledRelief);
   }
 
@@ -290,7 +291,7 @@ export class LevelMaker {
   private renderTiers(): void {
     const current = this.tier();
     const top = topTier();
-    const box = this.el.querySelector<HTMLElement>('#maker-tiers')!;
+    const box = find<HTMLElement>(this.el, '#maker-tiers');
     const tabs = TIERS.map((_, t) => {
       const off = t > top && t !== current;
       const why = off ? ' · unlock it in the campaign' : '';
@@ -308,26 +309,26 @@ export class LevelMaker {
     for (const key of SLIDERS) {
       const set = dials[key];
       const rolled = ROLLED.includes(key) && set === undefined;
-      const value = set ?? (rolled ? this.rolledValue(key) : dialInfo(key).usual!);
-      const slider = this.el.querySelector<HTMLInputElement>(`input[data-dial="${key}"]`)!;
+      const value = set ?? (rolled ? this.rolledValue(key) : (dialInfo(key).usual ?? this.rolledValue(key)));
+      const slider = find<HTMLInputElement>(this.el, `input[data-dial="${key}"]`);
       slider.value = String(value);
       slider.disabled = rolled;
       const box = this.el.querySelector<HTMLInputElement>(`input[data-rolled="${key}"]`);
       if (box) box.checked = rolled;
       const words = dialWords(key, value);
-      this.el.querySelector<HTMLElement>(`[data-value="${key}"]`)!.textContent = `${key}${value}${words && !rolled ? ` · ${words}` : ''}`;
+      find<HTMLElement>(this.el, `[data-value="${key}"]`).textContent = `${key}${value}${words && !rolled ? ` · ${words}` : ''}`;
     }
-    this.el.querySelector<HTMLSelectElement>('#maker-palette')!.value = dials.p === undefined ? '' : String(dials.p);
+    find<HTMLSelectElement>(this.el, '#maker-palette').value = dials.p === undefined ? '' : String(dials.p);
   }
 
   private note(text: string, error = false): void {
-    const el = this.el.querySelector<HTMLElement>('#maker-note')!;
+    const el = find<HTMLElement>(this.el, '#maker-note');
     el.textContent = text;
     el.classList.toggle('bad', error);
   }
 
   private drawMap(world: World, spec: LevelSpec): void {
-    const canvas = this.el.querySelector<HTMLCanvasElement>('#maker-map')!;
+    const canvas = find<HTMLCanvasElement>(this.el, '#maker-map');
     drawLevelMap(canvas, world, paletteFor(spec.code, spec.dials?.p), { sight: this.sight ? keeperSightTiles(world) : undefined });
   }
 
@@ -339,7 +340,7 @@ export class LevelMaker {
     const text = levelCodeOf(spec);
     const parsed = parseLevelCode(text);
     if (parsed.ok) this.code = parsed.code;
-    this.el.querySelector<HTMLInputElement>('#maker-code')!.value = text;
+    find<HTMLInputElement>(this.el, '#maker-code').value = text;
     const tier = this.tier();
     this.renderTiers();
     this.syncDials();
@@ -348,15 +349,15 @@ export class LevelMaker {
     this.drawMap(world, spec);
     this.renderStats(spec, world);
     const locked = this.lockedReason(spec, tier);
-    const play = this.el.querySelector<HTMLButtonElement>('#maker-play')!;
+    const play = find<HTMLButtonElement>(this.el, '#maker-play');
     play.disabled = locked !== null;
     play.title = locked ?? '';
     window.clearTimeout(this.estimateTimer);
     this.estimateTimer = window.setTimeout(() => this.estimate(spec, tier), ESTIMATE_DELAY_MS);
-    this.el.querySelector<HTMLElement>('.maker-stage .hint')!.style.display = 'none';
+    find<HTMLElement>(this.el, '.maker-stage .hint').style.display = 'none';
     if (!this.viewer) {
       const { LevelViewer } = await import('../render/levelViewer');
-      this.viewer = new LevelViewer(this.el.querySelector('#maker-3d')!);
+      this.viewer = new LevelViewer(find(this.el, '#maker-3d'));
     }
     // The level may have changed, or the maker closed, while the viewer loaded.
     if (this.spec !== spec || !this.open) return;
@@ -377,7 +378,7 @@ export class LevelMaker {
     const heights = world.terrain.heights;
     const row = (term: string, value: HtmlValue, cls = '') => html`<dt>${term}</dt><dd class="${cls}">${value}</dd>`;
     setHtml(
-      this.el.querySelector('#maker-stats')!,
+      find(this.el, '#maker-stats'),
       html`${[
         row('level', `code ${levelCodeOf(spec)}`),
         (

@@ -133,7 +133,7 @@ export const TRIGGER_NOTES: Record<TauntTrigger, string> = {
 };
 
 /** Seconds before the same trigger may speak again. */
-export const COOLDOWN: Record<TauntTrigger, number> = {
+const COOLDOWN: Record<TauntTrigger, number> = {
   start: 0,
   firstSight: 0,
   spotted: 20,
@@ -150,7 +150,7 @@ export const COOLDOWN: Record<TauntTrigger, number> = {
 };
 
 /** Chance a trigger speaks when allowed (frequent events stay occasional). */
-export const CHANCE: Record<TauntTrigger, number> = {
+const CHANCE: Record<TauntTrigger, number> = {
   start: 1,
   firstSight: 1,
   spotted: 0.8,
@@ -167,7 +167,7 @@ export const CHANCE: Record<TauntTrigger, number> = {
 };
 
 /** Story beats: always speak, interrupting whatever is being said. */
-export const PRIORITY: ReadonlySet<TauntTrigger> = new Set(['firstSight', 'dark', 'lost', 'won']);
+const PRIORITY: ReadonlySet<TauntTrigger> = new Set(['firstSight', 'dark', 'lost', 'won']);
 
 /** Minimum gap (seconds) between any two non-priority taunts. */
 export const GAP = 7;

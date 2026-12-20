@@ -12,7 +12,7 @@ const SEGMENTS = 48;
 /** Times a second the arc's jagged path changes. */
 const FLICKER_RATE = 14;
 /** Seconds a drained Relay's energy takes to run along its arc to the Keeper. */
-export const DRAIN_TRAVEL = 0.7;
+const DRAIN_TRAVEL = 0.7;
 /** Seconds an arc then takes to snap and pull back. */
 const SNAP_TIME = 0.9;
 /** Energy flowing to the Keeper: pulses per arc and their speed (arc lengths per second). */

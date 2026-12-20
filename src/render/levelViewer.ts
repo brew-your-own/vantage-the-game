@@ -10,6 +10,7 @@ import { VisibilityOverlay, createWispMarker } from './overlays';
 import { paletteFor } from './palettes';
 import { RelayArcs } from './relayArcs';
 import { RelayView } from './relayView';
+import { sphereOf } from './bounds';
 import { GameScene } from './scene';
 import { buildTerrainGeometry } from './terrainMesh';
 import { createTerrainMaterial } from './terrainShading';
@@ -21,10 +22,14 @@ import { WorldViews } from './view';
  * Keeper's sight overlaid. The game behind is left untouched: the viewer has its own scene
  * and renderer.
  */
+/** The viewer's own scene, and the controls that turn its camera (made when first shown). */
+interface Stage {
+  view: GameScene;
+  orbit: OrbitControls;
+}
+
 export class LevelViewer {
-  private view: GameScene | null = null;
-  private orbit: OrbitControls | null = null;
-  private world: World | null = null;
+  private scene: Stage | null = null;
   private terrain: THREE.Mesh | null = null;
   private readonly material = createTerrainMaterial();
   /** The level's objects, without the Moths and effects (nothing moves but the beams). */
@@ -37,11 +42,11 @@ export class LevelViewer {
   constructor(private readonly stage: HTMLElement) {}
 
   show(spec: LevelSpec): void {
-    if (!this.view) this.createScene();
-    const view = this.view!;
+    this.scene ??= this.createScene();
+    const stage = this.scene;
+    const { view } = stage;
     view.resize();
     const world = buildWorld(spec);
-    this.world = world;
     const palette = paletteFor(spec.code, spec.dials?.p);
     view.applyPalette(palette);
     applyMossTint(palette.moss);
@@ -51,17 +56,17 @@ export class LevelViewer {
     }
     this.terrain = new THREE.Mesh(buildTerrainGeometry(world.terrain, palette), this.material);
     view.scene.add(this.terrain);
-    const bounds = this.terrain.geometry.boundingSphere!;
+    const bounds = sphereOf(this.terrain.geometry);
     view.setIsland(bounds.center, bounds.radius);
     this.views.build(world);
     view.dressing.setTerrain(world.terrain);
     const eye = playerEye(world);
     this.marker.position.set(eye.x, eye.y, eye.z);
     this.sight.update(world.terrain, keeperSightTiles(world));
-    this.overview();
+    this.overview(world, stage);
     this.last = performance.now();
     cancelAnimationFrame(this.frame);
-    this.loop();
+    this.loop(world, stage);
   }
 
   hide(): void {
@@ -73,35 +78,34 @@ export class LevelViewer {
     this.sight.mesh.visible = on;
   }
 
-  private createScene(): void {
+  private createScene(): Stage {
     const view = new GameScene(this.stage);
     view.scene.add(...this.views.groups, this.marker, this.sight.mesh);
     this.sight.mesh.visible = false;
-    this.orbit = new OrbitControls(view.camera, view.renderer.domElement);
-    this.orbit.enableDamping = true;
-    this.view = view;
+    const orbit = new OrbitControls(view.camera, view.renderer.domElement);
+    orbit.enableDamping = true;
     // The stage follows the page's layout, not only the window.
     new ResizeObserver(() => view.resize()).observe(this.stage);
+    return { view, orbit };
   }
 
   /** The whole island from above and to one side. */
-  private overview(): void {
-    const radius = this.world!.terrain.params.radius * 1.6;
-    this.orbit!.target.set(0, 2, 0);
-    this.view!.camera.position.set(radius * 0.9, radius * 1.1, radius * 1.3);
-    this.orbit!.update();
+  private overview(world: World, { view, orbit }: Stage): void {
+    const radius = world.terrain.params.radius * 1.6;
+    orbit.target.set(0, 2, 0);
+    view.camera.position.set(radius * 0.9, radius * 1.1, radius * 1.3);
+    orbit.update();
   }
 
-  private loop = (): void => {
+  /** One frame of `world`, the beams turning, then the next one. */
+  private loop(world: World, stage: Stage): void {
     const now = performance.now();
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    const w = this.world!;
-    for (const lamp of w.lamps) lamp.yaw += lampParams(w, lamp).speed * dt;
-    const t = now / 1000;
-    this.views.update(w, t, dt);
-    this.orbit!.update();
-    this.view!.render();
-    this.frame = requestAnimationFrame(this.loop);
-  };
+    for (const lamp of world.lamps) lamp.yaw += lampParams(world, lamp).speed * dt;
+    this.views.update(world, now / 1000, dt);
+    stage.orbit.update();
+    stage.view.render();
+    this.frame = requestAnimationFrame(() => this.loop(world, stage));
+  }
 }

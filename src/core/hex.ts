@@ -27,7 +27,7 @@ export function hexToWorld(q: number, r: number, size: number): { x: number; z: 
   return { x: size * SQRT3 * (q + r / 2), z: size * 1.5 * r };
 }
 
-export function hexRound(fq: number, fr: number): Hex {
+function hexRound(fq: number, fr: number): Hex {
   const fs = -fq - fr;
   let q = Math.round(fq);
   let r = Math.round(fr);

@@ -24,7 +24,7 @@ export const NEUTRAL_MOOD: Mood = { exposure: 0, lowEnergy: 0, threat: 0, progre
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 /** Seconds of warning over which exposure rises before the beam arrives. */
-export const EXPOSURE_WARNING = 8;
+const EXPOSURE_WARNING = 8;
 
 /** Raw mood from the world, without smoothing. */
 export function moodOf(world: World): Mood {

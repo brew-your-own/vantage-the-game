@@ -83,7 +83,7 @@ export function segmentClear(
 export type SightTarget = 'ground' | 'surface';
 
 /** The point that must be visible for the given sight target. */
-export function targetPoint(terrain: Terrain, cell: number, occ?: Occluders, sight: SightTarget = 'surface'): Vec3 {
+function targetPoint(terrain: Terrain, cell: number, occ?: Occluders, sight: SightTarget = 'surface'): Vec3 {
   const top = cellTop(terrain, cell);
   const y = sight === 'surface' && occ?.supportY ? occ.supportY(cell) : top.y;
   return { x: top.x, y: y + TARGET_LIFT, z: top.z };

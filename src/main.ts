@@ -86,12 +86,14 @@ import { Fullscreen } from './ui/fullscreen';
 import { html, setHtml } from './ui/html';
 import { renderTutorialPanel } from './ui/tutorialPanel';
 import { installDevHandle } from './dev/devHandle';
+import { sphereOf } from './render/bounds';
+import { byId } from './ui/dom';
 
 // URL: ?level=<level code> (the old ?seed= is still accepted), or ?tutorial.
 // Internally a level code is the generator seed; players only ever see "level code",
 // so it is never confused with the Seed object they can plant.
 
-const el = (id: string) => document.getElementById(id)!;
+const el = (id: string) => byId(id);
 const container = el('app');
 const crosshair = el('crosshair');
 const endEl = el('end');
@@ -307,8 +309,8 @@ function endTierFlyover(): void {
   loadLevel(code);
 }
 
-/** Puts a world on screen: its land, palette and Keeper. */
-function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number) => number | null): void {
+/** Puts a world on screen: its land, palette and Keeper. Returns the land's mesh. */
+function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number) => number | null): THREE.Mesh {
   world = next;
   view.applyPalette(palette);
   applyMossTint(palette.moss);
@@ -316,15 +318,17 @@ function showWorld(next: World, palette: LevelPalette, topColor?: (cell: number)
     view.scene.remove(terrainMesh);
     terrainMesh.geometry.dispose();
   }
-  terrainMesh = new THREE.Mesh(buildTerrainGeometry(world.terrain, palette, topColor), terrainMaterial);
-  view.scene.add(terrainMesh);
-  const bounds = terrainMesh.geometry.boundingSphere!;
+  const land = new THREE.Mesh(buildTerrainGeometry(world.terrain, palette, topColor), terrainMaterial);
+  terrainMesh = land;
+  view.scene.add(land);
+  const bounds = sphereOf(land.geometry);
   island = { center: bounds.center.clone(), radius: bounds.radius };
   view.setIsland(bounds.center, bounds.radius);
   views.build(world);
   hud.pendingEnergy = 0;
   view.dressing.setTerrain(world.terrain);
   simClock = 0;
+  return land;
 }
 
 /** The title screen: the word in the land, the Keeper's beam sweeping it, the menu in front. */
@@ -336,8 +340,8 @@ function showTitle(): void {
   highlight.hide();
   overlay.mesh.visible = false;
   keeperOverlay.mesh.visible = false;
-  showWorld(w, TITLE_PALETTE, (cell) => (letters.has(cell) ? TITLE_LETTER : null));
-  title.open(land, terrainMesh!.geometry);
+  const mesh = showWorld(w, TITLE_PALETTE, (cell) => (letters.has(cell) ? TITLE_LETTER : null));
+  title.open(land, mesh.geometry);
   mood = NEUTRAL_MOOD;
   audio.startMusic(TITLE_MUSIC);
   speech.silence();

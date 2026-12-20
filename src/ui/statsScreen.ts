@@ -3,6 +3,7 @@ import { type LevelStats, type Run, allRuns, exportData, importLog, starsInFile,
 import { allBest, mergeBest, totalStars } from '../storage/progress';
 import { VERSION } from '../version';
 import { type Html, html, setHtml } from './html';
+import { find } from './dom';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 /** Recent attempts listed under the table. */
@@ -71,10 +72,10 @@ export class StatsScreen {
         A level left with nothing done in its first seconds isn’t counted. Loading a downloaded log adds its attempts here, and its stars where they beat yours.</p>
       </div>`,
     );
-    this.el.querySelector('#stats-close')!.addEventListener('click', () => this.hide());
-    this.el.querySelector('#stats-download')!.addEventListener('click', () => this.download());
-    const file = this.el.querySelector<HTMLInputElement>('#stats-file')!;
-    this.el.querySelector('#stats-upload')!.addEventListener('click', () => file.click());
+    find(this.el, '#stats-close').addEventListener('click', () => this.hide());
+    find(this.el, '#stats-download').addEventListener('click', () => this.download());
+    const file = find<HTMLInputElement>(this.el, '#stats-file');
+    find(this.el, '#stats-upload').addEventListener('click', () => file.click());
     file.addEventListener('change', () => {
       const f = file.files?.[0];
       if (f) void this.upload(f);

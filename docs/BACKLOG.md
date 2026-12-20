@@ -371,8 +371,23 @@ GPU time is measured with WebGL timer queries (`EXT_disjoint_timer_query_webgl2`
   summaries, and the lost and tutorial end screens; `tests/endScreens.test.ts` (from G1)
   the win screen. The other panels (menu, level maker, browser, stats) build the page
   directly and would need a DOM to test.
-- [ ] **S7.** About 60 exports are used only in their own file (most are types; none is
+- [x] **S7.** About 60 exports are used only in their own file (most are types; none is
   dead code), and there are 42 non-null assertions (`x!.y`).
+  *Done:* no non-null assertion is left in `src/` (there were about 80), and Biome's
+  `noNonNullAssertion` is on for `src/` (tests and scripts may still use them).
+  - Elements the code looks up in its own markup go through `find`, `byId` and
+    `context2d` (`src/ui/dom.ts`), which throw an error naming what is missing.
+  - Sound: what exists once audio is unlocked is one object (`Unlocked` in `sfx.ts`), and
+    the helpers that make sounds take it; music and voice pass their context or synth in.
+  - The level maker's 3D view keeps its scene and controls together (`Stage`).
+  - The rest by their types: `drainRelay` takes the Relay, `terrainFor` returns land that
+    always has its shape, the dials are a record by letter, `sphereOf`/`boxOf`
+    (`src/render/bounds.ts`), `colorsChanged` for lit tiles, `tintOf` for Moths.
+  Exports: of the 63 used only in their own file, the 22 constants and functions are no
+  longer exported. The types stay exported: each describes a signature something else
+  exports (what a function returns or a constructor takes), so callers can name it. One
+  constant, `VOICE_DIR`, turned out to be used nowhere at all, hidden by its export: it is
+  gone.
 
 ## Suggested order
 

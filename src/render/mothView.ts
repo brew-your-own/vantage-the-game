@@ -5,6 +5,7 @@ import { hash2 } from '../core/rng';
 import { cellTop } from '../core/surface';
 import type { Moth, World } from '../core/world';
 import type { WorldView } from './view';
+import { context2d } from '../ui/dom';
 
 /** Seconds a Moth's glide between tiles takes on screen. */
 const GLIDE = 0.6;
@@ -15,7 +16,7 @@ const MAX_MOTES = 72;
 function dotTexture(soft: boolean): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 32;
-  const g = c.getContext('2d')!;
+  const g = context2d(c);
   const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
   grad.addColorStop(0, 'rgba(255,255,255,1)');
   grad.addColorStop(soft ? 0.3 : 0.7, soft ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,1)');
@@ -40,8 +41,11 @@ const TINTS = [
 const SOFT_DOT = dotTexture(true);
 
 /** A swarm's glow colour, from its Moth's id. */
+/** A Moth's colours, fixed by its id. */
+const tintOf = (id: number) => TINTS[Math.floor(hash2(id, 0, 61) * TINTS.length)];
+
 export function mothTint(id: number): number {
-  return TINTS[Math.floor(hash2(id, 0, 61) * TINTS.length)].glow;
+  return tintOf(id).glow;
 }
 const additive = { map: SOFT_DOT, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false } as const;
 const EYE_GEOMETRY = (() => {
@@ -89,7 +93,7 @@ function createSwarm(id: number): SwarmObject {
     tilt: (hash2(id, i, 47) - 0.5) * 2.2,
     bob: hash2(id, i, 53) * Math.PI * 2,
   }));
-  const tint = TINTS.find((t) => t.glow === mothTint(id))!;
+  const tint = tintOf(id);
   const eyeMat = new THREE.PointsMaterial({ ...additive, color: tint.eye, size: 0.13 });
   const glowMat = new THREE.PointsMaterial({ ...additive, color: tint.glow, size: 0.12, opacity: 0.5 });
   const auraMat = new THREE.SpriteMaterial({ ...additive, color: tint.aura, opacity: 0.4 });
@@ -128,11 +132,10 @@ export class MothView implements WorldView {
   }
 
   dispose(): void {
-    for (const id of [...this.objects.keys()]) this.drop(id);
+    for (const [id, obj] of [...this.objects]) this.drop(id, obj);
   }
 
-  private drop(id: number): void {
-    const obj = this.objects.get(id)!;
+  private drop(id: number, obj: SwarmObject): void {
     this.group.remove(obj.root);
     obj.motes.geometry.dispose();
     for (const m of obj.materials) m.dispose();
@@ -151,7 +154,7 @@ export class MothView implements WorldView {
       }
       this.place(world, moth, obj, time);
     }
-    for (const id of [...this.objects.keys()]) if (!alive.has(id)) this.drop(id);
+    for (const [id, obj] of [...this.objects]) if (!alive.has(id)) this.drop(id, obj);
   }
 
   /** World position of a Moth right now (used for picking too). */

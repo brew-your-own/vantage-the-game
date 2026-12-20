@@ -30,6 +30,11 @@ export function litTileMesh(terrain: Terrain, lift: number): THREE.InstancedMesh
   return tiles;
 }
 
+/** After setColorAt: sends the new colours to the GPU. */
+export function colorsChanged(tiles: THREE.InstancedMesh): void {
+  if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
+}
+
 /**
  * Frees everything an instanced mesh holds on the GPU. Its own dispose() frees only the
  * per-instance buffers, not its geometry or material (three.js), so a mesh rebuilt each

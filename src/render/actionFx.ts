@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { World } from '../core/world';
 import type { WorldView } from './view';
+import { context2d } from '../ui/dom';
 
 /** Seconds a mote of harvested energy takes to fly into the Wisp. */
 export const MOTE_FLIGHT = 0.6;
@@ -9,7 +10,7 @@ export const MOTE_STAGGER = 0.12;
 /** Motes drawn per unit of energy. */
 const MOTES_PER_UNIT = 5;
 /** Seconds a transfer's streak takes to cross. */
-export const STREAK_TIME = 0.32;
+const STREAK_TIME = 0.32;
 
 type Vec3 = { x: number; y: number; z: number };
 const V = (p: Vec3) => new THREE.Vector3(p.x, p.y, p.z);
@@ -17,7 +18,7 @@ const V = (p: Vec3) => new THREE.Vector3(p.x, p.y, p.z);
 const GLOW = (() => {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
-  const g = c.getContext('2d')!;
+  const g = context2d(c);
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   grad.addColorStop(0, 'rgba(255,255,255,1)');
   grad.addColorStop(0.3, 'rgba(255,255,255,0.6)');

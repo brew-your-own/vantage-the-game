@@ -1,6 +1,7 @@
 import type { Stinger } from './composer';
 import type { Mood } from './mood';
 import { html, setHtml } from '../../ui/html';
+import { find } from '../../ui/dom';
 
 const SIGNALS: (keyof Mood)[] = ['exposure', 'lowEnergy', 'threat', 'progress', 'altitude', 'calm'];
 const STINGERS: Stinger[] = ['relay', 'dark', 'transfer', 'scatter', 'swat', 'win', 'lose'];
@@ -28,7 +29,7 @@ export class MoodPanel {
       html`<b>music mood (dev)</b><label style="display:block;margin:6px 0"><input type="checkbox" id="mood-on"> override the game</label>
         ${rows}<div style="margin-top:6px">stingers: ${buttons}</div>`,
     );
-    this.el.querySelector('#mood-on')!.addEventListener('change', () => this.read());
+    find(this.el, '#mood-on').addEventListener('change', () => this.read());
     this.el.querySelectorAll('input[type=range]').forEach((i) => i.addEventListener('input', () => this.read()));
     this.el
       .querySelectorAll<HTMLButtonElement>('button[data-s]')

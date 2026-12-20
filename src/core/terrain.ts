@@ -27,8 +27,8 @@ export interface TerrainParams {
 }
 
 /** Ranges the generator rolls hill frequency and relief from (the dials span wider). */
-export const ROLLED_HILL_FREQ = [0.05, 0.09] as const;
-export const ROLLED_RELIEF = [1.0, 1.6] as const;
+const ROLLED_HILL_FREQ = [0.05, 0.09] as const;
+const ROLLED_RELIEF = [1.0, 1.6] as const;
 /** Height added at the island's edge (as a share of the land's height range) at edge = ±1. */
 const EDGE_LIFT = 0.6;
 
@@ -44,10 +44,21 @@ export interface Terrain {
   /** Integer level per cell, indexed like grid.cells. */
   readonly heights: Uint8Array;
   /** Hill frequency and relief this land was built with, and those its seed rolled; absent on hand-made land. */
-  readonly shape?: { hillFreq: number; relief: number; rolledHillFreq: number; rolledRelief: number };
+  readonly shape?: TerrainShape;
 }
 
-export function generateTerrain(params: TerrainParams): Terrain {
+/** Hill frequency and relief a generated land was built with, and those its seed rolled. */
+export interface TerrainShape {
+  hillFreq: number;
+  relief: number;
+  rolledHillFreq: number;
+  rolledRelief: number;
+}
+
+/** Land made by generateTerrain: it always knows its shape. */
+export type GeneratedTerrain = Terrain & { readonly shape: TerrainShape };
+
+export function generateTerrain(params: TerrainParams): GeneratedTerrain {
   const { radius, maxHeight, maxStep } = params;
   const rng = new Rng(params.seed);
   const grid = new HexGrid(radius);

@@ -1,8 +1,5 @@
 import { TAUNTS, TRIGGER_NOTES, type TauntTrigger } from './taunts';
 
-/** Where recordings go, relative to the repository root. */
-export const VOICE_DIR = 'voice';
-
 /** voice/README.md: every line the Keeper says, with the file name its recording takes. */
 export function voiceReadme(): string {
   const sections = (Object.keys(TAUNTS) as TauntTrigger[]).map((t) => {
