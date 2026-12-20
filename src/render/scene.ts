@@ -38,7 +38,10 @@ export class GameScene {
   private readonly shimmer = new ShaderPass(SHIMMER);
 
   constructor(private readonly container: HTMLElement) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    // No multisampling on the page's canvas: the scene is drawn into the composer's own
+    // multisampled target (below), and the canvas only receives the finished picture, so
+    // the canvas's would smooth nothing and cost memory and a resolve every frame.
+    this.renderer = new THREE.WebGLRenderer({ antialias: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(this.renderer.domElement);
 

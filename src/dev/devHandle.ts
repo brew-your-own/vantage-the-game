@@ -18,6 +18,7 @@ import type { KeeperView } from '../render/keeperView';
 import type { GameScene } from '../render/scene';
 import type { Settings } from '../storage/settings';
 import type { Target } from '../ui/hud';
+import { gpuTime } from './gpuTime';
 import { perf } from './perf';
 
 /** What main.ts lends the dev handle: its parts, and getters for what changes. */
@@ -55,17 +56,27 @@ export interface DevGame {
 }
 
 /**
- * Dev: plays `seconds` of a campaign level idle, frame by frame at a fixed 60 fps (the live
- * loop paused), with energy to spare, and reports where the time went. Deterministic apart
- * from the timings, so runs can be compared before and after a change.
+ * The live loop paused, a campaign level loaded with the bench's fixed view and energy to
+ * spare, and `seconds` of it played idle at 60 fps: the same scene every time.
  */
-function bench(g: DevGame, { level = 46, seconds = 30, energy = 400 } = {}) {
+function benchScene(g: DevGame, level: number, seconds: number, energy = 400): World {
   g.view.renderer.setAnimationLoop(null);
   g.loadLevel(CAMPAIGN[level - 1].code);
   const world = g.world();
   world.player.energy = energy;
   g.look.yaw = 0;
   g.look.pitch = -0.3;
+  for (let f = 0; f < seconds * 60; f++) g.frame(1 / 60);
+  return world;
+}
+
+/**
+ * Dev: plays `seconds` of a campaign level idle, frame by frame at a fixed 60 fps (the live
+ * loop paused), with energy to spare, and reports where the time went. Deterministic apart
+ * from the timings, so runs can be compared before and after a change.
+ */
+function bench(g: DevGame, { level = 46, seconds = 30, energy = 400 } = {}) {
+  const world = benchScene(g, level, 0, energy);
   perf.reset();
   perf.enabled = true;
   for (let f = 0; f < seconds * 60; f++) g.frame(1 / 60);
@@ -129,5 +140,17 @@ export function installDevHandle(g: DevGame): void {
     liveLoop: (on: boolean) => g.view.renderer.setAnimationLoop(on ? g.loop : null),
     /** Draws one frame, `dt` seconds on (0: the scene as it stands, time stopped). */
     drawFrame: (dt = 0) => g.frame(dt),
+    /**
+     * GPU time of a still frame of the bench's scene (a campaign level, 2 s in, the same view
+     * each time), drawn `frames` times at the screen's rate, from WebGL timer queries.
+     */
+    gpuTime: async ({ level = 46, frames = 120 } = {}) => {
+      benchScene(g, level, 2);
+      const timing = await gpuTime(g.view.renderer, () => g.frame(0), frames);
+      g.view.renderer.setAnimationLoop(g.loop);
+      return timing;
+    },
+    /** The bench's scene (a campaign level, `seconds` in, a fixed view), drawn and held still. */
+    benchScene: (level = 46, seconds = 2) => benchScene(g, level, seconds),
   };
 }
