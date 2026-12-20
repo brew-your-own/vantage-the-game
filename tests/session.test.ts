@@ -11,6 +11,7 @@ import {
   specAt,
   specFor,
   specFromCode,
+  starsFor,
   tierOf,
 } from '../src/core/levels';
 import { MAX_RANDOM_CODE, isFairCode, randomLevelAt, seededRandom } from '../src/core/fair';
@@ -18,6 +19,7 @@ import { parseLevelCode } from '../src/core/levelCode';
 import {
   nextLevel,
   randomTier,
+  recordWin,
   sessionLabel,
   sessionUrl,
   startNotices,
@@ -228,5 +230,58 @@ describe('the tutorial in its session', () => {
     expect(tutorialPanelStep(t)).toBe(0);
     t.world.status = 'won';
     expect(tutorialPanelStep(t)).toBeNull();
+  });
+});
+
+describe('saving a win', () => {
+  /** A store that remembers what it was given; its stars beat the best when `better`. */
+  const store = (better = true) => {
+    const saved: { stars: [string, number][]; tutorial: number } = { stars: [], tutorial: 0 };
+    return {
+      saved,
+      stars: (code: string, stars: number) => {
+        saved.stars.push([code, stars]);
+        return better;
+      },
+      tutorialDone: () => {
+        saved.tutorial++;
+      },
+    };
+  };
+
+  it('a won level saves its stars under its level code, at once', () => {
+    const s = startSession(CAMPAIGN[4].code);
+    s.world.status = 'won';
+    s.world.time = 10;
+    const st = store();
+    expect(recordWin(s, st)).toBe(true);
+    expect(st.saved.stars).toEqual([[String(CAMPAIGN[4].code), starsFor(s.world, s.spec)]]);
+    expect(st.saved.tutorial).toBe(0);
+    expect(recordWin(s, store(false))).toBe(false);
+  });
+
+  it('a free level saves under its full code, tier dial included', () => {
+    const s = startSession(254882, false, specAt(254882, 4));
+    s.world.status = 'won';
+    const st = store();
+    recordWin(s, st);
+    expect(st.saved.stars[0][0]).toBe('254882-s5');
+  });
+
+  it('the tutorial is marked done, with no stars', () => {
+    const s = startSession(TUTORIAL.code, true);
+    s.world.status = 'won';
+    const st = store();
+    expect(recordWin(s, st)).toBe(false);
+    expect(st.saved).toEqual({ stars: [], tutorial: 1 });
+  });
+
+  it('a level not won saves nothing', () => {
+    const s = startSession(CAMPAIGN[0].code);
+    const st = store();
+    expect(recordWin(s, st)).toBe(false);
+    s.world.status = 'lost';
+    expect(recordWin(s, st)).toBe(false);
+    expect(st.saved).toEqual({ stars: [], tutorial: 0 });
   });
 });

@@ -9,6 +9,7 @@ import {
   energyStarFor,
   levelCodeOf,
   specFor,
+  starsFor,
   tierOf,
 } from '../core/levels';
 import { isFairWorld } from '../core/fair';
@@ -116,6 +117,27 @@ export function nextLevel(s: Session, randomLevel: (tier: number) => LevelSpec):
   if (s.tutorial) return CAMPAIGN[0];
   const i = s.campaignIndex;
   return i >= 0 && i + 1 < CAMPAIGN.length ? CAMPAIGN[i + 1] : randomLevel(randomTier(s));
+}
+
+/** Where a won level is saved (storage/progress.ts in the game). */
+export interface WinStore {
+  /** Keeps the stars if they beat the best for this level code; true when they did. */
+  stars(code: string, stars: number): boolean;
+  tutorialDone(): void;
+}
+
+/**
+ * Saves a won level the moment it is won: its stars under its level code, or the tutorial
+ * as done. The win screen shows a moment later, and the player may have moved on by then.
+ * True when the stars beat the best so far.
+ */
+export function recordWin(s: Session, store: WinStore): boolean {
+  if (s.world.status !== 'won') return false;
+  if (s.tutorial) {
+    store.tutorialDone();
+    return false;
+  }
+  return store.stars(levelCodeOf(s.spec), starsFor(s.world, s.spec));
 }
 
 export interface Notice {

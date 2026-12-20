@@ -46,11 +46,22 @@ export const AUTO = {
    * drawing buffers, and that frame's length says nothing about the new step.
    */
   settle: 0.25,
+  /**
+   * A step down must make frames at least this much shorter (as a share) to have helped.
+   * One that doesn't shows something else holds the frame rate: the browser capping it (30
+   * fps on battery savers), the screen's refresh (48 or 50 Hz), or the CPU. Fewer pixels
+   * can't help then, so it steps back up and takes that frame length as the cap.
+   */
+  helped: 0.9,
+  /** Frames within this share of the cap are on time; clearly shorter ones mean the cap has lifted. */
+  capMargin: 0.1,
 };
 
 /**
  * Picks the resolution step by step from how long frames take. Fed every frame's length
- * (`frame`), it returns the share to draw at; the caller applies it when it changes.
+ * (`frame`), it returns the share to draw at; the caller applies it when it changes. Frames
+ * are judged against 60 fps, or against the frame rate the browser allows when a step down
+ * shows it is capped lower (AUTO.helped).
  */
 export class AutoResolution {
   /** Index in AUTO_STEPS. */
@@ -68,6 +79,10 @@ export class AutoResolution {
   private clock = 0;
   /** Seconds left before frames are judged again, after a change. */
   private settling = 0;
+  /** The frame length something other than the GPU holds frames to (AUTO.helped), or null. */
+  private cap: number | null = null;
+  /** After a step down: the average frame length before it, to see if it helped. */
+  private droppedFrom: number | null = null;
 
   get scale(): number {
     return AUTO_STEPS[this.step];
@@ -85,6 +100,8 @@ export class AutoResolution {
     this.backoff = AUTO.backoff;
     this.clock = 0;
     this.settling = 0;
+    this.cap = null;
+    this.droppedFrom = null;
   }
 
   /** One frame of `dt` seconds was drawn: the share to draw at from now on. */
@@ -111,19 +128,35 @@ export class AutoResolution {
 
   private judge(average: number, length: number): void {
     if (this.clock >= this.ceilingUntil) this.ceiling = 0;
-    if (average > AUTO.slow) {
+    // Frames clearly shorter than the cap: it has lifted (a battery saver turned off).
+    if (this.cap !== null && average < this.cap * (1 - AUTO.capMargin)) this.cap = null;
+    const before = this.droppedFrom;
+    this.droppedFrom = null;
+    if (before !== null && average > before * AUTO.helped) {
+      // Fewer pixels, frames no shorter: the GPU isn't what holds them. Back up, and take this
+      // frame length as the cap.
+      this.cap = before;
+      this.step--;
+      this.calmFor = 0;
+      return;
+    }
+    const cap = (this.cap ?? 0) * (1 + AUTO.capMargin);
+    if (average > Math.max(AUTO.slow, cap)) {
       this.calmFor = 0;
       // A step sharper just tried, and too much: back down, and leave it for a while.
       if (this.sinceProbe < AUTO.probe) {
         this.ceiling = this.step + 1;
         this.ceilingUntil = this.clock + this.backoff;
         this.backoff = Math.min(AUTO.maxBackoff, this.backoff * 2);
+      } else if (this.step < AUTO_STEPS.length - 1) {
+        // A step down from where frames had settled: the next window tells if it helped.
+        this.droppedFrom = average;
       }
       this.sinceProbe = Infinity;
       this.step = Math.min(AUTO_STEPS.length - 1, this.step + 1);
       return;
     }
-    this.calmFor = average <= AUTO.fast ? this.calmFor + length : 0;
+    this.calmFor = average <= Math.max(AUTO.fast, cap) ? this.calmFor + length : 0;
     // A step sharper that held: the next failure starts the wait afresh.
     if (this.sinceProbe >= AUTO.probe && this.sinceProbe !== Infinity) {
       this.sinceProbe = Infinity;

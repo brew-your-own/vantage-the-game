@@ -16,7 +16,6 @@ import {
   levelCodeOf,
   specFor,
   specFromCode,
-  starsFor,
   tierOf,
 } from './core/levels';
 import { LevelBrowser } from './ui/levelBrowser';
@@ -56,6 +55,7 @@ import {
   type Session,
   nextLevel,
   randomTier,
+  recordWin,
   sessionLabel,
   sessionUrl,
   startNotices,
@@ -208,9 +208,11 @@ bus.on({
   won: () => {
     go({ type: 'won' });
     recorder.end('won');
+    // Saved now: the player may be gone before the scores show.
+    const newBest = session ? recordWin(session, { stars: recordStars, tutorialDone: markTutorialDone }) : false;
     // Let the light pour from the summit a moment before the scores.
     const won = world;
-    setTimeout(() => world === won && showWin(), 1600);
+    setTimeout(() => world === won && showWin(newBest), 1600);
   },
   lost: (e) => {
     go({ type: 'lost' });
@@ -560,14 +562,15 @@ function showEnd(cause: LossCause): void {
   renderTutorial();
   setHtml(endEl, lostHtml(cause));
   endEl.style.display = 'flex';
+  go({ type: 'endShown' });
 }
 
-function showWin(): void {
+/** The win screen, once the level is won and saved (recordWin); `newBest`: its stars beat the best. */
+function showWin(newBest = false): void {
   const s = session;
   if (!s) return;
   document.exitPointerLock();
   if (s.tutorial) {
-    markTutorialDone();
     renderTutorial();
     setHtml(endEl, tutorialDoneHtml());
   } else {
@@ -579,7 +582,7 @@ function showWin(): void {
         share: energyShareOf(s.spec),
         time: world.time,
         par: s.spec.par,
-        newBest: recordStars(levelCodeOf(s.spec), starsFor(world, s.spec)),
+        newBest,
         campaign: s.campaignIndex,
         campaignLength: CAMPAIGN.length,
         tier: s.spec.tier ?? FREE_TIER,
@@ -587,6 +590,7 @@ function showWin(): void {
     );
   }
   endEl.style.display = 'flex';
+  go({ type: 'endShown' });
 }
 
 const menu = new Menu(el('menu'), {
@@ -698,6 +702,7 @@ window.addEventListener('keydown', (e) => {
     panelOpen: [linesPanel, levelBrowser, statsScreen].some((p) => p.open),
     menuOpen: flow.menu,
     status: world.status,
+    endShown: flow.endShown,
     paused: flow.paused,
     mode: flow.mode,
     target: target?.cell ?? null,

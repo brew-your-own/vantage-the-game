@@ -432,3 +432,91 @@ future session.
   or `FREE_TIER` in the tutorial or with no level; N plays `randomLevelAt(randomTier(…))`,
   and `nextLevel` uses the same rule (G1). The old Uplands-only `randomCode` in `main.ts` is
   gone. Tests in `tests/session.test.ts`.
+
+# Third review
+
+From a third review on 2026-12-20 (at `2cf0674`; 331 tests passing, `tsc` and Biome clean).
+The core rules (`world`, `actions`, `sim`, `keeper`, `visibility`) held up: nothing new
+there. What turned up is in the glue around the end of a level, and in the new auto
+resolution.
+
+## Bugs
+
+- [x] **B6. A key pressed within 1.6 s of winning loses the stars.**
+  The `won` handler in `src/main.ts` waits 1.6 s before `showWin()`, so the light can pour
+  from the summit. But `showWin()` is also where the result is saved: `recordStars(…)` and,
+  for the tutorial, `markTutorialDone()`. Meanwhile the level's status is already `won`, so
+  `wonKey` (`src/input/router.ts`) acts on Enter, R and M at once. Any of them within 1.6 s
+  loads another world, the timer's `world === won` check fails, and nothing is saved. The
+  play log still records the win (`recorder.end('won')` runs at once), so the stats screen
+  shows the stars, but `progress` doesn't: the next campaign level stays locked, and the
+  menu shows the level unwon.
+  The likeliest way in: the summit is taken with **R** (transfer, by default), and **R** on
+  a won level is replay. A double tap of R at the summit replays the level and drops its
+  stars. Enter (next level, or the tier flyover) and M (title) do the same.
+  *Fix:* save the result when the level is won (in the `won` handler, or in a small pure
+  function the handler calls, testable without the DOM), and keep `showWin()` for showing
+  it, passing it `newBest`. Also ignore the win screen's keys until it is on screen (e.g. a
+  `Flow` flag set when `showWin` runs, or `wonKey` only once the end screen shows), so a
+  second R at the summit doesn't replay. Test: route R and Enter on a level won 0.5 s ago;
+  check the stars are saved before any key.
+  *Done:* `recordWin(session, store)` (`src/game/session.ts`) saves the stars, or the
+  tutorial as done, in the `won` handler, the moment the level is won; `showWin(newBest)`
+  only shows them. `Flow` has `endShown`, set by an `endShown` event once the end screen is on
+  the page (`showWin`, `showEnd`) and cleared by the next screen; until then `routeKey` gives
+  a finished level only the sound and music keys. Tests in `tests/session.test.ts`,
+  `tests/flow.test.ts` (R then Enter before the win shows do nothing) and
+  `tests/router.test.ts`.
+
+## Performance
+
+- [x] **P6. Auto resolution drops to 50% whenever the frame rate is capped below ~54 fps.**
+  `AutoResolution` (`src/render/resolution.ts`) judges frames against fixed times: slow
+  above 1/54 s. It can't tell a slow GPU from a capped frame rate. Fed steady frames for
+  20 s it settles on:
+
+  | Frame rate | Settles on |
+  |---|---|
+  | 30 fps (Chrome Energy Saver, Safari Low Power Mode) | 50% |
+  | 48 or 50 Hz display | 50% |
+  | 60 Hz, 120 Hz | 100% |
+
+  So on a laptop on battery with Energy Saver on, or on a 50 Hz screen, auto gives the
+  softest picture while the GPU sits idle: drawing fewer pixels can't make a capped frame
+  come sooner.
+  *Fix:* judge frames against the rate the browser actually allows, not 60 fps. For
+  example, learn the frame interval at full resolution (the shortest window average seen,
+  which a cap holds steady), and call a window slow only when it runs clearly longer than
+  that (e.g. 10%). Or, where `EXT_disjoint_timer_query_webgl2` exists
+  (`src/dev/gpuTime.ts`), judge by GPU time against the frame interval. Tests: steady 1/30
+  and 1/50 frames stay at full resolution; a GPU that is genuinely slow at 30 fps still
+  steps down.
+  *Done:* a step down is checked: if the next window's frames aren't at least 10% shorter
+  (`AUTO.helped`), something other than the GPU holds the frame rate, so it steps back up
+  and keeps that frame length as the cap. Frames within 10% of the cap count as on time;
+  frames clearly shorter mean the cap has lifted, and it judges by 60 fps again. Now 30, 48
+  and 50 fps stay at 100%. Tests in `tests/resolution.test.ts`: capped rates stay sharp, a
+  GPU too slow for a 30 fps cap still steps down (to 0.85), and the cap lifting.
+
+## From play
+
+- [ ] **G3. After level 50, the endless Peaks levels stop after one.**
+  Winning level 50 offers "[Enter] a new Peaks level" (G1). But that level is a free level
+  (`campaignIndex` −1), and on a free level's win screen Enter does nothing: `wonKey` only
+  offers R and L (`free` in `src/input/router.ts`), and `wonHtml` says "[R] replay · [L] level
+  maker". So `nextLevel`'s branch for a free level ("a random one at its tier",
+  `src/game/session.ts`) can't be reached from the game, though its test passes.
+  *To decide:* either a random level's win screen offers Enter for another one at its tier
+  (random levels, or every free level?), or drop the unreachable branch from `nextLevel`.
+  Telling a random level from a typed or made one needs a flag on the session.
+
+## Smaller points
+
+- [ ] **S8.** The target line hardcodes keys: `describeTarget` (`src/ui/hud.ts`) says
+  "R to take it", "H from higher up", "H to swat" and "F to feed", whatever the player bound.
+  The bottom lines and the tutorial use `K(action)`; pass `K` here too. Add a case to
+  `tests/hud.test.ts` with a rebound key.
+- [ ] **S9.** The HUD writes the Relays line through `setHtml` every frame (and the bottom
+  lines with `textContent`), even when nothing changed. Cheap so far (the CPU frame is
+  ~1.5 ms), but it is DOM work and style recalculation 60–120 times a second. Measure with
+  `perf` first; if it shows, write only when the text changes.

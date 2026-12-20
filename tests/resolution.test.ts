@@ -7,14 +7,15 @@ const VSYNC = 1 / 60;
 /**
  * Plays `seconds` on a machine whose GPU needs `fullFrame` seconds for a frame at full
  * resolution, and less in proportion to the pixels (the scale squared); frames never come
- * faster than the screen's 60 Hz. Returns the scale of every frame.
+ * faster than the screen's 60 Hz, or than `minFrame` (a capped frame rate). Returns the
+ * scale of every frame.
  */
-function play(auto: AutoResolution, seconds: number, fullFrame: number, switchCost = 0): number[] {
+function play(auto: AutoResolution, seconds: number, fullFrame: number, switchCost = 0, minFrame = VSYNC): number[] {
   const scales: number[] = [];
   let last = auto.scale;
   for (let t = 0; t < seconds; ) {
     // A change of resolution rebuilds the drawing buffers: that frame takes longer.
-    const dt = Math.max(VSYNC, fullFrame * auto.scale ** 2) + (auto.scale !== last ? switchCost : 0);
+    const dt = Math.max(VSYNC, minFrame, fullFrame * auto.scale ** 2) + (auto.scale !== last ? switchCost : 0);
     last = auto.scale;
     scales.push(auto.frame(dt));
     t += dt;
@@ -85,6 +86,32 @@ describe('auto resolution', () => {
     auto.frame(Number.NaN);
     for (let i = 0; i < 40; i++) auto.frame(VSYNC);
     expect(auto.scale).toBe(1);
+  });
+
+  it('stays sharp when the frame rate is capped, not the GPU: 30 fps savers, 48 and 50 Hz screens', () => {
+    for (const hz of [30, 48, 50]) {
+      const auto = new AutoResolution();
+      const scales = play(auto, 60, 0.008, 0, 1 / hz);
+      expect(auto.scale).toBe(1);
+      // One step down to find out, and straight back.
+      expect(scales.filter((s) => s === 1).length / scales.length).toBeGreaterThan(0.95);
+    }
+  });
+
+  it('under a capped frame rate, still steps down while the GPU is what is slow', () => {
+    const auto = new AutoResolution();
+    // 30 fps cap; full resolution takes 45 ms, 0.85 takes 32 ms (on time), 0.7 no shorter.
+    play(auto, 30, 0.045, 0, 1 / 30);
+    expect(auto.scale).toBe(0.85);
+  });
+
+  it('judges by 60 fps again once the cap lifts', () => {
+    const auto = new AutoResolution();
+    play(auto, 10, 0.028, 0, 1 / 30);
+    expect(auto.scale).toBe(1);
+    // The battery saver is off: 28 ms frames are the GPU's, too slow for 60 fps.
+    play(auto, 5, 0.028);
+    expect(auto.scale).toBe(0.7);
   });
 
   it('starts over at full resolution', () => {

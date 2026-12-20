@@ -22,6 +22,8 @@ export interface KeyState {
   menuOpen: boolean;
   /** The level on screen, when screen is 'level'. */
   status: GameStatus;
+  /** The end screen of a finished level is up (its keys wait for it). */
+  endShown: boolean;
   paused: boolean;
   mode: 'first-person' | 'orbit';
   /** The tile aimed at, if any. */
@@ -86,10 +88,13 @@ export function routeKey(s: KeyState): Command {
 }
 
 function levelKey(s: KeyState, key: string): Command {
-  // A finished level has no game to go back to: M leads to the title screen instead of the menu.
-  if (key === 'm') return s.status === 'playing' ? { type: 'openMenu' } : { type: 'toTitle' };
   if (s.action === 'mute') return { type: 'toggleMute' };
   if (s.action === 'music') return { type: 'toggleMusic' };
+  // Until the end screen is up, a finished level takes no other key: a second press of the
+  // key that took the summit (R) would replay the level before its win showed.
+  if (s.status !== 'playing' && !s.endShown) return NONE;
+  // A finished level has no game to go back to: M leads to the title screen instead of the menu.
+  if (key === 'm') return s.status === 'playing' ? { type: 'openMenu' } : { type: 'toTitle' };
   if (s.status === 'won') return wonKey(s, key);
   if (s.status === 'lost') return key === 'enter' ? { type: 'replay' } : NONE;
   if (s.paused) return s.action === 'pause' ? { type: 'pause', on: false } : NONE;

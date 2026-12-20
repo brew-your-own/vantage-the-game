@@ -12,6 +12,12 @@ export interface Flow {
   readonly paused: boolean;
   /** How the level on screen ended: 'none' while it is played (and off a level). */
   readonly outcome: 'none' | 'won' | 'lost';
+  /**
+   * The end screen is up. A win shows it after a moment (the light pours from the summit
+   * first), and its keys wait for it: a second press of the key that took the summit
+   * mustn't replay the level.
+   */
+  readonly endShown: boolean;
   readonly mode: 'first-person' | 'orbit';
 }
 
@@ -24,28 +30,32 @@ export type FlowEvent =
   | { type: 'flyover' }
   | { type: 'won' }
   | { type: 'lost' }
+  /** The end screen of the level that ended is on the page. */
+  | { type: 'endShown' }
   | { type: 'menu'; open: boolean }
   /** Pausing, by key or by leaving the tab. */
   | { type: 'pause'; on: boolean }
   | { type: 'mode'; mode: Flow['mode'] };
 
 /** Before anything is shown. */
-export const START: Flow = { screen: 'title', menu: false, paused: false, outcome: 'none', mode: 'first-person' };
+export const START: Flow = { screen: 'title', menu: false, paused: false, outcome: 'none', endShown: false, mode: 'first-person' };
 
 /** The flow after `e`. An event that doesn't apply where the game is leaves it as it was. */
 export function nextFlow(f: Flow, e: FlowEvent): Flow {
   switch (e.type) {
     case 'title':
-      return { screen: 'title', menu: true, paused: false, outcome: 'none', mode: 'first-person' };
+      return { screen: 'title', menu: true, paused: false, outcome: 'none', endShown: false, mode: 'first-person' };
     case 'level':
-      return { screen: 'level', menu: false, paused: false, outcome: 'none', mode: 'first-person' };
+      return { screen: 'level', menu: false, paused: false, outcome: 'none', endShown: false, mode: 'first-person' };
     case 'flyover':
       // The flyover moves the camera itself; the view mode waits for the level after it.
-      return { ...f, screen: 'flyover', menu: false, paused: false, outcome: 'none' };
+      return { ...f, screen: 'flyover', menu: false, paused: false, outcome: 'none', endShown: false };
     case 'won':
     case 'lost':
       if (f.screen !== 'level' || f.outcome !== 'none') return f;
-      return { ...f, outcome: e.type, paused: false };
+      return { ...f, outcome: e.type, paused: false, endShown: false };
+    case 'endShown':
+      return f.outcome === 'none' || f.endShown ? f : { ...f, endShown: true };
     case 'menu':
       // The title keeps its menu (no game behind it); the flyover has none.
       if (f.screen === 'title' || f.screen === 'flyover') return f;

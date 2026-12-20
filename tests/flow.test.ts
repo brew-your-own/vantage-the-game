@@ -9,11 +9,11 @@ const level = run([{ type: 'level' }]);
 describe('changing screen', () => {
   it('the title opens its menu, with nothing else open', () => {
     const f = run([{ type: 'level' }, { type: 'pause', on: true }, { type: 'mode', mode: 'orbit' }, { type: 'title' }]);
-    expect(f).toEqual({ screen: 'title', menu: true, paused: false, outcome: 'none', mode: 'first-person' });
+    expect(f).toEqual({ screen: 'title', menu: true, paused: false, outcome: 'none', endShown: false, mode: 'first-person' });
   });
 
   it('a level starts with nothing open, in the Wisp’s eyes, whatever came before', () => {
-    const fresh = { screen: 'level', menu: false, paused: false, outcome: 'none', mode: 'first-person' };
+    const fresh = { screen: 'level', menu: false, paused: false, outcome: 'none', endShown: false, mode: 'first-person' };
     expect(run([{ type: 'title' }, { type: 'level' }])).toEqual(fresh);
     // A retry after losing in orbit view, paused before the loss.
     expect(run([{ type: 'mode', mode: 'orbit' }, { type: 'pause', on: true }, { type: 'lost' }, { type: 'level' }], level)).toEqual(fresh);
@@ -22,9 +22,9 @@ describe('changing screen', () => {
   });
 
   it('the flyover closes the menu, pause and end screen, and keeps the view mode for after', () => {
-    const won = run([{ type: 'mode', mode: 'orbit' }, { type: 'won' }], level);
+    const won = run([{ type: 'mode', mode: 'orbit' }, { type: 'won' }, { type: 'endShown' }], level);
     const f = nextFlow(won, { type: 'flyover' });
-    expect(f).toEqual({ screen: 'flyover', menu: false, paused: false, outcome: 'none', mode: 'orbit' });
+    expect(f).toEqual({ screen: 'flyover', menu: false, paused: false, outcome: 'none', endShown: false, mode: 'orbit' });
     expect(nextFlow(f, { type: 'level' }).mode).toBe('first-person');
   });
 });
@@ -88,6 +88,20 @@ describe('the end of a level', () => {
     const title = run([{ type: 'title' }]);
     expect(nextFlow(title, { type: 'won' })).toBe(title);
   });
+
+  it('its end screen shows after it ends, and goes with the next screen', () => {
+    const won = nextFlow(level, { type: 'won' });
+    expect(won.endShown).toBe(false);
+    const shown = nextFlow(won, { type: 'endShown' });
+    expect(shown).toMatchObject({ outcome: 'won', endShown: true });
+    expect(nextFlow(shown, { type: 'level' }).endShown).toBe(false);
+    expect(nextFlow(shown, { type: 'title' }).endShown).toBe(false);
+    expect(nextFlow(shown, { type: 'flyover' }).endShown).toBe(false);
+    // Nothing to show while the level is played, or off a level.
+    expect(nextFlow(level, { type: 'endShown' })).toBe(level);
+    const title = run([{ type: 'title' }]);
+    expect(nextFlow(title, { type: 'endShown' })).toBe(title);
+  });
 });
 
 describe('view mode', () => {
@@ -150,6 +164,7 @@ describe('a run through the screens by keyboard', () => {
       panelOpen: false,
       menuOpen: g.flow.menu,
       status: g.flow.outcome === 'none' ? 'playing' : g.flow.outcome,
+      endShown: g.flow.endShown,
       paused: g.flow.paused,
       mode: g.flow.mode,
       target: 7,
@@ -179,12 +194,17 @@ describe('a run through the screens by keyboard', () => {
     press(g, 'o');
     expect(g.flow.mode).toBe('orbit');
     expect(press(g, 'h').type).toBe('none');
+    // The summit is taken with R; R again before the win shows does nothing, then Enter goes on.
     g.flow = nextFlow(g.flow, { type: 'won' });
+    press(g, 'r');
+    press(g, 'Enter');
+    expect(g.campaignIndex).toBe(8);
+    g.flow = nextFlow(g.flow, { type: 'endShown' });
     press(g, 'Enter');
     expect(g.campaignIndex).toBe(9);
     expect(g.flow).toMatchObject({ screen: 'level', outcome: 'none', mode: 'first-person' });
     // Level 10 is the tier's last: Enter flies over tier II, and Space ends the flyover.
-    g.flow = nextFlow(g.flow, { type: 'won' });
+    g.flow = run([{ type: 'won' }, { type: 'endShown' }], g.flow);
     press(g, 'Enter');
     expect(g.flow.screen).toBe('flyover');
     expect(g.campaignIndex).toBe(10);
@@ -195,10 +215,10 @@ describe('a run through the screens by keyboard', () => {
     expect(g.flow.menu).toBe(true);
     press(g, 'Escape');
     expect(g.flow.menu).toBe(false);
-    g.flow = nextFlow(g.flow, { type: 'lost' });
+    g.flow = run([{ type: 'lost' }, { type: 'endShown' }], g.flow);
     press(g, 'Enter');
     expect(g.flow.outcome).toBe('none');
-    g.flow = nextFlow(g.flow, { type: 'lost' });
+    g.flow = run([{ type: 'lost' }, { type: 'endShown' }], g.flow);
     press(g, 'm');
     expect(g.flow).toMatchObject({ screen: 'title', menu: true });
     expect(g.log).toEqual([
@@ -207,6 +227,8 @@ describe('a run through the screens by keyboard', () => {
       'pause',
       'act',
       'toggleOrbit',
+      'none',
+      'none',
       'none',
       'nextLevel',
       'tierFlyover',

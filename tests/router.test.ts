@@ -16,6 +16,7 @@ function press(key: string, over: Partial<KeyState> = {}) {
     panelOpen: false,
     menuOpen: false,
     status: 'playing',
+    endShown: true,
     paused: false,
     mode: 'first-person',
     target: 42,
@@ -87,6 +88,14 @@ describe('paused', () => {
 });
 
 describe('a finished level', () => {
+  it('takes no keys until its end screen is up, but sound and music', () => {
+    for (const status of ['won', 'lost'] as const) {
+      for (const key of ['r', 'Enter', 'm', 'l', 'Escape']) expect(type(key, { status, endShown: false })).toBe('none');
+      expect(type('u', { status, endShown: false })).toBe('toggleMute');
+      expect(type('j', { status, endShown: false })).toBe('toggleMusic');
+    }
+  });
+
   it('lost: Enter retries, M goes to the title, nothing else plays', () => {
     expect(type('Enter', { status: 'lost' })).toBe('replay');
     expect(type('m', { status: 'lost' })).toBe('toTitle');
