@@ -2,6 +2,9 @@ name: Deploy to GitHub Pages
 
 # Only releases deploy: pushing a version tag (v1.2.0) publishes that commit, and the title
 # screen shows the tag. Pushes to main don't deploy. Run it by hand to redeploy.
+# After the deploy, every file of the build is fetched from the live site and must come back in
+# full: Pages once served some files of a good build as 0 bytes (v1.7.1). If that job fails,
+# re-run the deploy.
 on:
   push:
     tags: ['v*']
@@ -20,6 +23,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      # Every file of the build and its size, for the check after the deploy.
+      manifest: ${{ steps.manifest.outputs.files }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,6 +39,11 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - id: manifest
+        name: List the build's files (fails on an empty one)
+        run: |
+          node scripts/checkPages.ts manifest dist > pages.json
+          echo "files=$(cat pages.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -44,6 +55,24 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  verify:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check the live site serves every file in full
+        env:
+          MANIFEST: ${{ needs.build.outputs.manifest }}
+          SITE: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          printf '%s' "$MANIFEST" > pages.json
+          node scripts/checkPages.ts verify "$SITE" pages.json
