@@ -79,6 +79,89 @@ export function describeTarget(world: World, cell: number): string {
   return `${parts.join(' + ')} (top worth ${entityEnergy(top)})`;
 }
 
+/** How the beam line reads: lit (red), warn (amber), safe (green), or plain. */
+export type BeamTone = 'lit' | 'warn' | 'safe' | '';
+
+/** The beam line, and what the screen does with it. */
+export interface BeamLine {
+  text: string;
+  tone: BeamTone;
+  /** Opacity of the red glow at the screen's edges (0: none). */
+  glow: number;
+  /** The burn's heat shimmer, 0 to 1. */
+  heat: number;
+}
+
+/**
+ * What the beam line says: which beam is on the Wisp or coming, and what to do about it. The
+ * glow and heat grow as energy runs low. `K` gives the key bound to an action, as shown.
+ */
+export function beamLine(world: World, beams: BeamReport, K: (a: GameAction) => string): BeamLine {
+  if (world.status !== 'playing') return { text: '', tone: '', glow: 0, heat: 0 };
+  if (keeperDark(world)) return { text: 'the Keeper is dark · take the summit', tone: 'safe', glow: 0, heat: 0 };
+  const { lit, eta } = beams;
+  // The burn shows more the less energy is left.
+  const weak = Math.max(0, Math.min(1, 1 - world.player.energy / 10));
+  const glow = lit ? 0.5 + 0.35 * weak + wobble(0.15 * Math.sin(world.time * 8)) : 0;
+  const heat = lit ? 0.45 + 0.55 * weak : 0;
+  const say = (text: string, tone: BeamTone): BeamLine => ({ text, tone, glow, heat });
+  // The beam that will reach the Wisp first (the Keeper's, or a Relay's), and when.
+  const next = world.lamps[beams.next];
+  const relayBeam = next.source.kind === 'relay';
+  const sweep = (2 * Math.PI) / lampParams(world, next).speed;
+  const hunts = world.rules.searchTime > 0;
+  const keeper = keeperLamp(world);
+  if (lit && beams.keeperLit) {
+    return say(
+      hunts
+        ? `THE BEAM HOLDS YOU · it will search where it lost you: get into cover, or ${K('scatter')} to scatter`
+        : `THE BEAM HOLDS YOU · get out of it: transfer past its edge or into cover, or ${K('scatter')} to scatter`,
+      'lit',
+    );
+  }
+  if (lit) {
+    return say(
+      beams.relayHolds
+        ? 'A RELAY’S BEAM HOLDS YOU · get out of its reach or into cover'
+        : 'A RELAY’S BEAM IS ON YOU · it drains as it sweeps past: get out of its reach or into cover',
+      'lit',
+    );
+  }
+  if (keeper.search && beams.searchSees) return say('THE KEEPER IS SEARCHING FOR YOU · it can see you here: get into cover', 'warn');
+  if (keeper.search) return say('the Keeper searches where it lost you · stay in cover', 'safe');
+  if (eta !== null && eta < 8) return say(`${relayBeam ? 'Relay beam' : 'beam'} in ${eta.toFixed(1)}s`, 'warn');
+  if (eta === null) return say(world.lamps.length > 1 ? 'hidden from every beam' : 'hidden from the Keeper', 'safe');
+  const whose = relayBeam ? 'a Relay’s sight · its beam' : 'the Keeper’s sight · beam';
+  return say(`in ${whose} in ${Math.round(eta)}s / ${Math.round(sweep)}s`, '');
+}
+
+/** The HUD's bottom lines: the target, the keys, and the level with the view keys. */
+export function hudLines(s: HudState): string[] {
+  const { world, target, mode, key: K } = s;
+  const lines: string[] = [];
+  if (target) {
+    const { q, r } = world.terrain.grid.cells[target.cell];
+    lines.push(
+      `(${q},${r}) level ${world.terrain.heights[target.cell]} · ${describeTarget(world, target.cell)}` +
+        (target.canAct ? '' : ' · out of sight'),
+    );
+  } else {
+    lines.push(mode === 'first-person' ? 'no target' : 'orbit view');
+  }
+  lines.push(
+    mode === 'first-person' && !s.lookLocked
+      ? 'click to look around (Esc releases) · arrows also turn'
+      : `click/${K('harvest')} harvest · ${K('shard')} shard(${ENERGY.shard}) ${K('husk')} husk(${ENERGY.husk}) ` +
+          `${K('seed')} seed(${ENERGY.seed}) ${K('feed')} feed(${SPIRE_FEED_COST}) · ${K('transfer')} transfer · ` +
+          `${K('scatter')} scatter(${SCATTER_COST})`,
+  );
+  lines.push(
+    `${s.levelLabel} · ${K('yourView')} your view · ${K('keeperSight')} Keeper's sight · ${K('orbit')} orbit · ` +
+      `${K('pause')} pause · ${K('mute')} sound ${s.muted ? 'off' : 'on'} · M menu`,
+  );
+  return lines;
+}
+
 /**
  * The heads-up display during a level: energy (with its star goal), Relays and time, the
  * beam line, the red glow when lit, and the target and key lines at the bottom.
@@ -123,81 +206,14 @@ export class Hud {
   }
 
   private beam(world: World, beams: BeamReport, K: (a: GameAction) => string): number {
-    const { beam: beamEl, lit: litEl } = this.el;
-    if (world.status !== 'playing') {
-      beamEl.textContent = '';
-      litEl.style.opacity = '0';
-      return 0;
-    }
-    if (keeperDark(world)) {
-      litEl.style.opacity = '0';
-      beamEl.textContent = 'the Keeper is dark · take the summit';
-      beamEl.className = 'safe';
-      return 0;
-    }
-    const { lit, eta } = beams;
-    // The burn shows more the less energy is left.
-    const weak = Math.max(0, Math.min(1, 1 - world.player.energy / 10));
-    litEl.style.opacity = lit ? String(0.5 + 0.35 * weak + wobble(0.15 * Math.sin(world.time * 8))) : '0';
-    // The beam that will reach the Wisp first (the Keeper's, or a Relay's), and when.
-    const next = world.lamps[beams.next];
-    const relayBeam = next.source.kind === 'relay';
-    const sweep = (2 * Math.PI) / lampParams(world, next).speed;
-    const hunts = world.rules.searchTime > 0;
-    const keeper = keeperLamp(world);
-    if (lit && beams.keeperLit) {
-      beamEl.textContent = hunts
-        ? `THE BEAM HOLDS YOU · it will search where it lost you: get into cover, or ${K('scatter')} to scatter`
-        : `THE BEAM HOLDS YOU · get out of it: transfer past its edge or into cover, or ${K('scatter')} to scatter`;
-      beamEl.className = 'lit';
-    } else if (lit) {
-      beamEl.textContent = beams.relayHolds
-        ? 'A RELAY’S BEAM HOLDS YOU · get out of its reach or into cover'
-        : 'A RELAY’S BEAM IS ON YOU · it drains as it sweeps past: get out of its reach or into cover';
-      beamEl.className = 'lit';
-    } else if (keeper.search && beams.searchSees) {
-      beamEl.textContent = 'THE KEEPER IS SEARCHING FOR YOU · it can see you here: get into cover';
-      beamEl.className = 'warn';
-    } else if (keeper.search) {
-      beamEl.textContent = 'the Keeper searches where it lost you · stay in cover';
-      beamEl.className = 'safe';
-    } else if (eta !== null && eta < 8) {
-      beamEl.textContent = `${relayBeam ? 'Relay beam' : 'beam'} in ${eta.toFixed(1)}s`;
-      beamEl.className = 'warn';
-    } else if (eta === null) {
-      beamEl.textContent = world.lamps.length > 1 ? 'hidden from every beam' : 'hidden from the Keeper';
-      beamEl.className = 'safe';
-    } else {
-      const whose = relayBeam ? 'a Relay’s sight · its beam' : 'the Keeper’s sight · beam';
-      beamEl.textContent = `in ${whose} in ${Math.round(eta)}s / ${Math.round(sweep)}s`;
-      beamEl.className = '';
-    }
-    return lit ? 0.45 + 0.55 * weak : 0;
+    const line = beamLine(world, beams, K);
+    this.el.beam.textContent = line.text;
+    this.el.beam.className = line.tone;
+    this.el.lit.style.opacity = String(line.glow);
+    return line.heat;
   }
 
   private lines(s: HudState): void {
-    const { world, target, mode, key: K } = s;
-    const lines: string[] = [];
-    if (target) {
-      const { q, r } = world.terrain.grid.cells[target.cell];
-      lines.push(
-        `(${q},${r}) level ${world.terrain.heights[target.cell]} · ${describeTarget(world, target.cell)}` +
-          (target.canAct ? '' : ' · out of sight'),
-      );
-    } else {
-      lines.push(mode === 'first-person' ? 'no target' : 'orbit view');
-    }
-    lines.push(
-      mode === 'first-person' && !s.lookLocked
-        ? 'click to look around (Esc releases) · arrows also turn'
-        : `click/${K('harvest')} harvest · ${K('shard')} shard(${ENERGY.shard}) ${K('husk')} husk(${ENERGY.husk}) ` +
-            `${K('seed')} seed(${ENERGY.seed}) ${K('feed')} feed(${SPIRE_FEED_COST}) · ${K('transfer')} transfer · ` +
-            `${K('scatter')} scatter(${SCATTER_COST})`,
-    );
-    lines.push(
-      `${s.levelLabel} · ${K('yourView')} your view · ${K('keeperSight')} Keeper's sight · ${K('orbit')} orbit · ` +
-        `${K('pause')} pause · ${K('mute')} sound ${s.muted ? 'off' : 'on'} · M menu`,
-    );
-    this.el.hud.textContent = lines.join('\n');
+    this.el.hud.textContent = hudLines(s).join('\n');
   }
 }

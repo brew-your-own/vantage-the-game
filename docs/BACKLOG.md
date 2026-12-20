@@ -361,8 +361,16 @@ GPU time is measured with WebGL timer queries (`EXT_disjoint_timer_query_webgl2`
 
 ## Smaller points
 
-- [ ] **S6.** Test the UI: no test imports from `src/ui/`. The HUD's pure parts
+- [x] **S6.** Test the UI: no test imports from `src/ui/`. The HUD's pure parts
   (`beamHum`, `describeTarget`, the beam warnings) are easy to test.
+  *Done:* the beam line and the HUD's bottom lines are worked out by plain functions,
+  `beamLine` and `hudLines` (`src/ui/hud.ts`); the `Hud` only puts them on the page.
+  `tests/hud.test.ts` covers every beam message, the glow and heat as energy runs low, the
+  beam hum, the target line for each kind of tile, and the bottom lines with the player's
+  keys. `tests/uiText.test.ts` covers the message line (hints, fading), the tier names and
+  summaries, and the lost and tutorial end screens; `tests/endScreens.test.ts` (from G1)
+  the win screen. The other panels (menu, level maker, browser, stats) build the page
+  directly and would need a DOM to test.
 - [ ] **S7.** About 60 exports are used only in their own file (most are types; none is
   dead code), and there are 42 non-null assertions (`x!.y`).
 
