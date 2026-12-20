@@ -520,3 +520,95 @@ resolution.
   lines with `textContent`), even when nothing changed. Cheap so far (the CPU frame is
   ~1.5 ms), but it is DOM work and style recalculation 60–120 times a second. Measure with
   `perf` first; if it shows, write only when the text changes.
+
+# Harder levels and moths that matter
+
+An exploration on 2026-12-20 (at `0fc6783`, v1.8.4). Two questions: how to make a tier of
+much harder levels through the shape of the land, and how to make the Moths a factor. Not
+started: proposals, with the measurements behind them.
+
+## What the measurements say
+
+**The land.** 30 random levels at Peaks settings, through each terrain dial of the level
+codes (c, e, h, r, t, k), measured with `hiddenTiles`, the Keeper's sight around the Relays,
+and the planning bot (`solveFrom`, `scripts/solver.ts`):
+
+- Only about 1 in 10 passes the fairness check (hidden start, 20+ hidden tiles):
+  3/30 with no dials, up to 17/30 with low shores (e4) and 25/30 with the Keeper on the
+  lowest hilltop (k0).
+- The planning bot wins **every** fair level, whatever the dial, in about 5 climbs (4.0 to
+  6.1). The dials reshape the land; they don't make harder puzzles.
+- The one shape with real bite, a rim of hills around the Keeper (e0, a bowl it sees into),
+  fails fairness 30/30.
+- Relays already stand on exposed ground: only 5–9% of the tiles within 3 of a Relay are
+  hidden from the Keeper.
+
+**The Moths.** The play log of 2026-12-15 has 18 Peaks attempts: no loss to Moths, about 3
+energy a run taken by Moths against 10 by beams, and 38 swats. Swatting a Moth returns all it
+holds (what it leeched and the moss it ate), so Moths are a net source of energy. Tuning their
+numbers alone doesn't change that: Moths twice as fast cost the real-time bot 11 energy a
+level instead of 9 (`playLevel` on 8 fair Peaks levels).
+
+**The bots.** The planning bot freezes time, so it nearly always wins; the real-time bot
+already loses at Peaks (7 of 8 levels lost in this run). Past Peaks, tuning rests on play.
+
+## A harder tier through the land
+
+- [ ] **T1. Terrain features, stamped on the land after the noise.** Each one a puzzle:
+  - **Pinnacle Relays.** A Relay's tile raised above its highest neighbour, as a cliff: to
+    drain it the Wisp must stand above its top, so it builds tall, in the open. Prototyped
+    (raising each Relay's tile on 12 fair Peaks levels, planning bot):
+
+    | Relay raised by | Bot wins | Climbs | Lowest energy |
+    |---|---|---|---|
+    | 0 levels | 12/12 | 5.0 | 7.2 |
+    | 2 levels | 12/12 | 5.3 | 7.2 |
+    | 4 levels | 12/12 | 5.7 | 7.2 |
+    | 6 levels | 6/12 | 6.7 | 6.0 (stranded on the rest) |
+
+    A smooth knob with a clear limit.
+  - **A ravine** between the start and the Relays. From its floor the far side's surface
+    can't be seen, so nothing can be built or moved into there: crossing means going high,
+    into the beams.
+  - **A caldera around the Keeper.** A ring ridge: the summit is seen only from above the
+    ring. A gap in the ring (a horseshoe) keeps cover behind it, so it can pass fairness,
+    unlike the full bowl (e0).
+  - **No cover within reach of a Relay.** Required by the level: every drain happens in the
+    open, timed against the beams or with a scatter.
+
+  *How:* a feature pass in `generateTerrain` (`src/core/terrain.ts`), driven by tier options
+  (e.g. `pinnacle: 4`) or new dials, so the features can be tried as level codes first.
+  Relays are placed after the land, so a pinnacle stamps on the Relay's tile once it is
+  picked; fairness is judged after the features.
+
+- [ ] **T2. Tier VI.** Ten levels past Peaks, unlocked by winning it, made of T1's features
+  with Peaks' beams. `TIER_COUNT` (`src/core/levelCode.ts`) and the s dial go to 6; the menu,
+  level browser, flyover (`tierChanges`) and stats follow `TIERS`. Picked with
+  `npm run curate` (fair after the features, won by the planning bot), then tuned on play.
+
+## Moths that matter
+
+Ordered by how much they change play.
+
+- [ ] **M1. Moths give you away (the first pick).** A swarm on or next to the Wisp's tile
+  glows, and it hovers above cover (`mothHoverY`): a beam that sees the swarm lights the Wisp.
+  Hiding stops being safe once a swarm finds you: swat it or move. Ties the Moths into hiding
+  from the beams, the heart of the game. Needs: `playerLitBy` and `lampEta`
+  (`src/core/keeper.ts`) to count a glowing swarm, the HUD's beam line to say why, and the
+  tutorial's Moth step to teach it.
+- [ ] **M2. Swatting scatters the energy instead of returning it.** A swatted Moth's energy
+  falls as moss on tiles around it (energy still conserved). Getting it back costs time and
+  exposure: Moths turn from a source of energy into a drain on it.
+- [ ] **M3. Moths eat what you build.** They chew empty Husks and Seeds (old bodies,
+  decoys), perhaps a tower's top Shard: towers decay, time presses.
+- [ ] **M4. Moths breed instead of laying moss.** A full Moth splits in two, so the swarm
+  grows over a long level: a soft timer, for tier VI.
+
+*Suggested:* M1 and M2 as the base change, M4 for tier VI. Prototype them behind level-code
+dials or tier options, so they can be played before they reach the campaign.
+
+## Suggested order
+
+1. T1's pinnacles and M1, M2 as dials: play them.
+2. The other T1 features.
+3. T2 (tier VI), with M4, curated and tuned on play.
