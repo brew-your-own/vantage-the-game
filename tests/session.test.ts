@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGN, LEVELS_PER_TIER, TIERS, TUTORIAL, energyStarFor, levelCodeOf, specFor } from '../src/core/levels';
 import {
-  nextLevelCode,
+  CAMPAIGN,
+  FREE_TIER,
+  LEVELS_PER_TIER,
+  TIERS,
+  TUTORIAL,
+  campaignIndex,
+  energyStarFor,
+  levelCodeOf,
+  specAt,
+  specFor,
+  specFromCode,
+  tierOf,
+} from '../src/core/levels';
+import { MAX_RANDOM_CODE, isFairCode, randomLevelAt, seededRandom } from '../src/core/fair';
+import { parseLevelCode } from '../src/core/levelCode';
+import {
+  nextLevel,
   sessionLabel,
   sessionUrl,
   startNotices,
@@ -14,8 +29,6 @@ import {
 } from '../src/game/session';
 import { MOTH_STEP } from '../src/game/tutorial';
 import { spawnMoth } from '../src/core/world';
-
-const random = () => 777;
 
 describe('a session', () => {
   it('a campaign level: its spec, world, energy goal and index', () => {
@@ -63,11 +76,48 @@ describe('the HUD’s name for it', () => {
 });
 
 describe('the next level', () => {
-  it('level 1 after the tutorial, the next in the campaign, else a random one', () => {
-    expect(nextLevelCode(startSession(TUTORIAL.code, true), random)).toBe(CAMPAIGN[0].code);
-    expect(nextLevelCode(startSession(CAMPAIGN[4].code), random)).toBe(CAMPAIGN[5].code);
-    expect(nextLevelCode(startSession(CAMPAIGN[CAMPAIGN.length - 1].code), random)).toBe(777);
-    expect(nextLevelCode(startSession(999_999), random)).toBe(777);
+  const randomAt = (tier: number) => specAt(777, tier);
+
+  it('level 1 after the tutorial, the next in the campaign', () => {
+    expect(nextLevel(startSession(TUTORIAL.code, true), randomAt)).toBe(CAMPAIGN[0]);
+    expect(nextLevel(startSession(CAMPAIGN[4].code), randomAt)).toBe(CAMPAIGN[5]);
+  });
+
+  it('after the last campaign level, a random one at its tier (Peaks), with the tier in its code', () => {
+    const last = CAMPAIGN.length - 1;
+    const next = nextLevel(startSession(CAMPAIGN[last].code), randomAt);
+    expect(next.tier).toBe(tierOf(last));
+    expect(TIERS[tierOf(last)].name).toBe('Peaks');
+    expect(levelCodeOf(next)).toBe(`777-s${tierOf(last) + 1}`);
+    // Played from that code, it is the same level: stars, links and logs agree.
+    const parsed = parseLevelCode(levelCodeOf(next));
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(specFromCode(parsed.code)).toMatchObject({ code: 777, tier: next.tier, options: next.options });
+  });
+
+  it('after a free level, a random one at its tier', () => {
+    expect(nextLevel(startSession(999_999), randomAt).tier).toBe(FREE_TIER);
+    const peaks = specAt(999_999, 4);
+    expect(nextLevel(startSession(peaks.code, false, peaks), randomAt).tier).toBe(4);
+  });
+});
+
+describe('a random level at a tier', () => {
+  it('is fair at that tier, carries it, and is never a campaign code', () => {
+    for (const tier of [FREE_TIER, TIERS.length - 1]) {
+      const s = randomLevelAt(tier, seededRandom(tier + 1));
+      expect(s.tier).toBe(tier);
+      expect(s.options).toBe(TIERS[tier].options);
+      expect(campaignIndex(s.code)).toBe(-1);
+      expect(isFairCode(s.code, s.options)).toBe(true);
+    }
+  });
+
+  it('skips a campaign code', () => {
+    const rolls = [(CAMPAIGN[0].code - 1 + 0.5) / MAX_RANDOM_CODE, (777 - 1 + 0.5) / MAX_RANDOM_CODE];
+    let n = 0;
+    const s = randomLevelAt(0, () => rolls[Math.min(n++, 1)], 1);
+    expect(s.code).toBe(777);
   });
 });
 

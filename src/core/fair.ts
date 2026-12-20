@@ -1,6 +1,6 @@
 import { keeperSightTiles, playerInLampSight } from './keeper';
 import type { Dials } from './levelCode';
-import { buildWorld } from './levels';
+import { type LevelSpec, TIERS, buildWorld, campaignIndex, specAt } from './levels';
 import { Rng } from './rng';
 import type { World, WorldOptions } from './world';
 
@@ -45,6 +45,18 @@ export function randomFairCode(options: WorldOptions, random: () => number, trie
     if (isFairCode(code, options, dials)) return code;
   }
   return code;
+}
+
+/**
+ * A random fair level played at `tier` (index): its spec carries the tier, so its level code
+ * gets the tier dial when it differs from the code's own (e.g. `254882-s5`). Codes of the
+ * campaign are skipped, so a random level is never a campaign level in disguise.
+ */
+export function randomLevelAt(tier: number, random: () => number, tries = 60): LevelSpec {
+  let code: number;
+  do code = randomFairCode(TIERS[tier].options, random, tries);
+  while (campaignIndex(code) >= 0);
+  return specAt(code, tier);
 }
 
 /** Deterministic `random` for tests and scripts. */

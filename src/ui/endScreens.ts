@@ -1,3 +1,4 @@
+import { TIERS } from '../core/levels';
 import type { LossCause } from '../core/sim';
 import { clockText } from './hud';
 import { type Html, html } from './html';
@@ -21,13 +22,15 @@ export interface WinSummary {
   /** Campaign index of the level won, or -1 for a free level (typed, linked or made). */
   campaign: number;
   campaignLength: number;
+  /** Tier (index) of the level won: a random level after the campaign is played at it. */
+  tier: number;
 }
 
 /** The screen after winning a level: its three stars, and what next. */
 export function wonHtml(w: WinSummary): Html {
   const energyStar = w.energy >= w.goal;
   const timeStar = w.time <= w.par;
-  const next = w.campaign + 1 < w.campaignLength ? `level ${w.campaign + 2}` : 'a new level';
+  const next = w.campaign + 1 < w.campaignLength ? `level ${w.campaign + 2}` : `a new ${TIERS[w.tier].name} level`;
   // A free level has no next level: back to the level maker instead.
   const keys = w.campaign >= 0 ? `[Enter] ${next} · [R] replay · [M] title screen` : '[R] replay · [L] level maker · [M] title screen';
   return html`<h1 class="won">THE SUMMIT IS YOURS</h1>

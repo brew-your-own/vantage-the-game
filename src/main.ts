@@ -5,6 +5,7 @@ import { cellTop } from './core/surface';
 import { type BeamReport, beamReport, keeperSightTiles } from './core/keeper';
 import {
   CAMPAIGN,
+  FREE_TIER,
   LEVELS_PER_TIER,
   type LevelSpec,
   TIERS,
@@ -21,7 +22,7 @@ import {
 import { LevelBrowser } from './ui/levelBrowser';
 import { LevelMaker } from './ui/levelMaker';
 import { StatsScreen } from './ui/statsScreen';
-import { randomFairCode } from './core/fair';
+import { randomFairCode, randomLevelAt } from './core/fair';
 import { parseLevelCode } from './core/levelCode';
 import { STEPS, type TutorialSignal, hatchTutorialMoth } from './game/tutorial';
 import { aimAt, nearestMoss, pitchToward, yawToward } from './game/aim';
@@ -52,7 +53,7 @@ import { type Command, routeKey } from './input/router';
 import { type Flow, type FlowEvent, START, nextFlow, quiet, simulating } from './game/flow';
 import {
   type Session,
-  nextLevelCode,
+  nextLevel,
   sessionLabel,
   sessionUrl,
   startNotices,
@@ -566,6 +567,7 @@ function showWin(): void {
         newBest: recordStars(levelCodeOf(s.spec), starsFor(world, s.spec)),
         campaign: s.campaignIndex,
         campaignLength: CAMPAIGN.length,
+        tier: s.spec.tier ?? FREE_TIER,
       }),
     );
   }
@@ -723,7 +725,10 @@ function run(command: Command, e: KeyboardEvent): void {
     case 'tierFlyover':
       return startTierFlyover(tierOf(command.index), CAMPAIGN[command.index].code);
     case 'nextLevel':
-      if (session) loadLevel(nextLevelCode(session, randomCode));
+      if (session) {
+        const next = nextLevel(session, (tier) => randomLevelAt(tier, Math.random));
+        loadLevel(next.code, false, next);
+      }
       return;
     case 'replay':
       if (session) loadLevel(session.code, session.tutorial, session.spec);

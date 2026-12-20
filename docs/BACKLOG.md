@@ -353,7 +353,7 @@ GPU time is measured with WebGL timer queries (`EXT_disjoint_timer_query_webgl2`
 Found in the play log of 2026-12-15 (v1.8.0, the campaign finished). Not started: for a
 future session.
 
-- [ ] **G1. After level 50, the next level drops to tier II.**
+- [x] **G1. After level 50, the next level drops to tier II.**
   Winning the last campaign level and pressing Enter loads "a new level":
   `nextLevelCode` (`src/game/session.ts`) falls back to `randomCode()` when there is no
   next campaign level, and any code outside the campaign plays at `FREE_TIER`, which is
@@ -365,6 +365,12 @@ future session.
   "[Enter] a new level" can say which tier. Note: `randomCode` in `main.ts` checks fairness
   with `specFor(0).options`, which is `FREE_TIER`'s options; the fairness check must use the
   tier the code will be played at (`randomFairCode(options, …)` already takes them).
+  *Done:* `randomLevelAt(tier, random)` (`src/core/fair.ts`) gives a spec for a random code
+  that is fair at that tier and not a campaign code, played at that tier. `nextLevel`
+  (`src/game/session.ts`, was `nextLevelCode`) returns a spec: after the last campaign
+  level, or a free level, a random one at its tier, so after level 50 its code reads
+  `<code>-s5`. The win screen says "[Enter] a new Peaks level". Tests in
+  `tests/session.test.ts` and `tests/endScreens.test.ts`.
 
 - [ ] **G2. The random-level key (N) follows the tier of the level being played.**
   Today N always loads a random code at `FREE_TIER` (Uplands). Decided 2026-12-15: it should

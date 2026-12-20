@@ -1,5 +1,6 @@
 import {
   CAMPAIGN,
+  FREE_TIER,
   LEVELS_PER_TIER,
   type LevelSpec,
   TUTORIAL,
@@ -99,11 +100,14 @@ export function sessionLabel(s: Session): string {
   return `level code ${levelCodeOf(s.spec)}`;
 }
 
-/** The level after this one: level 1 after the tutorial, the next campaign level, else a random one. */
-export function nextLevelCode(s: Session, randomCode: () => number): number {
-  if (s.tutorial) return CAMPAIGN[0].code;
+/**
+ * The level after this one: level 1 after the tutorial, the next campaign level, else a random
+ * one at the tier of this one (after level 50, a Peaks level), from `randomLevel(tier)`.
+ */
+export function nextLevel(s: Session, randomLevel: (tier: number) => LevelSpec): LevelSpec {
+  if (s.tutorial) return CAMPAIGN[0];
   const i = s.campaignIndex;
-  return i >= 0 && i + 1 < CAMPAIGN.length ? CAMPAIGN[i + 1].code : randomCode();
+  return i >= 0 && i + 1 < CAMPAIGN.length ? CAMPAIGN[i + 1] : randomLevel(s.spec.tier ?? FREE_TIER);
 }
 
 export interface Notice {
