@@ -14,15 +14,15 @@ const DEAD = new THREE.MeshLambertMaterial({ color: 0x3a3a44, flatShading: true 
 export class RelayView implements WorldView {
   readonly name = 'relays';
   readonly group = new THREE.Group();
-  private cores: { core: THREE.Mesh; drained: boolean }[] = [];
+  /** Each Relay's core, by the cell it stands on. */
+  private cores: { cell: number; core: THREE.Mesh; drained: boolean }[] = [];
+  /** The world the Relays were built for. */
+  private world: World | null = null;
 
+  /** Builds every Relay of a new world. */
   build(world: World): void {
-    this.refresh(world);
-  }
-
-  /** Rebuilds every Relay (there are few): a drained one changes its core. */
-  refresh(world: World): void {
     this.dispose();
+    this.world = world;
     for (const relay of world.relays) {
       const top = cellTop(world.terrain, relay.cell);
       const g = new THREE.Group();
@@ -36,8 +36,24 @@ export class RelayView implements WorldView {
       core.position.y = RELAY_HEIGHT + 0.25;
       g.add(shaft, cap, core);
       this.group.add(g);
-      this.cores.push({ core, drained: relay.drained });
+      this.cores.push({ cell: relay.cell, core, drained: relay.drained });
     }
+  }
+
+  /**
+   * After a change: Relays don't move or appear during a level, so only a drained one's core
+   * changes, to the dead material. (Another world, or Relays that moved: built again.)
+   */
+  refresh(world: World): void {
+    const same =
+      world === this.world && world.relays.length === this.cores.length && world.relays.every((r, i) => r.cell === this.cores[i].cell);
+    if (!same) return this.build(world);
+    world.relays.forEach((relay, i) => {
+      const c = this.cores[i];
+      if (c.drained === relay.drained) return;
+      c.drained = relay.drained;
+      c.core.material = relay.drained ? DEAD : LIVE;
+    });
   }
 
   update(_world: World, time: number): void {
@@ -55,5 +71,6 @@ export class RelayView implements WorldView {
     });
     this.group.clear();
     this.cores = [];
+    this.world = null;
   }
 }

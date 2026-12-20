@@ -282,9 +282,15 @@ GPU time is measured with WebGL timer queries (`EXT_disjoint_timer_query_webgl2`
   *Limits:* auto can't tell a slow GPU from a slow CPU, and lowers the resolution either
   way; and it aims at 60 fps, so a 50 Hz screen reads as slow and drops to 50%.
 
-- [ ] **P5. Relay meshes are rebuilt on every world change.**
+- [x] **P5. Relay meshes are rebuilt on every world change.**
   `RelayView.rebuild` (called from `refresh`) throws away and rebuilds every Relay mesh,
   the pattern P1 fixed for entities. Few Relays, so it costs little.
+  *Done:* `RelayView.build` builds the Relays of a new world; `refresh` keeps them and only
+  gives a drained Relay's core the dark material (Relays don't move or appear during a
+  level; another world, or Relays that moved, are built again). A test in
+  `tests/viewDisposal.test.ts` checks that a refresh keeps every object and frees nothing,
+  and fails on the old code. In the browser, draining a Relay darkens its core and the
+  GPU's geometry count stays the same.
 
 ## Architecture
 

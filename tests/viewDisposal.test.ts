@@ -115,6 +115,36 @@ describe('every world view keeps to the lifecycle', () => {
     expect(count(views)).toEqual(count(once));
   });
 
+  it('a refresh keeps the Relays, and darkens only a drained one’s core', () => {
+    const world = buildWorld(CAMPAIGN[45]);
+    const view = new RelayView();
+    view.build(world);
+    const meshes = () => {
+      const out: THREE.Mesh[] = [];
+      view.group.traverse((o) => o instanceof THREE.Mesh && out.push(o));
+      return out;
+    };
+    const before = meshes();
+    const materials = before.map((m) => m.material);
+    let freed = 0;
+    for (const m of before) m.geometry.addEventListener('dispose', () => freed++);
+    world.relays[0].drained = true;
+    view.refresh(world);
+    view.refresh(world);
+    const after = meshes();
+    // The same objects, nothing freed or built.
+    expect(after).toEqual(before);
+    expect(freed).toBe(0);
+    // One material changed: the drained Relay's core.
+    const changed = after.filter((m, i) => m.material !== materials[i]);
+    expect(changed).toHaveLength(1);
+    expect(view.group.children[0].children).toContain(changed[0]);
+    // Another world: built again, for its own land.
+    view.refresh(buildWorld(CAMPAIGN[45]));
+    expect(meshes().some((m) => before.includes(m))).toBe(false);
+    expect(freed).toBe(before.length);
+  });
+
   it('dispose empties every view', () => {
     const views = new WorldViews(make());
     const world = buildWorld(CAMPAIGN[45]);
