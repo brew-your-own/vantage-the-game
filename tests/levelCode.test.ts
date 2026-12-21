@@ -99,7 +99,7 @@ describe('dials', () => {
   it('match the counts they choose from', () => {
     expect(PALETTES.length).toBe(PALETTE_COUNT);
     expect(TIERS.length).toBe(TIER_COUNT);
-    expect(DIALS.map((d) => d.key).join('')).toBe('cehkprst');
+    expect(DIALS.map((d) => d.key).join('')).toBe('cehklprst');
   });
 
   it('every land-shaping dial changes the land', () => {

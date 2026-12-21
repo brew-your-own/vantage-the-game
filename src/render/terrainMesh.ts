@@ -96,7 +96,8 @@ export function buildTerrainGeometry(
 
     // Tile top: lighter with altitude.
     const custom = topColor?.(i);
-    const top = custom != null ? tmp.set(custom) : tmp.copy(tops[(((q - r) % 3) + 3) % 3]).lerp(white, (h / params.maxHeight) * 0.25);
+    const top =
+      custom != null ? tmp.set(custom) : tmp.copy(tops[(((q - r) % 3) + 3) % 3]).lerp(white, Math.min(1, h / params.maxHeight) * 0.25);
     const c: P = [centers[i].x, h * LEVEL_HEIGHT, centers[i].z, i];
     for (let k = 0; k < 6; k++) triUp(c, inner(i, k), inner(i, k + 1), top);
 

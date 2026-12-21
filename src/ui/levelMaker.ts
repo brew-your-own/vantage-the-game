@@ -43,7 +43,7 @@ const MAP_PX = 260;
 const ESTIMATE_DELAY_MS = 250;
 
 /** Dials shown as sliders (the tier has its tabs, the palette a list). */
-const SLIDERS: readonly DialKey[] = ['h', 'r', 't', 'c', 'e', 'k'];
+const SLIDERS: readonly DialKey[] = ['h', 'r', 't', 'c', 'e', 'k', 'l'];
 /** Dials that come from the seed unless set: they get a "rolled" switch. */
 const ROLLED: readonly DialKey[] = ['h', 'r', 'p'];
 
@@ -69,7 +69,8 @@ const HOW_IT_GROWS = trusted(
     '<li><b>Relays</b> go on the upper half of the land, at least 4 tiles from the Keeper and from your start, ' +
     'each as far from the others as it can be. Past tier I, some carry a lamp of their own: one in tier II, one more ' +
     'each tier up to four in tier V. They go to the Relays whose beams would take away the least cover, ' +
-    'never to one that would see your start.</li>' +
+    'never to one that would see your start. The <b>l</b> dial raises each Relay on a pinnacle, that many levels ' +
+    'above its highest neighbour with cliff sides: to drain one you must build higher still, in the open.</li>' +
     '<li><b>Moss</b> is scattered at random over the land; the tier sets how thickly.</li>' +
     '<li><b>Look and sound.</b> The seed picks the island’s palette and its weather (unless the <b>p</b> dial names one), ' +
     'and composes its music.</li>' +

@@ -567,6 +567,22 @@ already loses at Peaks (7 of 8 levels lost in this run). Past Peaks, tuning rest
     | 6 levels | 6/12 | 6.7 | 6.0 (stranded on the rest) |
 
     A smooth knob with a clear limit.
+    *Done, as the l dial (0–6; e.g. `372120-l5s5`):* `raisePinnacles` (`src/core/level.ts`)
+    raises each Relay's tile to at least that many levels above its highest neighbour, on a
+    copy of the land; `createWorld` places the Keeper, the start and the Relays on the bare
+    land first, so a code keeps its layout, and stamps the pinnacles before choosing the
+    Relay lamps (a lamp on a pinnacle sees further). The `pinnacle` world option carries it,
+    for a tier to set. In the level maker as a slider. On 15 levels fair at Peaks:
+
+    | l | Fair | Hidden tiles | Bot wins | Climbs |
+    |---|---|---|---|---|
+    | 0 | 15/15 | 34 | 15/15 | 5.1 |
+    | 4 | 14/15 | 44 | 15/15 | 5.8 |
+    | 5 | 15/15 | 47 | 14/15 | 6.9 |
+    | 6 | 15/15 | 50 | 6/15 | 6.7 |
+
+    Pinnacles cast shadows too, so the land gains cover as they rise. Tests in
+    `tests/pinnacles.test.ts`.
   - **A ravine** between the start and the Relays. From its floor the far side's surface
     can't be seen, so nothing can be built or moved into there: crossing means going high,
     into the beams.

@@ -122,6 +122,25 @@ export function pickStartCell(terrain: Terrain, seed: number, keeperCell = -1): 
 }
 
 /**
+ * The land with each of `cells` raised to stand at least `lift` levels above its highest
+ * neighbour: a pinnacle with cliff sides. Neighbours are measured on the land as given, so
+ * two pinnacles side by side don't stack. The land passed in is unchanged.
+ */
+export function raisePinnacles(terrain: Terrain, cells: readonly number[], lift: number): Terrain {
+  const { grid } = terrain;
+  const heights = terrain.heights.slice();
+  for (const cell of cells) {
+    let top = terrain.heights[cell] - lift;
+    for (let d = 0; d < 6; d++) {
+      const j = grid.neighbor(cell, d);
+      if (j >= 0) top = Math.max(top, terrain.heights[j]);
+    }
+    heights[cell] = Math.min(255, top + lift);
+  }
+  return { ...terrain, heights };
+}
+
+/**
  * Places Relays on the upper half of the map, away from the Keeper and the start, spread
  * out by farthest-point selection (so they pull the player across the land).
  */

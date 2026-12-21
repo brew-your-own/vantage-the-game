@@ -11,7 +11,7 @@ import {
   SHARD_HEIGHT,
   SPIRE_STEP,
 } from './constants';
-import { hiddenFromLamp, pickKeeperCell, pickLampRelays, pickRelayCells, pickStartCell } from './level';
+import { hiddenFromLamp, pickKeeperCell, pickLampRelays, pickRelayCells, pickStartCell, raisePinnacles } from './level';
 import { Rng } from './rng';
 import { cellTop } from './surface';
 import type { Terrain } from './terrain';
@@ -234,6 +234,11 @@ export interface WorldOptions {
   relayLamps?: number;
   /** Relay lamps hold the Wisp they find, like the Keeper's, instead of sweeping past. Default false. */
   relayLampsHold?: boolean;
+  /**
+   * Relays stand on pinnacles: each Relay's tile rises at least this many levels above its
+   * highest neighbour, with cliff sides (the l dial). Default 0: Relays stand on the land.
+   */
+  pinnacle?: number;
   /** Seconds the Keeper's beam searches where it lost the Wisp (SEARCH). Default 0: it sweeps on. */
   searchTime?: number;
   /**
@@ -300,10 +305,17 @@ const START_ENERGY = 10;
 /** Fraction of tiles that start with moss on them, by default. */
 export const MOSS_DENSITY = 0.1;
 
-export function createWorld(terrain: Terrain, seed: number, options: WorldOptions = DEFAULT_OPTIONS): World {
-  const stacks: Entity[][] = terrain.grid.cells.map(() => []);
-  const keeperCell = options.keeperCell ?? pickKeeperCell(terrain, seed, options.keeperHeight);
-  const startCell = pickStartCell(terrain, seed, keeperCell);
+/**
+ * A level's world on `land`. The Keeper, the start and the Relays are placed on the land as
+ * generated; Relay pinnacles (WorldOptions.pinnacle) then rise under the Relays, on a copy, so
+ * a code keeps its layout whatever its pinnacles.
+ */
+export function createWorld(land: Terrain, seed: number, options: WorldOptions = DEFAULT_OPTIONS): World {
+  const stacks: Entity[][] = land.grid.cells.map(() => []);
+  const keeperCell = options.keeperCell ?? pickKeeperCell(land, seed, options.keeperHeight);
+  const startCell = pickStartCell(land, seed, keeperCell);
+  const relayCells = pickRelayCells(land, seed, keeperCell, startCell, options.relays);
+  const terrain = options.pinnacle ? raisePinnacles(land, relayCells, options.pinnacle) : land;
   const rng = new Rng((seed ^ 0x3c6ef372) >>> 0);
   let yaw = rng.range(0, Math.PI * 2);
   if (!hiddenFromLamp(terrain, keeperCell, startCell)) {
@@ -319,10 +331,7 @@ export function createWorld(terrain: Terrain, seed: number, options: WorldOption
     keeper: { cell: keeperCell },
     lamps: [keeperLampAt(keeperCell, yaw)],
     moths: [],
-    relays: pickRelayCells(terrain, seed, keeperCell, startCell, options.relays).map((cell) => ({
-      cell,
-      drained: false,
-    })),
+    relays: relayCells.map((cell) => ({ cell, drained: false })),
     status: 'playing',
     time: 0,
     rngState: (seed ^ 0x9e3779b9) >>> 0,

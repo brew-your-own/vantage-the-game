@@ -53,7 +53,8 @@ export function drawLevelMap(canvas: HTMLCanvasElement, world: World, palette: L
   const maxH = params.maxHeight;
   for (let i = 0; i < grid.count; i++) {
     const { x, y } = at(i);
-    const t = heights[i] / maxH;
+    // Relay pinnacles may rise past the generator's highest level.
+    const t = Math.min(1, heights[i] / maxH);
     // Low land dark (skirt), high land bright (the palette's top colour, then towards white).
     const base = t < 0.6 ? mix(palette.skirt, palette.tops[1], t / 0.6) : mix(palette.tops[1], 0xf4f0e0, ((t - 0.6) / 0.4) * 0.55);
     hex(x, y);

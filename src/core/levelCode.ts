@@ -13,7 +13,7 @@ import type { WorldOptions } from './world';
  * the value it would have anyway. Stars and links use it.
  */
 
-export type DialKey = 'c' | 'e' | 'h' | 'k' | 'p' | 'r' | 's' | 't';
+export type DialKey = 'c' | 'e' | 'h' | 'k' | 'l' | 'p' | 'r' | 's' | 't';
 
 export interface Dial {
   key: DialKey;
@@ -45,6 +45,7 @@ const DIAL_INFO: { readonly [K in DialKey]: Dial & { key: K } } = {
     low: 'the lowest hilltop',
     high: 'the highest summit',
   },
+  l: { key: 'l', name: 'Relay pinnacles', min: 0, max: 6, usual: 0, low: 'Relays on the land', high: 'Relays on sheer pinnacles' },
   p: { key: 'p', name: 'palette', min: 1, max: PALETTE_COUNT, usual: null, low: '', high: '' },
   r: { key: 'r', name: 'relief', min: 0, max: 9, usual: null, low: 'gentle land', high: 'deep valleys, sharp peaks' },
   s: { key: 's', name: 'tier', min: 1, max: TIER_COUNT, usual: null, low: 'I', high: 'V' },
@@ -134,7 +135,11 @@ export function terrainFor(seed: number, dials: Dials = {}): GeneratedTerrain {
   });
 }
 
-/** World options with the dials that act on placement (k). */
+/** World options with the dials that act on placement (k) and on the Relays' tiles (l). */
 export function worldOptionsFor(options: WorldOptions, dials: Dials = {}): WorldOptions {
-  return dials.k === undefined ? options : { ...options, keeperHeight: dials.k };
+  return {
+    ...options,
+    ...(dials.k === undefined ? {} : { keeperHeight: dials.k }),
+    ...(dials.l === undefined ? {} : { pinnacle: dials.l }),
+  };
 }
