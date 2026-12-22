@@ -1,6 +1,5 @@
 import { hiddenTiles, isFairWorld } from '../core/fair';
 import { keeperSightTiles, playerInLampSight } from '../core/keeper';
-import { parseLevelCode } from '../core/levelCode';
 import {
   CAMPAIGN,
   LEVELS_PER_TIER,
@@ -10,7 +9,7 @@ import {
   campaignIndex,
   levelCodeOf,
   specAt,
-  specFromCode,
+  specFromText,
   tierOf,
 } from '../core/levels';
 import type { World } from '../core/world';
@@ -70,12 +69,7 @@ export interface PlayedLevel {
  * keeps its numbers, with no level to show or play.
  */
 export function playedFreeLevels(levels: readonly LevelStats[]): PlayedLevel[] {
-  return levels
-    .filter((l) => l.campaign === null)
-    .map((stats) => {
-      const parsed = parseLevelCode(stats.code);
-      return { stats, spec: parsed.ok ? specFromCode(parsed.code) : null };
-    });
+  return levels.filter((l) => l.campaign === null).map((stats) => ({ stats, spec: specFromText(stats.code) }));
 }
 
 /**

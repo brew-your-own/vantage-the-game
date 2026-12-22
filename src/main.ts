@@ -647,6 +647,7 @@ const statsScreen = new StatsScreen(
   el('stats'),
   (code) => loadLevel(code),
   () => menu.refresh(),
+  (s) => levelMaker.show(s),
 );
 const levelMaker = new LevelMaker(el('maker'), (s) => loadLevel(s.code, false, s));
 

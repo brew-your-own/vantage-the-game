@@ -1,5 +1,5 @@
 import { CAMPAIGN_CODES } from './campaignData';
-import { type Dials, type LevelCode, canonicalDials, formatLevelCode, terrainFor, worldOptionsFor } from './levelCode';
+import { type Dials, type LevelCode, canonicalDials, formatLevelCode, terrainFor, worldOptionsFor, parseLevelCode } from './levelCode';
 import { type World, type WorldOptions, createWorld, totalEnergy } from './world';
 
 /** What makes a level: its code (terrain seed), its world options, and the par time. */
@@ -113,6 +113,12 @@ export function specFromCode(code: LevelCode): LevelSpec {
   if (i >= 0 && tierDial === undefined && !shaped) return CAMPAIGN[i];
   const base = spec(code.seed, tierDial === undefined ? ownTier(code.seed) : tierDial - 1);
   return shaped ? { ...base, dials } : base;
+}
+
+/** The level a code's text stands for, or null if it can't be read (a code from a loaded log can be anything). */
+export function specFromText(text: string): LevelSpec | null {
+  const parsed = parseLevelCode(text);
+  return parsed.ok ? specFromCode(parsed.code) : null;
 }
 
 /** A spec's canonical level code: its seed, then any dials that change something. */

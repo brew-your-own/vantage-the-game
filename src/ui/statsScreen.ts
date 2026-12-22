@@ -1,4 +1,4 @@
-import { CAMPAIGN } from '../core/levels';
+import { CAMPAIGN, type LevelSpec, specFromText } from '../core/levels';
 import { type LevelStats, type Run, allRuns, exportData, importLog, starsInFile, summarize } from '../storage/playLog';
 import { allBest, mergeBest, totalStars } from '../storage/progress';
 import { VERSION } from '../version';
@@ -18,8 +18,15 @@ const stars = (n: number) => {
 };
 const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
 const or = <T>(x: number | null, f: (x: number) => T) => (x === null ? '—' : f(x));
-/** A campaign level by its number, any other by its code (text: a loaded log's code shows as it is). */
-const levelName = (campaign: number | null, code: string) => (campaign ? `${campaign}` : `code ${code}`);
+/**
+ * A campaign level by its number, any other by its code, which opens it in the level maker
+ * (a loaded log's code that doesn't read as a level shows as it is).
+ */
+export function levelName(campaign: number | null, code: string): Html {
+  if (campaign) return html`${campaign}`;
+  if (!specFromText(code)) return html`code ${code}`;
+  return html`code <button class="link" data-maker="${code}" title="open it in the level maker">${code}</button>`;
+}
 
 /**
  * High scores and stats: every level played, with its attempts, wins, losses, best stars,
@@ -34,7 +41,9 @@ export class StatsScreen {
     /** Plays a level by its campaign code (only offered for campaign levels). */
     private readonly playCampaign: (code: number) => void,
     /** Stars changed (a loaded log raised some): the menu behind shows them. */
-    private readonly onStars: () => void = () => {},
+    private readonly onStars: () => void,
+    /** Opens a level in the level maker, over this screen. */
+    private readonly openMaker: (spec: LevelSpec) => void,
   ) {}
 
   get open(): boolean {
@@ -84,6 +93,12 @@ export class StatsScreen {
       b.addEventListener('click', () => {
         this.hide();
         this.playCampaign(Number(b.dataset.play));
+      }),
+    );
+    this.el.querySelectorAll<HTMLButtonElement>('button[data-maker]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const spec = specFromText(b.dataset.maker ?? '');
+        if (spec) this.openMaker(spec);
       }),
     );
   }
