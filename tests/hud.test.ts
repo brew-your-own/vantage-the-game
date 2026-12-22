@@ -138,9 +138,9 @@ describe('the target line', () => {
     const w = flatWorld();
     const relay = { cell: at(w, 1, 0), drained: false };
     w.relays.push(relay);
-    expect(describeTarget(w, w.keeper.cell)).toBe('the Keeper · drain its Relays first');
+    expect(describeTarget(w, w.keeper.cell, K)).toBe('the Keeper · drain its Relays first');
     relay.drained = true;
-    expect(describeTarget(w, w.keeper.cell)).toBe('the summit · R to take it');
+    expect(describeTarget(w, w.keeper.cell, K)).toBe('the summit · TRANSFER to take it');
   });
 
   it('a Relay: in reach, out of reach, drained', () => {
@@ -149,41 +149,41 @@ describe('the target line', () => {
     const near = { cell: at(w, 1, 0), drained: false };
     const far = { cell: at(w, 4, 0), drained: false };
     w.relays.push(near, far);
-    expect(describeTarget(w, near.cell)).toMatch(/^a Relay \(worth \d+\) · H from higher up$/);
-    expect(describeTarget(w, far.cell)).toMatch(/^a Relay \(worth \d+\) · get within 2 tiles to drain it$/);
+    expect(describeTarget(w, near.cell, K)).toMatch(/^a Relay \(worth \d+\) · HARVEST from higher up$/);
+    expect(describeTarget(w, far.cell, K)).toMatch(/^a Relay \(worth \d+\) · get within 2 tiles to drain it$/);
     near.drained = true;
-    expect(describeTarget(w, near.cell)).toBe('a drained Relay');
+    expect(describeTarget(w, near.cell, K)).toBe('a drained Relay');
   });
 
   it('Moths: the most a swat is worth, and how many', () => {
     const w = flatWorld();
     const cell = at(w, 2, 0);
     spawnMoth(w, cell, 3);
-    expect(describeTarget(w, cell)).toBe('moth (worth 3) · H to swat');
+    expect(describeTarget(w, cell, K)).toBe('moth (worth 3) · HARVEST to swat');
     spawnMoth(w, cell, 5);
-    expect(describeTarget(w, cell)).toBe('moth ×2 (worth 5) · H to swat');
+    expect(describeTarget(w, cell, K)).toBe('moth ×2 (worth 5) · HARVEST to swat');
     // A Moth on a Relay is what the line names.
     w.relays.push({ cell, drained: false });
-    expect(describeTarget(w, cell)).toMatch(/^moth ×2/);
+    expect(describeTarget(w, cell, K)).toMatch(/^moth ×2/);
   });
 
   it('a tile: empty, its top, shards under it, a seed and a spire', () => {
     const w = flatWorld();
     const cell = at(w, 2, 0);
-    expect(describeTarget(w, cell)).toBe('empty tile');
+    expect(describeTarget(w, cell, K)).toBe('empty tile');
     spawn(w, cell, 'shard');
     spawn(w, cell, 'shard');
-    expect(describeTarget(w, cell)).toMatch(/^2 shards \(top worth \d+\)$/);
+    expect(describeTarget(w, cell, K)).toMatch(/^2 shards \(top worth \d+\)$/);
     spawn(w, cell, 'moss');
-    expect(describeTarget(w, cell)).toMatch(/^2 shards \+ moss \(top worth \d+\)$/);
+    expect(describeTarget(w, cell, K)).toMatch(/^2 shards \+ moss \(top worth \d+\)$/);
     const other = at(w, -2, 0);
     const seed = spawn(w, other, 'seed');
-    expect(describeTarget(w, other)).toMatch(/^seed · F to feed/);
+    expect(describeTarget(w, other, K)).toMatch(/^seed · FEED to feed/);
     seed.grow = 1;
-    expect(describeTarget(w, other)).toMatch(/^spire L0 \(growing\)/);
+    expect(describeTarget(w, other, K)).toMatch(/^spire L0 \(growing\)/);
     seed.grow = 0;
     seed.level = 2;
-    expect(describeTarget(w, other)).toMatch(/^spire L2 \(top worth/);
+    expect(describeTarget(w, other, K)).toMatch(/^spire L2 \(top worth/);
   });
 });
 
@@ -214,6 +214,14 @@ describe('the bottom lines', () => {
     const cell = at(w, 2, -1);
     expect(hudLines(state({ world: w, target: { cell, canAct: true } }))[0]).toBe('(2,-1) level 1 · empty tile');
     expect(hudLines(state({ world: w, target: { cell, canAct: false } }))[0]).toBe('(2,-1) level 1 · empty tile · out of sight');
+  });
+
+  it("the target's key is the player's own", () => {
+    const w = flatWorld();
+    const cell = at(w, 2, 0);
+    spawnMoth(w, cell, 3);
+    const key = (action: GameAction) => (action === 'harvest' ? 'X' : K(action));
+    expect(hudLines(state({ world: w, target: { cell, canAct: true }, key }))[0]).toContain('X to swat');
   });
 
   it("the action keys, with the player's own; or how to start looking around", () => {

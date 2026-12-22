@@ -511,14 +511,19 @@ resolution.
 
 ## Smaller points
 
-- [ ] **S8.** The target line hardcodes keys: `describeTarget` (`src/ui/hud.ts`) says
+- [x] **S8.** The target line hardcodes keys: `describeTarget` (`src/ui/hud.ts`) says
   "R to take it", "H from higher up", "H to swat" and "F to feed", whatever the player bound.
   The bottom lines and the tutorial use `K(action)`; pass `K` here too. Add a case to
   `tests/hud.test.ts` with a rebound key.
-- [ ] **S9.** The HUD writes the Relays line through `setHtml` every frame (and the bottom
+  *Done:* `describeTarget` takes `K`, from `hudLines`.
+- [x] **S9.** The HUD writes the Relays line through `setHtml` every frame (and the bottom
   lines with `textContent`), even when nothing changed. Cheap so far (the CPU frame is
   ~1.5 ms), but it is DOM work and style recalculation 60–120 times a second. Measure with
   `perf` first; if it shows, write only when the text changes.
+  *Measured, no change needed* (2026-12-22): it doesn't show. `perf` uses stand-in elements, so
+  this ran the real `Hud` on the game's page in headless Chrome (level 46, 3,600 frames, median
+  of 5 runs, style and layout forced every frame): 11 µs a frame as it is, 2 µs writing only on
+  change. The 9 µs saved are 0.05% of a 60 fps frame. Painting isn't in these numbers.
 
 # Harder levels and moths that matter
 

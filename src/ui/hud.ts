@@ -48,21 +48,21 @@ export function beamHum(world: World, beams: BeamReport, quiet: boolean): number
   return eta !== null && eta < 8 ? 0.35 * (1 - eta / 8) : 0;
 }
 
-/** What a tile holds, for the target line. */
-export function describeTarget(world: World, cell: number): string {
+/** What a tile holds, for the target line. `K` gives the key bound to an action, as shown. */
+export function describeTarget(world: World, cell: number, K: (a: GameAction) => string): string {
   if (cell === world.keeper.cell) {
-    return keeperDark(world) ? 'the summit · R to take it' : 'the Keeper · drain its Relays first';
+    return keeperDark(world) ? `the summit · ${K('transfer')} to take it` : 'the Keeper · drain its Relays first';
   }
   const relay = relayAt(world, cell);
   if (relay && mothsOn(world, cell).length === 0) {
     if (relay.drained) return 'a drained Relay';
-    const how = inRelayReach(world, cell) ? 'H from higher up' : `get within ${world.rules.relayReach} tiles to drain it`;
+    const how = inRelayReach(world, cell) ? `${K('harvest')} from higher up` : `get within ${world.rules.relayReach} tiles to drain it`;
     return `a Relay (worth ${RELAY_ENERGY}) · ${how}`;
   }
   const moths = mothsOn(world, cell);
   if (moths.length > 0) {
     const e = moths.reduce((a, m) => Math.max(a, m.energy), 0);
-    return `moth${moths.length > 1 ? ` ×${moths.length}` : ''} (worth ${e}) · H to swat`;
+    return `moth${moths.length > 1 ? ` ×${moths.length}` : ''} (worth ${e}) · ${K('harvest')} to swat`;
   }
   const stack = world.stacks[cell];
   const top = topOf(world, cell);
@@ -72,7 +72,7 @@ export function describeTarget(world: World, cell: number): string {
   if (shards) parts.push(`${shards} shard${shards > 1 ? 's' : ''}`);
   if (top.kind === 'seed') {
     const level = top.level;
-    parts.push(level === 0 && !top.grow ? 'seed · F to feed' : `spire L${level}${top.grow ? ' (growing)' : ''}`);
+    parts.push(level === 0 && !top.grow ? `seed · ${K('feed')} to feed` : `spire L${level}${top.grow ? ' (growing)' : ''}`);
   } else if (top.kind !== 'shard') {
     parts.push(top.kind);
   }
@@ -142,7 +142,7 @@ export function hudLines(s: HudState): string[] {
   if (target) {
     const { q, r } = world.terrain.grid.cells[target.cell];
     lines.push(
-      `(${q},${r}) level ${world.terrain.heights[target.cell]} · ${describeTarget(world, target.cell)}` +
+      `(${q},${r}) level ${world.terrain.heights[target.cell]} · ${describeTarget(world, target.cell, K)}` +
         (target.canAct ? '' : ' · out of sight'),
     );
   } else {
