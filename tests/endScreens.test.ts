@@ -28,7 +28,10 @@ describe('the win screen', () => {
     expect(win({ campaign: CAMPAIGN.length - 1, tier: last })).toContain(`[Enter] a new ${TIERS[last].name} level`);
   });
 
-  it('a free level has no next level', () => {
-    expect(win({ campaign: -1, tier: FREE_TIER })).not.toContain('[Enter]');
+  it('after a free level, offers a new level at its tier, and the level maker', () => {
+    const text = win({ campaign: -1, tier: FREE_TIER });
+    expect(text).toContain(`[Enter] a new ${TIERS[FREE_TIER].name} level`);
+    expect(text).toContain('[L] level maker');
+    expect(win({ campaign: 4 })).not.toContain('[L]');
   });
 });

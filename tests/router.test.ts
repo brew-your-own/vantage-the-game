@@ -119,8 +119,8 @@ describe('a finished level', () => {
     expect(type('Enter', { status: 'won', campaignIndex: 49 })).toBe('nextLevel');
   });
 
-  it('won a free level: no next level, L opens the level maker', () => {
-    expect(type('Enter', { status: 'won', campaignIndex: -1 })).toBe('none');
+  it('won a free level: Enter goes on (to a random one), L opens the level maker', () => {
+    expect(type('Enter', { status: 'won', campaignIndex: -1 })).toBe('nextLevel');
     expect(type('l', { status: 'won', campaignIndex: -1 })).toBe('levelMaker');
     expect(type('r', { status: 'won', campaignIndex: -1 })).toBe('replay');
   });

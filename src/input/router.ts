@@ -52,7 +52,7 @@ export type Command =
   | { type: 'toggleMusic' }
   /** Won: fly over the next tier, then play campaign level `index`. */
   | { type: 'tierFlyover'; index: number }
-  /** Won: the next campaign level (level 1 after the tutorial, a random one after the last). */
+  /** Won: the next campaign level (level 1 after the tutorial, a random one after the last or a free level). */
   | { type: 'nextLevel' }
   | { type: 'replay' }
   | { type: 'levelMaker' }
@@ -129,14 +129,14 @@ function levelKey(s: KeyState, key: string): Command {
   return NONE;
 }
 
-/** On the win screen: the next level (or the next tier's flyover first), replay, or the level maker. */
+/** On the win screen: the next level (or the next tier's flyover first), replay, or (free levels) the level maker. */
 function wonKey(s: KeyState, key: string): Command {
   const i = s.campaignIndex;
   const free = !s.tutorial && i < 0;
   // The last level of a tier: fly over the next tier's first level first.
   const stepUp = i >= 0 && (i + 1) % s.levelsPerTier === 0 && i + 1 < s.campaignLength;
   if (key === 'enter' && stepUp) return { type: 'tierFlyover', index: i + 1 };
-  if (key === 'enter' && !free) return { type: 'nextLevel' };
+  if (key === 'enter') return { type: 'nextLevel' };
   if (key === 'r') return { type: 'replay' };
   if (key === 'l' && free) return { type: 'levelMaker' };
   return NONE;

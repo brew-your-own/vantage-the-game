@@ -500,15 +500,14 @@ resolution.
 
 ## From play
 
-- [ ] **G3. After level 50, the endless Peaks levels stop after one.**
+- [x] **G3. After level 50, the endless Peaks levels stop after one.**
   Winning level 50 offers "[Enter] a new Peaks level" (G1). But that level is a free level
   (`campaignIndex` −1), and on a free level's win screen Enter does nothing: `wonKey` only
   offers R and L (`free` in `src/input/router.ts`), and `wonHtml` says "[R] replay · [L] level
   maker". So `nextLevel`'s branch for a free level ("a random one at its tier",
   `src/game/session.ts`) can't be reached from the game, though its test passes.
-  *To decide:* either a random level's win screen offers Enter for another one at its tier
-  (random levels, or every free level?), or drop the unreachable branch from `nextLevel`.
-  Telling a random level from a typed or made one needs a flag on the session.
+  *Done:* every free level's win screen (random, typed or made) offers "[Enter] a new <tier>
+  level", at the tier of the level won, like N. L still opens the level maker.
 
 ## Smaller points
 
