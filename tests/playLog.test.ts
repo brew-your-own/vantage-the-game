@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN } from '../src/core/levels';
-import { type Run, isRun, mergeLog, noActions, starsInFile, summarize, worthLogging } from '../src/storage/playLog';
+import { type Run, isRun, mergeLog, noActions, starsInFile, summarize, trimRoutes, worthLogging } from '../src/storage/playLog';
 
 const first = String(CAMPAIGN[0].code);
 const second = String(CAMPAIGN[1].code);
@@ -101,6 +101,22 @@ describe('play log', () => {
     expect(isRun(run({ code: '123-h2k1', campaign: null, outcome: 'quit', cause: undefined }))).toBe(true);
     const file = { format: 'vantage-play-log', runs: bad.map(run) };
     expect(mergeLog([], file).result).toEqual({ ok: true, added: 0, skipped: bad.length, total: 0 });
+  });
+
+  it('refuses an attempt whose route isn’t one', () => {
+    expect(isRun(run({ route: { moves: '10h3 12c', steps: 40 } }))).toBe(true);
+    expect(isRun(run({ route: { moves: '<b>', steps: 40 } }))).toBe(false);
+  });
+
+  it('keeps the routes of the latest attempts and of each level’s best win', () => {
+    const route = { moves: '1h2', steps: 5 };
+    const won = (code: string, stars: number, time: number) => run({ code, outcome: 'won', cause: undefined, stars, time, route });
+    const log = [won('7', 2, 90), won('7', 2, 80), won('7', 1, 50), run({ route }), won('8', 1, 70), run({ route }), run({ route })];
+    const trimmed = trimRoutes(log, 2);
+    expect(trimmed.map((r) => !!r.route)).toEqual([false, true, false, false, true, true, true]);
+    // Only the route goes.
+    expect({ ...trimmed[0], route }).toEqual(log[0]);
+    expect(trimRoutes(log)).toEqual(log);
   });
 
   it('ignores stars for codes that are not level codes', () => {

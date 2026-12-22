@@ -17,7 +17,8 @@
     "playtest": "tsx scripts/playtest.ts",
     "pick-tutorial": "tsx scripts/pickTutorial.ts",
     "voice-lines": "tsx scripts/voiceLines.ts",
-    "perf": "tsx scripts/perf.ts"
+    "perf": "tsx scripts/perf.ts",
+    "replay": "tsx scripts/replay.ts"
   },
   "dependencies": {
     "three": "^0.187.0"

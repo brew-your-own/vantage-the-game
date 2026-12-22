@@ -1,5 +1,6 @@
 import { CAMPAIGN, LEVELS_PER_TIER, PAR, TIERS } from '../core/levels';
 import { BEAM, ECOLOGY, SEARCH } from '../core/constants';
+import { type Route, isRoute } from '../core/route';
 import { ENERGY } from '../core/world';
 
 /**
@@ -10,6 +11,8 @@ import { ENERGY } from '../core/world';
 const KEY = 'vantage.plays.v1';
 /** Oldest attempts are dropped past this many (a few hundred KB at most). */
 const MAX_RUNS = 2000;
+/** Routes are kept for this many of the latest attempts, and for each level's best win. */
+const MAX_ROUTES = 100;
 /** An attempt left this soon, with nothing done, isn't logged (a misclick, a peek at the level). */
 const MIN_QUIT_SECONDS = 5;
 
@@ -75,6 +78,8 @@ export interface Run {
   actions: ActionCounts;
   /** Refused actions by what was tried and why, e.g. "husk: out of sight" (from v1.7.0). */
   refusals?: Record<string, number>;
+  /** Every action and when, to play the attempt again (npm run replay); older attempts lose theirs (trimRoutes). */
+  route?: Route;
 }
 
 export const noActions = (): ActionCounts => ({
@@ -132,12 +137,33 @@ export function logRun(run: Run): void {
   save([...(load() ?? runs), kept]);
 }
 
+const withoutRoute = ({ route: _, ...run }: Run): Run => run;
+
+/**
+ * Drops the routes not worth their space (about 2 KB for a long attempt): all but the last
+ * `keep` attempts', and each level's best win (most stars, then the fastest).
+ */
+export function trimRoutes(log: readonly Run[], keep = MAX_ROUTES): Run[] {
+  const best = new Map<string, Run>();
+  for (const r of log) {
+    if (r.outcome !== 'won' || !r.route) continue;
+    const b = best.get(r.code);
+    if (!b || r.stars > b.stars || (r.stars === b.stars && r.time < b.time)) best.set(r.code, r);
+  }
+  return log.map((r, i) => (!r.route || i >= log.length - keep || best.get(r.code) === r ? r : withoutRoute(r)));
+}
+
 function save(next: Run[]): void {
-  runs = next.slice(-MAX_RUNS);
+  runs = trimRoutes(next.slice(-MAX_RUNS));
   try {
     window.localStorage.setItem(KEY, JSON.stringify(runs));
   } catch {
-    // Storage full or blocked: the attempts last for this visit only.
+    // Storage full: the attempts matter more than their routes.
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(runs.map(withoutRoute)));
+    } catch {
+      // Still full, or blocked: the attempts last for this visit only.
+    }
   }
 }
 
@@ -172,7 +198,8 @@ export function isRun(x: unknown): x is Run {
     r.stars <= 3 &&
     [r.time, r.par, r.energyEnd, r.burned, r.leeched, r.relays, r.relaysDrained].every(isCount) &&
     !!r.actions &&
-    typeof r.actions === 'object'
+    typeof r.actions === 'object' &&
+    (r.route === undefined || isRoute(r.route))
   );
 }
 
@@ -330,6 +357,10 @@ export function exportData(build: string, best: Readonly<Record<string, number>>
       beams:
         'from v1.7.0: burnedBy and litBy split the beam drain and lit seconds between the Keeper and Relay beams; ' +
         'searches counts the hunting Keeper starting a search, refound the searches that caught the Wisp again',
+      route:
+        'every action done and the simulation step it came after (20 steps a second), e.g. 1410h212: h harvest or drain, ' +
+        's shard, k husk, e seed, f feed, t transfer, c scatter, then the tile; kept for the latest attempts and each ' +
+        "level's best win. npm run replay plays them again",
       outcome: 'won | lost (cause: beam or moth) | quit (left the level, restarted, or closed the page)',
       tier: `1-based; levels per campaign tier: ${LEVELS_PER_TIER}`,
       winRate: 'won / (won + lost); quits left out',

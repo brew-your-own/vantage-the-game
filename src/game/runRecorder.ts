@@ -1,6 +1,7 @@
 import type { ActionResult, Intent } from '../core/actions';
 import { type LevelSpec, levelCodeOf, starsFor, tierOfSpec } from '../core/levels';
-import type { LossCause } from '../core/sim';
+import { type Move, formatMove } from '../core/route';
+import { type LossCause, SIM_DT } from '../core/sim';
 import type { World } from '../core/world';
 import { type Outcome, type Run, logRun, noActions } from '../storage/playLog';
 import type { Handlers } from './events';
@@ -8,15 +9,19 @@ import type { Handlers } from './events';
 /** What was tried, for the refusal counts: harvest, shard, husk, seed, feed, transfer or scatter. */
 const intentName = (intent: Intent) => (intent.type === 'place' ? intent.kind : intent.type);
 
+/** Simulation steps played so far. */
+const stepsOf = (world: World) => Math.round(world.time / SIM_DT);
+
 /**
  * Records the attempt being played for the play log (playLog.ts): it starts with a level,
- * counts actions, beams and Moths as they happen, and is logged when the attempt ends
+ * counts actions, beams and Moths as they happen, keeps its route, and is logged when the attempt ends
  * (won, lost or left). The tutorial and the title screen aren't recorded.
  */
 export class RunRecorder {
   private run: Run | null = null;
   private world: World | null = null;
   private spec: LevelSpec | null = null;
+  private moves: Move[] = [];
 
   /** `log` stores a finished attempt (the browser's play log by default). */
   constructor(
@@ -34,6 +39,7 @@ export class RunRecorder {
     const energy = world.player.energy;
     this.world = world;
     this.spec = spec;
+    this.moves = [];
     this.run = {
       code: levelCodeOf(spec),
       campaign: campaign >= 0 ? campaign + 1 : null,
@@ -74,6 +80,7 @@ export class RunRecorder {
     run.energyEnd = world.player.energy;
     run.energyPeak = Math.max(run.energyPeak, world.player.energy);
     run.stars = starsFor(world, spec);
+    run.route = { moves: this.moves.map(formatMove).join(' '), steps: stepsOf(world) };
     this.run = null;
     this.log(run);
   }
@@ -83,6 +90,7 @@ export class RunRecorder {
     const { run, world } = this;
     if (!run || !world) return;
     run.energyPeak = Math.max(run.energyPeak, world.player.energy);
+    if (result.ok) this.moves.push({ step: stepsOf(world), intent });
     if (!result.ok) {
       run.actions.failed++;
       const key = `${intentName(intent)}: ${result.reason}`;

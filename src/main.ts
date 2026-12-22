@@ -25,7 +25,7 @@ import { randomLevelAt } from './core/fair';
 import { parseLevelCode } from './core/levelCode';
 import { STEPS, type TutorialSignal, hatchTutorialMoth } from './game/tutorial';
 import { aimAt, nearestMoss, pitchToward, yawToward } from './game/aim';
-import { type LossCause, step } from './core/sim';
+import { SIM_DT, type LossCause, step } from './core/sim';
 import { visibleCells } from './core/visibility';
 import { RELAY_HEIGHT } from './core/constants';
 import { tierChanges } from './core/tierChanges';
@@ -168,8 +168,6 @@ const title = new TitleScreen(view, keeperView);
 const flyover = new FlyoverPlayer(el('flyover'), flyoverTiles);
 const recorder = new RunRecorder(undefined, VERSION);
 
-/** Simulation rate (Hz); rendering interpolates nothing yet, the beam is smooth enough. */
-const SIM_DT = 1 / 20;
 /** Simulation events that change nothing on screen (no refresh needed). */
 const QUIET_EVENTS: ReadonlySet<GameEventType> = new Set(['leeched', 'spotted', 'searchStarted', 'refound']);
 let simClock = 0;

@@ -80,6 +80,7 @@ npm run balance  # Moth pressure on an idle Wisp, per campaign level
 npm run pick-tutorial  # list level codes whose tutorial route works
 npm run voice-lines    # rewrite voice/README.md after changing the Keeper's lines
 npm run perf           # time the simulation and the HUD's beam work on the Peaks levels
+npm run replay         # play the attempts of a downloaded play log again, move by move (scripts/replay.ts)
 ```
 
 In dev builds, B opens a panel for auditioning the adaptive music (remappable in the menu,

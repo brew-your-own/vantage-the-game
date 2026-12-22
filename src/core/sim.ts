@@ -38,6 +38,9 @@ export type SimEvent =
   | { type: 'refound' }
   | { type: 'lost'; cause: LossCause };
 
+/** The length of a simulation step in play, in seconds (20 a second). */
+export const SIM_DT = 1 / 20;
+
 /**
  * One fixed simulation step: the beam turns and drains, Spires grow, lit moss hatches,
  * Moths move, eat, drain and lay. Energy is conserved by every rule.

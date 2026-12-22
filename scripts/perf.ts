@@ -13,7 +13,7 @@
 import { beamReport, lampVisibleTiles } from '../src/core/keeper';
 import { CAMPAIGN, buildWorld } from '../src/core/levels';
 import { occludersOf } from '../src/core/actions';
-import { step } from '../src/core/sim';
+import { SIM_DT, step } from '../src/core/sim';
 import { visibleCells } from '../src/core/visibility';
 import { playerEye } from '../src/core/world';
 import { Hud, type HudElements, beamHum } from '../src/ui/hud';
@@ -26,7 +26,6 @@ const [from, to = from] = String(args.levels ?? '41-50')
   .map(Number);
 
 const FRAME = 1 / 60;
-const SIM_DT = 1 / 20;
 /** Events that change nothing on screen (main.ts: QUIET_EVENTS). */
 const QUIET = new Set(['leeched', 'spotted', 'searchStarted', 'refound']);
 
