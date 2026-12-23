@@ -38,7 +38,22 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - name: Fetch the GitHub releases, for the release notes page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The release is often published just after its tag is pushed: wait for it, up to 3 minutes.
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            for try in $(seq 18); do
+              gh release view "$GITHUB_REF_NAME" --json tagName && break
+              [ "$try" = 18 ] && echo "::warning::no release for $GITHUB_REF_NAME yet: the notes page won't have it. Publish it, then re-run the deploy."
+              sleep 10
+            done
+          fi
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
       - run: npm run build
+        env:
+          RELEASES_FILE: ${{ runner.temp }}/releases.json
       - id: manifest
         name: List the build's files (fails on an empty one)
         run: |

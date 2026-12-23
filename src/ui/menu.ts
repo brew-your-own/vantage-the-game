@@ -4,7 +4,7 @@ import { tierLabel, tierSummary } from './tiers';
 import { bestStars, totalStars, tutorialDone, unlocked } from '../storage/progress';
 import { RESOLUTIONS, resolutionLabel } from '../render/resolution';
 import { TEXT_SIZES, type Settings, saveSettings } from '../storage/settings';
-import { REPO_URL, VERSION, versionUrl } from '../version';
+import { REPO_URL, VERSION } from '../version';
 import { VOICE_CREDIT, anyRecording } from '../audio/voice';
 import { type Html, html, setHtml, trusted } from './html';
 import { find } from './dom';
@@ -16,12 +16,12 @@ const GITHUB_MARK = trusted(
 const RESOLUTION_TITLE =
   'how many of the screen’s pixels to draw: fewer is faster but softer. Auto draws fewer while frames run slow, and more when there is room';
 
-/** GitHub link and the build's version (a tag, or a commit), bottom right of the menu. */
+/** GitHub link and the build's version (a tag, or a commit), which opens the release notes; bottom right of the menu. */
 function creditsHtml(): Html {
   return html`<div class="credits">
     ${anyRecording && html`<a href="https://elevenlabs.io" target="_blank" rel="noopener">${VOICE_CREDIT}</a>`}
     <a href="${REPO_URL}" target="_blank" rel="noopener">${GITHUB_MARK}<span>source on GitHub</span></a>
-    <a class="version" href="${versionUrl()}" target="_blank" rel="noopener" title="this build">${VERSION}</a>
+    <button id="show-notes" class="version" title="release notes">${VERSION}</button>
   </div>`;
 }
 
@@ -45,6 +45,7 @@ export interface MenuHost {
   browseLevels(): void;
   showStats(): void;
   showLines(): void;
+  showNotes(): void;
   toggleMute(): void;
   toggleMusic(): void;
   toggleVoice(): void;
@@ -206,6 +207,7 @@ export class Menu {
     on('#make-level', () => host.makeLevel());
     on('#browse-levels', () => host.browseLevels());
     on('#show-stats', () => host.showStats());
+    on('#show-notes', () => host.showNotes());
     el.querySelectorAll<HTMLButtonElement>('button[data-tier]').forEach((b) =>
       b.addEventListener('click', () => {
         this.tier = Number(b.dataset.tier);

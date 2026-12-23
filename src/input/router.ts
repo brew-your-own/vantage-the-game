@@ -17,7 +17,7 @@ export interface KeyState {
   makerOpen: boolean;
   /** The dev music panel exists (dev builds). */
   musicPanel: boolean;
-  /** The Keeper's lines, the level browser or the stats screen is open. */
+  /** The Keeper's lines, the level browser, the stats screen or the release notes are open. */
   panelOpen: boolean;
   menuOpen: boolean;
   /** The level on screen, when screen is 'level'. */

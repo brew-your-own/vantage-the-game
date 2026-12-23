@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
+import { releaseNotes } from './scripts/releaseNotes.ts';
 
 /** Output of a git command, or null outside a git checkout. */
 function git(args: string): string | null {
@@ -24,6 +25,7 @@ const tag = git('describe --tags --exact-match') ?? '';
 export default defineConfig({
   base: './',
   build: { target: 'es2022' },
+  plugins: [releaseNotes()],
   define: {
     __VERSION__: JSON.stringify(version),
     __COMMIT__: JSON.stringify(commit),

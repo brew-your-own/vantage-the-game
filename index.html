@@ -10,7 +10,7 @@
       html, body { margin: 0; height: 100%; background: #000; color: #ddd; font-family: monospace; overflow: hidden; }
       #app { width: 100%; height: 100%; }
       /* Text size setting (--text, set from the menu): scales every text panel, offsets included. */
-      #energy, #beam, #relays, #hud, #message, #taunt, #tutorial, #end, #pause, #menu > *, #lines .box, #browser .box, #stats .box { zoom: var(--text, 1); }
+      #energy, #beam, #relays, #hud, #message, #taunt, #tutorial, #end, #pause, #menu > *, #lines .box, #browser .box, #stats .box, #notes .box { zoom: var(--text, 1); }
       body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::after { transition: none !important; animation: none !important; }
       #crosshair { position: fixed; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; pointer-events: none; }
       #crosshair::before, #crosshair::after { content: ''; position: absolute; background: #e8ecff; box-shadow: 0 0 2px #000; }
@@ -140,6 +140,34 @@
       #stats tr:hover td { background: #0e1228; }
       #stats small { color: #7f88b0; }
       #stats .stars { color: #ffd36a; } #stats .ok { color: #9ce8a8; } #stats .bad { color: #ff9a9a; }
+      /* Release notes: a section per release. */
+      #notes { position: fixed; inset: 0; display: none; justify-content: center; align-items: flex-start; overflow-y: auto;
+               background: rgba(5,6,15,0.96); color: #e8ecff; padding: 20px 16px; box-sizing: border-box; }
+      #notes .box { max-width: 760px; width: 100%; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+      #notes h2 { color: #ffd36a; font-size: 18px; display: flex; align-items: center; margin: 0 0 6px; }
+      #notes h2 #notes-close { margin-left: auto; }
+      #notes section { border-top: 1px solid #3a4270; margin-top: 18px; padding-top: 12px; }
+      #notes h3 { color: #ffd36a; font-size: 16px; margin: 0 0 6px; }
+      #notes h3 small { color: #7f88b0; font-weight: normal; font-size: 12px; margin-left: 6px; }
+      #notes h3 .here { color: #9ce8a8; font-weight: normal; font-size: 12px; margin-left: 6px; }
+      #notes h4 { color: #c8d0ff; font-size: 14px; margin: 14px 0 4px; }
+      #notes p, #notes li { color: #b8c0e8; }
+      #notes p { margin: 6px 0; }
+      #notes ul, #notes ol { margin: 4px 0; padding-left: 20px; }
+      #notes li { margin: 4px 0; }
+      #notes b { color: #e8ecff; }
+      #notes code { color: #ffd36a; }
+      #notes a { color: #9fb0ff; } #notes a:hover { color: #ffd36a; }
+      #notes .note { color: #7f88b0; font-size: 12px; } #notes .bad { color: #ff9a9a; }
+      #notes .commits { list-style: none; padding: 0; }
+      #notes .commits details { display: inline-block; vertical-align: top; max-width: calc(100% - 80px); }
+      #notes .commits summary { cursor: pointer; }
+      #notes pre { font: inherit; white-space: pre-wrap; margin: 4px 0 8px; color: #9aa4d0; }
+      #notes .scroll { overflow-x: auto; }
+      #notes table { border-collapse: collapse; margin: 6px 0; }
+      #notes th, #notes td { text-align: left; padding: 3px 10px; border: 1px solid #3a4270; }
+      #notes button { font-family: monospace; background: #151a33; color: #e8ecff; border: 1px solid #3a4270; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+      #notes button:hover { border-color: #ffd36a; }
       /* The level maker: a code and a tier, then the level from above, in 3D, and its numbers. */
       #maker { position: fixed; inset: 0; display: none; justify-content: center; align-items: flex-start; overflow-y: auto;
                background: rgba(5,6,15,0.96); color: #e8ecff; padding: 20px 16px; box-sizing: border-box; }
@@ -229,7 +257,8 @@
       #menu .credits { position: fixed; right: 14px; bottom: 10px; display: flex; gap: 14px; align-items: center; font-size: 12px; }
       #menu .credits a { color: #9aa4d0; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; text-shadow: 0 0 4px #000; }
       #menu .credits a:hover { color: #ffd36a; }
-      #menu .credits .version { color: #6a7398; }
+      #menu .credits .version { color: #6a7398; background: none; border: 0; padding: 0; font-size: inherit; text-shadow: 0 0 4px #000; }
+      #menu .credits .version:hover { color: #ffd36a; text-decoration: underline; }
       #menu #to-title { font-size: 12px; padding: 2px 8px; }
     </style>
   </head>
@@ -252,6 +281,7 @@
     <div id="lines"></div>
     <div id="browser"></div>
     <div id="stats"></div>
+    <div id="notes"></div>
     <div id="maker"></div>
     <button id="fullscreen" type="button"></button>
     <script type="module" src="/src/main.ts"></script>

@@ -96,8 +96,12 @@ runs `.github/workflows/test.yml` (tests and build, no deploy).
 
 The title screen shows which build is live, from `git describe --tags`: a tag such as
 `v1.0.0` when the deployed commit is tagged, `v1.0.0-3-gabc1234` for commits after a tag,
-or just the short commit hash before the first tag. It links to the release or the commit.
+or just the short commit hash before the first tag. It opens the release notes page: in a deploy, the notes of every GitHub
+release, fetched when it is built; in dev and local builds, the git log by tag, with the
+commits not released yet on top.
+
 To release, tag and push the tag (`git tag -a v1.0.0 && git push origin v1.0.0`): that
-deploys it.
+deploys it. Publish the GitHub release right after: the deploy waits for it, up to 3 minutes,
+then goes on without it. Notes edited later show after a re-run of the deploy.
 
 See [docs/PLAN.md](docs/PLAN.md) for the design and implementation plan.

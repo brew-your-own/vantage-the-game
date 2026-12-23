@@ -21,6 +21,7 @@ import {
 import { LevelBrowser } from './ui/levelBrowser';
 import { LevelMaker } from './ui/levelMaker';
 import { StatsScreen } from './ui/statsScreen';
+import { ReleaseNotesScreen } from './ui/releaseNotes';
 import { randomLevelAt } from './core/fair';
 import { parseLevelCode } from './core/levelCode';
 import { STEPS, type TutorialSignal, hatchTutorialMoth } from './game/tutorial';
@@ -255,6 +256,7 @@ function hidePanels(): void {
   levelBrowser.hide();
   levelMaker.hide();
   statsScreen.hide();
+  notesScreen.hide();
 }
 
 /** `played` overrides the code's own spec (the dev level explorer plays any code at any tier). */
@@ -605,6 +607,7 @@ const menu = new Menu(el('menu'), {
   browseLevels: () => levelBrowser.show(),
   showStats: () => statsScreen.show(),
   showLines: () => linesPanel.show(),
+  showNotes: () => notesScreen.show(),
   toggleMute,
   toggleMusic,
   toggleVoice,
@@ -647,6 +650,7 @@ const statsScreen = new StatsScreen(
   () => menu.refresh(),
   (s) => levelMaker.show(s),
 );
+const notesScreen = new ReleaseNotesScreen(el('notes'));
 const levelMaker = new LevelMaker(el('maker'), (s) => loadLevel(s.code, false, s));
 
 // Esc or the browser can leave fullscreen too: the menu's button follows.
@@ -698,7 +702,7 @@ window.addEventListener('keydown', (e) => {
     rebinding: menu.rebinding,
     makerOpen: levelMaker.open,
     musicPanel: !!moodPanel,
-    panelOpen: [linesPanel, levelBrowser, statsScreen].some((p) => p.open),
+    panelOpen: [linesPanel, levelBrowser, statsScreen, notesScreen].some((p) => p.open),
     menuOpen: flow.menu,
     status: world.status,
     endShown: flow.endShown,
@@ -729,7 +733,7 @@ function run(command: Command, e: KeyboardEvent): void {
       document.exitPointerLock();
       return moodPanel?.toggle();
     case 'closePanel':
-      return [linesPanel, levelBrowser, statsScreen].find((p) => p.open)?.hide();
+      return [linesPanel, levelBrowser, statsScreen, notesScreen].find((p) => p.open)?.hide();
     case 'skipIntro':
       return void title.skip();
     case 'openMenu':
