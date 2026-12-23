@@ -1,7 +1,7 @@
-import type { Stinger } from './composer';
-import type { Mood } from './mood';
-import { html, setHtml } from '../../ui/html';
-import { find } from '../../ui/dom';
+import type { Stinger } from '../audio/music/composer';
+import type { Mood } from '../audio/music/mood';
+import { html, setHtml } from '../ui/html';
+import { find } from '../ui/dom';
 
 const SIGNALS: (keyof Mood)[] = ['exposure', 'lowEnergy', 'threat', 'progress', 'altitude', 'calm'];
 const STINGERS: Stinger[] = ['relay', 'dark', 'transfer', 'scatter', 'swat', 'win', 'lose'];

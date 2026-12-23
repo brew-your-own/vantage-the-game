@@ -327,14 +327,16 @@ src/
     taunts.ts           # the Keeper's lines per game moment (pure)
     voice.ts            # the Keeper's voice: a recording if there is one, else speech synthesis
     voiceDoc.ts         # voice/README.md: every line and its recording's file name
-    linesPanel.ts       # settings panel listing every line, with a play button
     music/
       mood.ts           # pure: World → Mood (signals in 0..1)
       theory.ts         # pure: modes, degrees, chords
       composer.ts       # pure: (level identity, bar, mood) → note events for the next bar
       instruments.ts    # WebAudio voices (pad, bell, pluck, drums) and the generated reverb
       music.ts          # schedules bars ahead on the audio clock, layer levels, stingers
-      moodPanel.ts      # dev-only panel: sliders to fake each mood signal
+  ui/
+    linesPanel.ts       # settings panel listing every line, with a play button
+  dev/
+    moodPanel.ts        # dev-only panel: sliders to fake each mood signal
   tutorial.ts           # the tutorial's steps, each completed by a game event
   levelBrowser.ts       # level browser (from the menu): levels by tier with their maps and
                         #   codes, each with a button to open it in the level maker

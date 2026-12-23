@@ -1,7 +1,7 @@
-import { TAUNTS, TRIGGER_NOTES, type Line, type TauntTrigger } from './taunts';
-import { type KeeperVoice, anyRecording, hasRecording } from './voice';
-import { html, setHtml } from '../ui/html';
-import { find } from '../ui/dom';
+import { TAUNTS, TRIGGER_NOTES, type Line, type TauntTrigger } from '../audio/taunts';
+import { type KeeperVoice, anyRecording, hasRecording } from '../audio/voice';
+import { html, setHtml } from './html';
+import { find } from './dom';
 
 /**
  * Settings panel listing every line the Keeper says, grouped by game moment: whether each
