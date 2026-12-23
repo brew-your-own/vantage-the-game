@@ -1,9 +1,10 @@
-import { CAMPAIGN, type LevelSpec, specFromText } from '../core/levels';
+import { CAMPAIGN, FREE_TIER, type LevelSpec, specFromText } from '../core/levels';
 import { type LevelStats, type Run, allRuns, exportData, importLog, starsInFile, summarize } from '../storage/playLog';
-import { allBest, mergeBest, totalStars } from '../storage/progress';
+import { allBest, mergeBest, topTier, totalStars } from '../storage/progress';
 import { VERSION } from '../version';
 import { type Html, html, setHtml } from './html';
 import { find } from './dom';
+import { tierLabel } from './tiers';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 /** Recent attempts listed under the table. */
@@ -29,6 +30,19 @@ export function levelName(campaign: number | null, code: string): Html {
 }
 
 /**
+ * A level's play button. As in the level browser, one outside the campaign waits for its tier
+ * (`top` is the highest open), and a code that doesn't read as a level has no button.
+ */
+export function playButton(l: Pick<LevelStats, 'campaign' | 'code'>, top: number): Html | null {
+  if (l.campaign) return html`<button data-play="${l.code}" title="play level ${l.campaign}">play</button>`;
+  const spec = specFromText(l.code);
+  if (!spec) return null;
+  const tier = spec.tier ?? FREE_TIER;
+  if (tier > top) return html`<button disabled title="unlock tier ${tierLabel(tier)} in the campaign to play it">play</button>`;
+  return html`<button data-play="${l.code}" title="play code ${l.code}">play</button>`;
+}
+
+/**
  * High scores and stats: every level played, with its attempts, wins, losses, best stars,
  * times and energy, the latest attempts, and a download of the whole play log as JSON.
  */
@@ -38,8 +52,7 @@ export class StatsScreen {
 
   constructor(
     private readonly el: HTMLElement,
-    /** Plays a level by its campaign code (only offered for campaign levels). */
-    private readonly playCampaign: (code: number) => void,
+    private readonly play: (spec: LevelSpec) => void,
     /** Stars changed (a loaded log raised some): the menu behind shows them. */
     private readonly onStars: () => void,
     /** Opens a level in the level maker, over this screen. */
@@ -91,8 +104,10 @@ export class StatsScreen {
     });
     this.el.querySelectorAll<HTMLButtonElement>('button[data-play]').forEach((b) =>
       b.addEventListener('click', () => {
+        const spec = specFromText(b.dataset.play ?? '');
+        if (!spec) return;
         this.hide();
-        this.playCampaign(Number(b.dataset.play));
+        this.play(spec);
       }),
     );
     this.el.querySelectorAll<HTMLButtonElement>('button[data-maker]').forEach((b) =>
@@ -109,15 +124,15 @@ export class StatsScreen {
       <th title="attempts until the first win">1st win</th><th title="fastest win / par">best time</th>
       <th title="most energy left on a win">best energy</th><th title="mean energy lost per attempt to beams / to Moths">lost to beam / moth</th>
       <th>played</th><th></th></tr>`;
+    const top = topTier();
     const rows = levels.map((l) => {
       const lost = l.lost ? html`${l.lost} <small>(${l.lostToBeam}/${l.lostToMoth})</small>` : '0';
       const time = or(l.bestTime, (t) => html`<span class="${t <= l.par ? 'ok' : ''}">${clock(t)}</span> <small>/ ${clock(l.par)}</small>`);
-      const play = l.campaign ? html`<button data-play="${l.code}" title="play level ${l.campaign}">play</button>` : null;
       return html`<tr><td>${levelName(l.campaign, l.code)}</td><td>${ROMAN[l.tier - 1] ?? l.tier}</td>
         <td class="stars">${stars(l.bestStars)}</td><td>${l.tries}</td><td>${l.won}</td><td>${lost}</td><td>${l.quit}</td>
         <td>${pct(l.winRate)}</td><td>${or(l.triesToFirstWin, String)}</td><td>${time}</td>
         <td>${or(l.bestEnergy, String)}</td><td>${l.tries ? `${l.meanBurned.toFixed(1)} / ${l.meanLeeched.toFixed(1)}` : '—'}</td>
-        <td>${l.tries ? clock(l.totalTime) : '—'}</td><td>${play}</td></tr>`;
+        <td>${l.tries ? clock(l.totalTime) : '—'}</td><td>${playButton(l, top)}</td></tr>`;
     });
     return html`<div class="scroll"><table>${head}${rows}</table></div>`;
   }

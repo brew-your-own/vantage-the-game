@@ -129,7 +129,8 @@
       #stats .totals { color: #c8d0ff; } #stats .totals b { color: #ffd36a; }
       #stats .note { color: #7f88b0; font-size: 12px; }
       #stats button { font-family: monospace; background: #151a33; color: #e8ecff; border: 1px solid #3a4270; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
-      #stats button:hover { border-color: #ffd36a; }
+      #stats button:hover:not(:disabled) { border-color: #ffd36a; }
+      #stats button:disabled { opacity: 0.4; cursor: default; }
       #stats button.link { background: none; border: 0; padding: 0; font-size: inherit; color: #9fb0ff; text-decoration: underline; }
       #stats button.link:hover { color: #ffd36a; }
       #stats .scroll { overflow-x: auto; }

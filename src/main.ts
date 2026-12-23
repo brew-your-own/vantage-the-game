@@ -646,7 +646,7 @@ const levelBrowser = new LevelBrowser(
 );
 const statsScreen = new StatsScreen(
   el('stats'),
-  (code) => loadLevel(code),
+  playSpec,
   () => menu.refresh(),
   (s) => levelMaker.show(s),
 );
