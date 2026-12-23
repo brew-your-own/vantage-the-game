@@ -100,7 +100,7 @@ describe('a finished level', () => {
     expect(type('Enter', { status: 'lost' })).toBe('replay');
     expect(type('m', { status: 'lost' })).toBe('toTitle');
     expect(type('h', { status: 'lost' })).toBe('none');
-    expect(type('p', { status: 'lost' })).toBe('none');
+    expect(type('p', { status: 'lost' })).toBe('watchAttempt');
     expect(type('u', { status: 'lost' })).toBe('toggleMute');
   });
 
@@ -174,5 +174,42 @@ describe('what takes a key first', () => {
     expect(type('b', { musicPanel: true, panelOpen: true })).toBe('toggleMusicPanel');
     expect(type('b', { musicPanel: false })).toBe('none');
     expect(type('b', { musicPanel: true, makerOpen: true })).toBe('none');
+  });
+});
+
+describe('keys while an attempt plays back', () => {
+  const at = (key: string) => press(key, { screen: 'playback', mode: 'orbit', target: null });
+
+  it('play, jump, speed, follow and close', () => {
+    expect(at(' ')).toEqual({ type: 'playbackToggle' });
+    expect(at('p')).toEqual({ type: 'playbackToggle' });
+    expect(at(',')).toEqual({ type: 'playbackJump', seconds: -5 });
+    expect(at('.')).toEqual({ type: 'playbackJump', seconds: 5 });
+    expect(at('+')).toEqual({ type: 'playbackSpeed', by: 1 });
+    expect(at('-')).toEqual({ type: 'playbackSpeed', by: -1 });
+    expect(at('c')).toEqual({ type: 'playbackFollow' });
+    expect(at('Escape')).toEqual({ type: 'closePlayback' });
+  });
+
+  it('the views and sound as in play; no action reaches the level', () => {
+    expect(at('o')).toEqual({ type: 'toggleOrbit' });
+    expect(at('k')).toEqual({ type: 'toggleKeeperSight' });
+    expect(at('u')).toEqual({ type: 'toggleMute' });
+    for (const key of ['h', '1', '2', '3', 'f', 'r', 't', 'n', 'Enter']) {
+      expect(press(key, { screen: 'playback', mode: 'first-person' }), key).toEqual({ type: 'none' });
+    }
+  });
+});
+
+describe('P on an end screen', () => {
+  it('watches the attempt back, won or lost, once the screen is up', () => {
+    for (const status of ['won', 'lost'] as const) {
+      expect(type('p', { status })).toBe('watchAttempt');
+      expect(type('p', { status, campaignIndex: -1 })).toBe('watchAttempt');
+      expect(type('p', { status, endShown: false })).toBe('none');
+      // The tutorial isn't recorded.
+      expect(type('p', { status, tutorial: true })).toBe('none');
+    }
+    expect(press('p')).toEqual({ type: 'pause', on: true });
   });
 });

@@ -243,6 +243,28 @@
       #flyover .dots i.on { background: #ffd36a; }
       @keyframes flyin { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
       body.reduced-motion #flyover { animation: none; }
+      /* Playing an attempt back: its controls take the place of the key lines. */
+      body.playback #hud, body.playback #crosshair, body.playback #lit { display: none !important; }
+      #playback { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(860px, calc(100vw - 110px)); box-sizing: border-box;
+                  display: none; padding: 10px 14px; background: rgba(10, 13, 30, 0.85); border: 1px solid #3a4270; border-radius: 6px;
+                  color: #b8c0e8; font-size: 13px; zoom: var(--text, 1); }
+      body.playback #playback { display: block; }
+      body.playback #message { top: auto; bottom: 150px; }
+      #playback .head, #playback .foot { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+      #playback .head b { color: #ffd36a; letter-spacing: 1px; }
+      #playback .head [data-a=close] { margin-left: auto; }
+      #playback .state { color: #ff9a9a; }
+      #playback .line { position: relative; margin: 8px 0 6px; padding-top: 8px; }
+      #playback input { display: block; width: 100%; margin: 0; accent-color: #ffd36a; cursor: pointer; }
+      /* Marks line up with the middle of the slider's handle, about 16px wide. */
+      #playback .marks { position: absolute; top: 0; left: 8px; right: 8px; height: 7px; }
+      #playback .marks i { position: absolute; width: 2px; height: 7px; margin-left: -1px; background: #ffd36a; }
+      #playback .time { color: #e8ecff; min-width: 92px; }
+      #playback .keys { color: #7f88b0; font-size: 11px; }
+      #playback button { font-family: monospace; background: #151a33; color: #e8ecff; border: 1px solid #3a4270; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+      #playback button:hover:not(:disabled) { border-color: #ffd36a; }
+      #playback button:disabled { opacity: 0.4; cursor: default; }
+      #playback [data-a=toggle] { min-width: 88px; }
       /* Title screen: the land spells the name; the menu sits low and see-through in front of it. */
       body.title #hud, body.title #crosshair, body.title #energy, body.title #beam, body.title #relays,
       body.title #lit, body.title #message, body.title #taunt, body.title #tutorial { display: none !important; }
@@ -272,6 +294,7 @@
     <div id="taunt"></div>
     <div id="tutorial"></div>
     <div id="flyover"></div>
+    <div id="playback"></div>
     <div id="beam"></div>
     <div id="lit"></div>
     <div id="flashfx"></div>

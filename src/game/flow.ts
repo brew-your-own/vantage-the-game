@@ -1,5 +1,5 @@
-/** What is on screen: the title, the flyover between tiers, or a level. */
-export type Screen = 'title' | 'flyover' | 'level';
+/** What is on screen: the title, the flyover between tiers, a level, or a logged attempt playing back. */
+export type Screen = 'title' | 'flyover' | 'level' | 'playback';
 
 /**
  * The screen and what is open over it. main.ts keeps one Flow, changes it only through
@@ -28,6 +28,8 @@ export type FlowEvent =
   | { type: 'level' }
   /** The flyover into a tier: nothing open over it. */
   | { type: 'flyover' }
+  /** A logged attempt plays back, seen from above. */
+  | { type: 'playback' }
   | { type: 'won' }
   | { type: 'lost' }
   /** The end screen of the level that ended is on the page. */
@@ -50,6 +52,8 @@ export function nextFlow(f: Flow, e: FlowEvent): Flow {
     case 'flyover':
       // The flyover moves the camera itself; the view mode waits for the level after it.
       return { ...f, screen: 'flyover', menu: false, paused: false, outcome: 'none', endShown: false };
+    case 'playback':
+      return { screen: 'playback', menu: false, paused: false, outcome: 'none', endShown: false, mode: 'orbit' };
     case 'won':
     case 'lost':
       if (f.screen !== 'level' || f.outcome !== 'none') return f;
@@ -57,15 +61,15 @@ export function nextFlow(f: Flow, e: FlowEvent): Flow {
     case 'endShown':
       return f.outcome === 'none' || f.endShown ? f : { ...f, endShown: true };
     case 'menu':
-      // The title keeps its menu (no game behind it); the flyover has none.
-      if (f.screen === 'title' || f.screen === 'flyover') return f;
+      // The title keeps its menu (no game behind it); the flyover and a playback have none.
+      if (f.screen !== 'level') return f;
       // A paused level stays paused under the menu, and is again when it closes.
       return { ...f, menu: e.open };
     case 'pause':
       if (!e.on) return { ...f, paused: false };
       return canPause(f) ? { ...f, paused: true } : f;
     case 'mode':
-      if (e.mode === 'orbit' && f.screen !== 'level') return f;
+      if (e.mode === 'orbit' && f.screen !== 'level' && f.screen !== 'playback') return f;
       return { ...f, mode: e.mode };
   }
 }

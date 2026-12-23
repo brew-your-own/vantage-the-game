@@ -29,6 +29,24 @@ describe('changing screen', () => {
   });
 });
 
+describe('a playback', () => {
+  const playback = run([{ type: 'title' }, { type: 'playback' }]);
+
+  it('starts seen from above with nothing over it, and can go to the Wisp’s eyes and back', () => {
+    expect(playback).toEqual({ screen: 'playback', menu: false, paused: false, outcome: 'none', endShown: false, mode: 'orbit' });
+    const eyes = nextFlow(playback, { type: 'mode', mode: 'first-person' });
+    expect(eyes.mode).toBe('first-person');
+    expect(nextFlow(eyes, { type: 'mode', mode: 'orbit' })).toEqual(playback);
+  });
+
+  it('isn’t a level: no simulation, menu, pause or ending of its own', () => {
+    expect(simulating(playback)).toBe(false);
+    const others: FlowEvent[] = [{ type: 'menu', open: true }, { type: 'pause', on: true }, { type: 'won' }, { type: 'lost' }];
+    for (const e of others) expect(nextFlow(playback, e), e.type).toBe(playback);
+    expect(nextFlow(playback, { type: 'title' }).mode).toBe('first-person');
+  });
+});
+
 describe('the menu', () => {
   it('opens and closes over a level', () => {
     const open = nextFlow(level, { type: 'menu', open: true });

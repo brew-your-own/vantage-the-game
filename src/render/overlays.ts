@@ -145,6 +145,30 @@ export class VisibilityOverlay {
 }
 
 /** Marker showing where the Wisp stands (only useful in the orbit debug camera). */
+/** A column of light standing on the Wisp, to find it from high above while an attempt plays back. */
+export function createWispBeacon(): THREE.Mesh {
+  const height = 7;
+  const geometry = new THREE.CylinderGeometry(0.12, 0.12, height, 8, 1, true).translate(0, height / 2 + 0.3, 0);
+  // Fades out upward (additive: black is nothing).
+  const y = geometry.getAttribute('position');
+  const colors = new Float32Array(y.count * 3);
+  for (let i = 0; i < y.count; i++) if (y.getY(i) < height / 2) colors.set([0.16, 0.34, 0.32], i * 3);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    }),
+  );
+  mesh.visible = false;
+  return mesh;
+}
+
 export function createWispMarker(): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), new THREE.MeshBasicMaterial({ color: 0xfff27a, wireframe: true }));
   mesh.visible = false;

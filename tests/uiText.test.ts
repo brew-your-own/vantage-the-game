@@ -61,7 +61,8 @@ describe('the other end screens', () => {
   it('a lost level says what put the light out', () => {
     expect(String(lostHtml('beam'))).toContain('The Keeper drained your last energy.');
     expect(String(lostHtml('moth'))).toContain('A moth fed on your last energy.');
-    expect(String(lostHtml('beam'))).toContain('[Enter] retry this level');
+    expect(String(lostHtml('beam'))).toContain('[Enter] retry this level · [P] watch playback · [M]');
+    expect(String(lostHtml('beam', true))).toContain('[Enter] retry this level · [M]');
   });
 
   it('the tutorial leads on to level 1', () => {

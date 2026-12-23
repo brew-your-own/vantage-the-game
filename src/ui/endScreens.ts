@@ -5,10 +5,10 @@ import { type Html, html } from './html';
 
 const star = (on: boolean) => html`<span class="${on ? 'on' : 'off'}">★</span>`;
 
-/** The screen after losing a level. */
-export function lostHtml(cause: LossCause): Html {
+/** The screen after losing a level. The tutorial isn't recorded, so it has no playback. */
+export function lostHtml(cause: LossCause, tutorial = false): Html {
   const why = cause === 'beam' ? 'The Keeper drained your last energy.' : 'A moth fed on your last energy.';
-  return html`<h1>YOUR LIGHT WENT OUT</h1><p>${why}</p><p>[Enter] retry this level · [M] title screen</p>`;
+  return html`<h1>YOUR LIGHT WENT OUT</h1><p>${why}</p><p>[Enter] retry this level${!tutorial && ' · [P] watch playback'} · [M] title screen</p>`;
 }
 
 export interface WinSummary {
@@ -33,7 +33,7 @@ export function wonHtml(w: WinSummary): Html {
   const free = w.campaign < 0;
   const next = !free && w.campaign + 1 < w.campaignLength ? `level ${w.campaign + 2}` : `a new ${TIERS[w.tier].name} level`;
   // A free level may have come from the level maker: a way back to it.
-  const keys = `[Enter] ${next} · [R] replay${free ? ' · [L] level maker' : ''} · [M] title screen`;
+  const keys = `[Enter] ${next} · [R] replay · [P] watch playback${free ? ' · [L] level maker' : ''} · [M] title screen`;
   return html`<h1 class="won">THE SUMMIT IS YOURS</h1>
     <p class="stars">${star(true)}${star(energyStar)}${star(timeStar)}</p>
     <p>${star(true)} took the summit · ${star(energyStar)} held ${w.energy} energy,

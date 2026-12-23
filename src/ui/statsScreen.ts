@@ -2,13 +2,15 @@ import { CAMPAIGN, FREE_TIER, type LevelSpec, specFromText } from '../core/level
 import { type LevelStats, type Run, allRuns, exportData, importLog, starsInFile, summarize } from '../storage/playLog';
 import { allBest, mergeBest, topTier, totalStars } from '../storage/progress';
 import { VERSION } from '../version';
+import { bestPlayback, canPlayBack } from '../game/playback';
 import { type Html, html, setHtml } from './html';
 import { find } from './dom';
 import { tierLabel } from './tiers';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
-/** Recent attempts listed under the table. */
+/** Recent attempts listed under the table, and how many more each "show more" adds. */
 const RECENT = 15;
+const MORE = 50;
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const hours = (s: number) => (s >= 3600 ? `${(s / 3600).toFixed(1)} h` : `${Math.round(s / 60)} min`);
@@ -42,6 +44,12 @@ export function playButton(l: Pick<LevelStats, 'campaign' | 'code'>, top: number
   return html`<button data-play="${l.code}" title="play code ${l.code}">play</button>`;
 }
 
+/** A button to watch an attempt (`index`: its place in the log), if it can be played back. */
+function playbackButton(run: Run | null, index: number, title: string): Html | null {
+  if (!run || !canPlayBack(run)) return null;
+  return html`<button data-playback="${index}" title="${title}">playback</button>`;
+}
+
 /**
  * High scores and stats: every level played, with its attempts, wins, losses, best stars,
  * times and energy, the latest attempts, and a download of the whole play log as JSON.
@@ -49,6 +57,8 @@ export function playButton(l: Pick<LevelStats, 'campaign' | 'code'>, top: number
 export class StatsScreen {
   /** The outcome of the last upload, shown under the title. */
   private message: { text: string; bad: boolean } | null = null;
+  /** Latest attempts listed. */
+  private listed = RECENT;
 
   constructor(
     private readonly el: HTMLElement,
@@ -57,6 +67,8 @@ export class StatsScreen {
     private readonly onStars: () => void,
     /** Opens a level in the level maker, over this screen. */
     private readonly openMaker: (spec: LevelSpec) => void,
+    /** Plays a logged attempt back. */
+    private readonly playBack: (run: Run) => void,
   ) {}
 
   get open(): boolean {
@@ -65,6 +77,7 @@ export class StatsScreen {
 
   show(): void {
     this.message = null;
+    this.listed = RECENT;
     this.el.style.display = 'flex';
     this.render();
   }
@@ -88,14 +101,26 @@ export class StatsScreen {
         ${message}
         <p class="totals"><b>${totalStars()}</b> / ${CAMPAIGN.length * 3} stars · <b>${campaignDone}</b> / ${CAMPAIGN.length} campaign levels won ·
         <b>${runs.length}</b> attempts: ${won} won, ${lost} lost, ${runs.length - won - lost} left · ${hours(time)} played</p>
-        ${levels.length ? this.table(levels) : html`<p class="note">No levels played yet.</p>`}
+        ${levels.length ? this.table(levels, runs) : html`<p class="note">No levels played yet.</p>`}
         ${runs.length > 0 && this.recent(runs)}
         <p class="note">Kept in this browser only. Attempts are logged from v1.6.2 on: stars won earlier show, with no attempts.
-        A level left with nothing done in its first seconds isn’t counted. Loading a downloaded log adds its attempts here, and its stars where they beat yours.</p>
+        A level left with nothing done in its first seconds isn’t counted. Loading a downloaded log adds its attempts here, and its stars where they beat yours.
+        Playback needs an attempt’s route: kept from v1.9.0 on, for the last 100 attempts and your best win on each level.</p>
       </div>`,
     );
     find(this.el, '#stats-close').addEventListener('click', () => this.hide());
     find(this.el, '#stats-download').addEventListener('click', () => this.download());
+    this.el.querySelector('#stats-more')?.addEventListener('click', () => {
+      this.listed += MORE;
+      this.render();
+    });
+    this.el.querySelectorAll<HTMLButtonElement>('button[data-playback]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const run = runs[Number(b.dataset.playback)];
+        this.hide();
+        this.playBack(run);
+      }),
+    );
     const file = find<HTMLInputElement>(this.el, '#stats-file');
     find(this.el, '#stats-upload').addEventListener('click', () => file.click());
     file.addEventListener('change', () => {
@@ -118,7 +143,7 @@ export class StatsScreen {
     );
   }
 
-  private table(levels: LevelStats[]): Html {
+  private table(levels: LevelStats[], runs: readonly Run[]): Html {
     const head = html`<tr><th>level</th><th>tier</th><th>best</th><th title="attempts">tries</th><th>won</th><th title="lost to a beam / to Moths">lost</th>
       <th title="left the level before the end">left</th><th title="won / (won + lost)">win rate</th>
       <th title="attempts until the first win">1st win</th><th title="fastest win / par">best time</th>
@@ -126,22 +151,24 @@ export class StatsScreen {
       <th>played</th><th></th></tr>`;
     const top = topTier();
     const rows = levels.map((l) => {
+      const best = bestPlayback(runs, l.code);
       const lost = l.lost ? html`${l.lost} <small>(${l.lostToBeam}/${l.lostToMoth})</small>` : '0';
       const time = or(l.bestTime, (t) => html`<span class="${t <= l.par ? 'ok' : ''}">${clock(t)}</span> <small>/ ${clock(l.par)}</small>`);
       return html`<tr><td>${levelName(l.campaign, l.code)}</td><td>${ROMAN[l.tier - 1] ?? l.tier}</td>
         <td class="stars">${stars(l.bestStars)}</td><td>${l.tries}</td><td>${l.won}</td><td>${lost}</td><td>${l.quit}</td>
         <td>${pct(l.winRate)}</td><td>${or(l.triesToFirstWin, String)}</td><td>${time}</td>
         <td>${or(l.bestEnergy, String)}</td><td>${l.tries ? `${l.meanBurned.toFixed(1)} / ${l.meanLeeched.toFixed(1)}` : '—'}</td>
-        <td>${l.tries ? clock(l.totalTime) : '—'}</td><td>${playButton(l, top)}</td></tr>`;
+        <td>${l.tries ? clock(l.totalTime) : '—'}</td><td>${playButton(l, top)} ${playbackButton(best, best ? runs.indexOf(best) : -1, 'watch your best win')}</td></tr>`;
     });
     return html`<div class="scroll"><table>${head}${rows}</table></div>`;
   }
 
   private recent(runs: readonly Run[]): Html {
     const rows = runs
-      .slice(-RECENT)
+      .map((r, i) => ({ r, i }))
+      .slice(-this.listed)
       .reverse()
-      .map((r) => {
+      .map(({ r, i }) => {
         const when = new Date(r.started).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
         const how =
           r.outcome === 'won'
@@ -150,9 +177,11 @@ export class StatsScreen {
               ? html`<span class="bad">lost to ${r.cause === 'moth' ? 'Moths' : 'a beam'}</span>`
               : html`<span class="note">left</span>`;
         return html`<tr><td>${when}</td><td>${levelName(r.campaign, r.code)}</td><td>${how}</td><td>${clock(r.time)}</td>
-          <td>${r.relaysDrained}/${r.relays} Relays</td><td>${r.energyEnd} energy</td></tr>`;
+          <td>${r.relaysDrained}/${r.relays} Relays</td><td>${r.energyEnd} energy</td>
+          <td>${playbackButton(r, i, 'watch this attempt')}</td></tr>`;
       });
-    return html`<h3>Latest attempts</h3><div class="scroll"><table class="recent">${rows}</table></div>`;
+    return html`<h3>Latest attempts</h3><div class="scroll"><table class="recent">${rows}</table></div>
+      ${runs.length > this.listed && html`<p><button id="stats-more">show more</button></p>`}`;
   }
 
   private async upload(file: File): Promise<void> {

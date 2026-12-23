@@ -61,13 +61,21 @@ export type Command =
   | { type: 'toggleYourView' }
   | { type: 'toggleKeeperSight' }
   | { type: 'toggleOrbit' }
+  /** While an attempt plays back: play or pause, jump `seconds`, a step faster or slower, the camera following. */
+  | { type: 'playbackToggle' }
+  | { type: 'playbackJump'; seconds: number }
+  | { type: 'playbackSpeed'; by: 1 | -1 }
+  | { type: 'playbackFollow' }
+  | { type: 'closePlayback' }
+  /** On the end screen: watch the attempt that just ended. */
+  | { type: 'watchAttempt' }
   | { type: 'act'; intent: Intent };
 
 const NONE: Command = { type: 'none' };
 
 /**
  * Where a key goes: the first thing that takes it, in this order. A key being rebound, the
- * level maker, the flyover, the dev music panel, an open panel, the menu, then the level
+ * level maker, the flyover, the dev music panel, an open panel, the menu, a playback, then the level
  * (by whether it is won, lost, paused or playing).
  */
 export function routeKey(s: KeyState): Command {
@@ -83,8 +91,49 @@ export function routeKey(s: KeyState): Command {
     if (s.screen === 'title') return { type: 'skipIntro' };
     return key === 'm' || key === 'escape' ? { type: 'closeMenu' } : NONE;
   }
+  if (s.screen === 'playback') return playbackKey(s, key);
   if (s.screen !== 'level') return NONE;
   return levelKey(s, key);
+}
+
+/** Seconds the jump keys move a playback by. */
+const JUMP = 5;
+
+/** While an attempt plays back: its own keys first, then the views and sound on the player's keys. */
+function playbackKey(s: KeyState, key: string): Command {
+  switch (key) {
+    case ' ':
+      return { type: 'playbackToggle' };
+    case 'escape':
+    case 'm':
+      return { type: 'closePlayback' };
+    case ',':
+      return { type: 'playbackJump', seconds: -JUMP };
+    case '.':
+      return { type: 'playbackJump', seconds: JUMP };
+    case '+':
+    case '=':
+      return { type: 'playbackSpeed', by: 1 };
+    case '-':
+      return { type: 'playbackSpeed', by: -1 };
+    case 'c':
+      return { type: 'playbackFollow' };
+  }
+  switch (s.action) {
+    case 'pause':
+      return { type: 'playbackToggle' };
+    case 'yourView':
+      return { type: 'toggleYourView' };
+    case 'keeperSight':
+      return { type: 'toggleKeeperSight' };
+    case 'orbit':
+      return { type: 'toggleOrbit' };
+    case 'mute':
+      return { type: 'toggleMute' };
+    case 'music':
+      return { type: 'toggleMusic' };
+  }
+  return NONE;
 }
 
 function levelKey(s: KeyState, key: string): Command {
@@ -95,6 +144,8 @@ function levelKey(s: KeyState, key: string): Command {
   if (s.status !== 'playing' && !s.endShown) return NONE;
   // A finished level has no game to go back to: M leads to the title screen instead of the menu.
   if (key === 'm') return s.status === 'playing' ? { type: 'openMenu' } : { type: 'toTitle' };
+  // The tutorial isn't recorded.
+  if (s.status !== 'playing' && key === 'p' && !s.tutorial) return { type: 'watchAttempt' };
   if (s.status === 'won') return wonKey(s, key);
   if (s.status === 'lost') return key === 'enter' ? { type: 'replay' } : NONE;
   if (s.paused) return s.action === 'pause' ? { type: 'pause', on: false } : NONE;

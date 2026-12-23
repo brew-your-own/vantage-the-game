@@ -31,6 +31,7 @@ import { visibleCells } from './core/visibility';
 import { RELAY_HEIGHT } from './core/constants';
 import { tierChanges } from './core/tierChanges';
 import { type World, columnTop, eyeOn, keeperLamp, playerEye } from './core/world';
+import { type Run, logRun } from './storage/playLog';
 import { markTutorialDone, recordStars } from './storage/progress';
 import { LookControls } from './input/controls';
 import { EntityView, applyMossTint } from './render/entityMeshes';
@@ -68,7 +69,7 @@ import {
   wantsTutorialMoth,
 } from './game/session';
 import { loadSettings } from './storage/settings';
-import { TargetHighlight, VisibilityOverlay, createWispMarker } from './render/overlays';
+import { TargetHighlight, VisibilityOverlay, createWispBeacon, createWispMarker } from './render/overlays';
 import { setAccess } from './render/access';
 import { GameScene } from './render/scene';
 import { buildTerrainGeometry } from './render/terrainMesh';
@@ -78,10 +79,12 @@ import { EventBus, type GameEventType, type Handlers } from './game/events';
 import { RunRecorder } from './game/runRecorder';
 import { messageReactions, musicReactions, soundReactions, speechReactions } from './game/reactions';
 import { FlyoverPlayer } from './game/flyover';
+import { Playback } from './game/playback';
 import { TITLE_LETTER, TITLE_MUSIC, TITLE_PALETTE, TitleScreen, titleWorld } from './game/titleScreen';
 import { Hud, type Target, beamHum } from './ui/hud';
 import { Messages } from './ui/messages';
 import { Menu } from './ui/menu';
+import { PlaybackBar, SPEEDS } from './ui/playbackBar';
 import { lostHtml, tutorialDoneHtml, wonHtml } from './ui/endScreens';
 import { Fullscreen } from './ui/fullscreen';
 import { html, setHtml } from './ui/html';
@@ -127,6 +130,7 @@ const terrainMaterial = createTerrainMaterial();
 const highlight = new TargetHighlight();
 const overlay = new VisibilityOverlay();
 const marker = createWispMarker();
+const beacon = createWispBeacon();
 const entities = new EntityView();
 const keeperView = new KeeperView();
 /** Tiles where a Wisp would be in the Keeper's sight (K). Computed only while shown. */
@@ -163,11 +167,16 @@ relayArcs.onSnap = () => {
   keeperView.flare();
   sfx.play('snap');
 };
-view.scene.add(flyoverTiles.mesh, highlight.group, overlay.mesh, keeperOverlay.mesh, marker, ...views.groups);
+view.scene.add(flyoverTiles.mesh, highlight.group, overlay.mesh, keeperOverlay.mesh, marker, beacon, ...views.groups);
 
 const title = new TitleScreen(view, keeperView);
 const flyover = new FlyoverPlayer(el('flyover'), flyoverTiles);
-const recorder = new RunRecorder(undefined, VERSION);
+/** The last attempt logged, to watch from its end screen. */
+let lastRun: Run | null = null;
+const recorder = new RunRecorder((run) => {
+  lastRun = run;
+  logRun(run);
+}, VERSION);
 
 /** Simulation events that change nothing on screen (no refresh needed). */
 const QUIET_EVENTS: ReadonlySet<GameEventType> = new Set(['leeched', 'spotted', 'searchStarted', 'refound']);
@@ -180,6 +189,24 @@ let simClock = 0;
 let flow: Flow = START;
 /** The level being played (src/game/session.ts); null on the title screen and in the flyover. */
 let session: Session | null = null;
+/** A finished level left to watch its playback, as it stood: closing the playback goes back to its end screen. */
+interface EndedLevel {
+  session: Session;
+  yaw: number;
+  pitch: number;
+}
+/** The logged attempt playing back, and how it is watched; null on every other screen. */
+let playing: {
+  playback: Playback;
+  on: boolean;
+  speed: number;
+  follow: boolean;
+  clock: number;
+  shown: number;
+  from: EndedLevel | null;
+} | null = null;
+/** Seconds a playback outlines the tile of an action. */
+const ACTION_SHOWN = 0.9;
 /** The world on screen: the level's, the title's or the flyover's. */
 let world: World;
 let terrainMesh: THREE.Mesh | null = null;
@@ -223,11 +250,23 @@ bus.on({
 /** Colour of the energy that flies out of each kind of thing harvested. */
 const HARVEST_COLOR = { moss: 0xd0ff70, shard: 0x8fe4f4, husk: 0xc8b0ff, seed: 0xffa040 } as const;
 
+// A playback has its own bus: nothing it shows is recorded, saved or remarked on by the Keeper.
+const playbackEffects = new EventBus();
+playbackEffects.on(effectReactions());
+const playbackSounds = new EventBus();
+playbackSounds.on(soundReactions(sfx));
+playbackSounds.on(musicReactions(music));
+playbackSounds.on(messageReactions(messages));
+
+/** The energy star's goal on screen: the level's, or the attempt's playing back. */
+const energyGoal = () => session?.energyGoal ?? playing?.playback.energyGoal ?? null;
+
 /** What the player sees happen: energy flying in, Relays imploding, the flash of a new body. */
 function effectReactions(): Handlers {
   const arrive = (from: number) => {
     fx.transfer(eyeOn(world, from), motesTarget);
-    flashScreen();
+    // The flash is what the Wisp sees; a playback from above goes without.
+    if (!playing || flow.mode === 'first-person') flashScreen();
   };
   return {
     harvested: (ev) => {
@@ -309,6 +348,169 @@ function endTierFlyover(): void {
   if (flow.screen !== 'flyover' || code === null) return;
   flyover.stop();
   loadLevel(code);
+}
+
+/** Plays a logged attempt back, seen from above. `from`: the finished level to go back to, else the high scores. */
+function startPlayback(run: Run, from: EndedLevel | null = null): void {
+  const playback = Playback.of(run);
+  if (!playback) return;
+  document.exitPointerLock();
+  recorder.end('quit');
+  messages.clearHint();
+  title.set(false);
+  speech.silence();
+  highlight.hide();
+  target = null;
+  overlay.mesh.visible = false;
+  keeperOverlay.mesh.visible = false;
+  session = null;
+  playing = { playback, on: true, speed: 1, follow: false, clock: 0, shown: 0, from };
+  const code = playback.spec.code;
+  showWorld(playback.world, paletteFor(code, playback.spec.dials?.p));
+  go({ type: 'playback' });
+  mood = NEUTRAL_MOOD;
+  audio.startMusic(code);
+  refresh();
+  playbackBar.show(run, playback.total, K('orbit'));
+  viewFromAbove();
+  window.history.replaceState(null, '', titleUrl(window.location.href));
+}
+
+/** On an end screen: plays the attempt that just ended back. */
+function watchAttempt(): void {
+  if (session && lastRun) startPlayback(lastRun, { session, yaw: look.yaw, pitch: look.pitch });
+}
+
+/** Back to the end screen it was opened from, else to the high scores, over the title. */
+function closePlayback(): void {
+  if (!playing) return;
+  const { from } = playing;
+  if (from) return backToEndScreen(from);
+  showTitle();
+  title.skip();
+  statsScreen.show();
+}
+
+/** Puts a finished level back on screen, with its end screen (still on the page, hidden). */
+function backToEndScreen({ session: s, yaw, pitch }: EndedLevel): void {
+  messages.clearHint();
+  session = s;
+  overlay.mesh.visible = false;
+  keeperOverlay.mesh.visible = false;
+  showWorld(s.world, paletteFor(s.code, s.spec.dials?.p));
+  go({ type: 'level' });
+  look.yaw = yaw;
+  look.pitch = pitch;
+  camY = playerEye(world).y;
+  refresh();
+  window.history.replaceState(null, '', sessionUrl(s, window.location.href));
+  go({ type: s.world.status === 'won' ? 'won' : 'lost' });
+  endEl.style.display = 'flex';
+  go({ type: 'endShown' });
+}
+
+/** Puts the orbit camera over the whole island, on the Wisp's side of the Keeper. */
+function viewFromAbove(): void {
+  const { center, radius } = island;
+  const eye = playerEye(world);
+  const side = new THREE.Vector3(eye.x - center.x, 0, eye.z - center.z);
+  if (side.lengthSq() < 1) side.set(0, 0, 1);
+  side.normalize();
+  orbit.target.copy(center);
+  view.camera.position
+    .copy(center)
+    .addScaledVector(side, radius * 1.1)
+    .add(new THREE.Vector3(0, radius * 1.35, 0));
+}
+
+/** Plays the attempt on by `dt` seconds of real time. */
+function playBackFrame(dt: number): void {
+  if (!playing) return;
+  const p = playing;
+  const { playback } = p;
+  if (p.on && !playback.over) {
+    const from = world.player.cell;
+    let changed = false;
+    let sight = false;
+    let stepped = false;
+    p.clock += dt * p.speed;
+    while (p.clock >= SIM_DT && !playback.over) {
+      p.clock -= SIM_DT;
+      stepped = true;
+      playback.advance({
+        event: (_, ev) => {
+          playbackEffects.emit(ev);
+          // Faster than ×2, the sounds and messages would run over each other.
+          if (p.speed <= 2) playbackSounds.emit(ev);
+          if (ev.type === 'spireGrew' || (ev.type === 'huskDrained' && ev.left <= 0)) sight = true;
+          if (!QUIET_EVENTS.has(ev.type)) changed = true;
+        },
+        moved: (intent) => {
+          sight = true;
+          if (intent.type === 'scatter') return;
+          highlight.show(world.terrain, intent.cell, true);
+          p.shown = ACTION_SHOWN;
+        },
+      });
+    }
+    if (world.player.cell !== from) {
+      camY = playerEye(world).y;
+      // As in play: the Wisp arrives looking back at the body it left.
+      look.yaw = yawToward(world, from);
+    }
+    if (sight || changed) refresh(sight);
+    else if (stepped) updateBeams();
+    if (playback.over) p.on = false;
+  }
+  if ((p.on || playback.over) && p.shown > 0) p.shown -= dt;
+  if (p.shown <= 0) highlight.hide();
+  if (p.follow && flow.mode === 'orbit') followWisp(dt);
+  playbackBar.update(playback, { playing: p.on, speed: p.speed, mode: flow.mode, follow: p.follow });
+}
+
+/** Eases the orbit view after the Wisp, keeping its angle and distance. */
+function followWisp(dt: number): void {
+  const eye = playerEye(world);
+  const move = new THREE.Vector3(eye.x, eye.y, eye.z).sub(orbit.target).multiplyScalar(1 - Math.exp(-3 * dt));
+  orbit.target.add(move);
+  view.camera.position.add(move);
+}
+
+/** Jumps the playback to a moment, in simulation steps. */
+function seekPlayback(steps: number): void {
+  if (!playing) return;
+  const { playback } = playing;
+  playback.seek(steps);
+  playing.clock = 0;
+  playing.shown = 0;
+  if (playback.over) playing.on = false;
+  // Built again as it stands, so nothing is acted out for what was jumped over.
+  world = playback.world;
+  views.build(world);
+  hud.pendingEnergy = 0;
+  camY = playerEye(world).y;
+  refresh();
+}
+
+/** Plays or pauses; at the end, plays again from the start. */
+function togglePlayback(): void {
+  if (!playing) return;
+  if (playing.playback.over) seekPlayback(0);
+  playing.on = !playing.on;
+}
+
+/** Changes speed by a step; `round` starts over after the fastest. */
+function changeSpeed(by: number, round = false): void {
+  if (!playing) return;
+  const i = SPEEDS.indexOf(playing.speed as (typeof SPEEDS)[number]) + by;
+  playing.speed = SPEEDS[round ? i % SPEEDS.length : Math.max(0, Math.min(SPEEDS.length - 1, i))];
+}
+
+function toggleFollow(): void {
+  if (!playing || flow.mode !== 'orbit') return;
+  playing.follow = !playing.follow;
+  // Off: back to the whole island.
+  if (!playing.follow) viewFromAbove();
 }
 
 /** Puts a world on screen: its land, palette and Keeper. Returns the land's mesh. */
@@ -395,8 +597,9 @@ function refresh(sight = true): void {
   }
   perf.time('refresh: views', () => views.refresh(world, sight));
   marker.position.set(eye.x, eye.y, eye.z);
+  beacon.position.copy(marker.position);
   updateBodyVisibility();
-  hud.energy(world, session?.energyGoal ?? null);
+  hud.energy(world, energyGoal());
   updateBeams();
 }
 
@@ -409,6 +612,7 @@ function updateKeeperOverlay(): void {
 }
 
 function updateBodyVisibility(): void {
+  beacon.visible = flow.mode === 'orbit' && flow.screen === 'playback';
   if (entities.playerBody) entities.playerBody.visible = flow.mode === 'orbit' || flow.screen === 'flyover';
 }
 
@@ -447,14 +651,14 @@ function energyIn(from: { x: number; y: number; z: number }, energy: number, col
   const units = Math.max(1, Math.min(energy, 8));
   let left = energy;
   hud.pendingEnergy += energy;
-  hud.energy(world, session?.energyGoal ?? null);
+  hud.energy(world, energyGoal());
   let landed = 0;
   fx.harvest(from, units, color, motesTarget, () => {
     landed++;
     const part = landed === units ? left : Math.floor(energy / units);
     left -= part;
     hud.pendingEnergy = Math.max(0, hud.pendingEnergy - part);
-    hud.energy(world, session?.energyGoal ?? null);
+    hud.energy(world, energyGoal());
     hud.pulse();
   });
   sfx.harvest(units, MOTE_FLIGHT, MOTE_STAGGER);
@@ -560,7 +764,7 @@ function updateMusic(dt: number): void {
 function showEnd(cause: LossCause): void {
   document.exitPointerLock();
   renderTutorial();
-  setHtml(endEl, lostHtml(cause));
+  setHtml(endEl, lostHtml(cause, session?.tutorial));
   endEl.style.display = 'flex';
   go({ type: 'endShown' });
 }
@@ -624,7 +828,12 @@ const menu = new Menu(el('menu'), {
 function go(e: FlowEvent): void {
   const was = flow;
   flow = nextFlow(was, e);
-  if (e.type === 'title' || e.type === 'level' || e.type === 'flyover') hidePanels();
+  if (e.type === 'title' || e.type === 'level' || e.type === 'flyover' || e.type === 'playback') hidePanels();
+  if (playing && flow.screen !== 'playback') {
+    playing = null;
+    highlight.hide();
+    playbackBar.hide();
+  }
   // The title's menu is drawn again: it differs from the one over a level.
   if (flow.menu && (!was.menu || e.type === 'title')) {
     document.exitPointerLock();
@@ -649,7 +858,16 @@ const statsScreen = new StatsScreen(
   playSpec,
   () => menu.refresh(),
   (s) => levelMaker.show(s),
+  (run) => startPlayback(run),
 );
+const playbackBar = new PlaybackBar(el('playback'), {
+  toggle: togglePlayback,
+  seek: seekPlayback,
+  speed: () => changeSpeed(1, true),
+  view: toggleOrbit,
+  follow: toggleFollow,
+  close: closePlayback,
+});
 const notesScreen = new ReleaseNotesScreen(el('notes'));
 const levelMaker = new LevelMaker(el('maker'), (s) => loadLevel(s.code, false, s));
 
@@ -659,6 +877,12 @@ const fullscreen = new Fullscreen(
   () => menu.refresh(),
   () => messages.show('fullscreen unavailable'),
 );
+
+/** Between the view from above and the Wisp's eyes. */
+function toggleOrbit(): void {
+  go({ type: 'mode', mode: flow.mode === 'orbit' ? 'first-person' : 'orbit' });
+  if (playing && !playing.follow && flow.mode === 'orbit') viewFromAbove();
+}
 
 /** A switch flipped: the menu shows it if open, else a message says it. */
 function switched(message: string): void {
@@ -768,7 +992,19 @@ function run(command: Command, e: KeyboardEvent): void {
       tutorialSignal({ type: 'keeperSight' });
       return updateKeeperOverlay();
     case 'toggleOrbit':
-      return go({ type: 'mode', mode: flow.mode === 'orbit' ? 'first-person' : 'orbit' });
+      return toggleOrbit();
+    case 'playbackToggle':
+      return togglePlayback();
+    case 'playbackJump':
+      return seekPlayback((playing?.playback.steps ?? 0) + command.seconds / SIM_DT);
+    case 'playbackSpeed':
+      return changeSpeed(command.by);
+    case 'playbackFollow':
+      return toggleFollow();
+    case 'watchAttempt':
+      return watchAttempt();
+    case 'closePlayback':
+      return closePlayback();
     case 'act':
       return void act(command.intent);
   }
@@ -845,6 +1081,7 @@ function frameParts(dt: number): void {
   } else {
     orbit.update();
   }
+  if (flow.screen === 'playback') perf.time('playback (with refreshes)', () => playBackFrame(dt));
   if (simulating(flow)) perf.time('simulate (with refreshes)', () => simulate(dt));
   const s = session;
   if (s?.tutorial) {
@@ -854,20 +1091,23 @@ function frameParts(dt: number): void {
   views.update(world, timer.getElapsed(), dt);
   const cam = view.camera;
   sfx.setListener(cam.position, cam.getWorldDirection(listenDir));
-  sfx.setArcs(flow.screen === 'title' || quiet(flow) ? [] : relayArcs.sounds(cam.position));
-  if (flow.screen === 'level' && s) {
-    perf.time('target', updateTarget);
+  // A playback stopped is as quiet as a pause.
+  const hushed = quiet(flow) || (playing !== null && !playing.on);
+  sfx.setArcs(flow.screen === 'title' || hushed ? [] : relayArcs.sounds(cam.position));
+  const spec = s?.spec ?? playing?.playback.spec;
+  if ((flow.screen === 'level' || playing) && spec) {
+    if (s) perf.time('target', updateTarget);
     view.heat = perf.time('hud', () => {
-      sfx.setBeam(beamHum(world, beams, quiet(flow)));
+      sfx.setBeam(beamHum(world, beams, hushed));
       return hud.frame({
         world,
         beams,
-        spec: s.spec,
+        spec,
         target,
         mode: flow.mode,
         lookLocked: look.locked,
         key: K,
-        levelLabel: sessionLabel(s),
+        levelLabel: s ? sessionLabel(s) : '',
         muted: sfx.muted,
       });
     });

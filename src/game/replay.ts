@@ -1,10 +1,9 @@
-import { applyIntent } from '../core/actions';
-import { buildWorld, energyStarFor, specFromText } from '../core/levels';
-import { type Move, parseMoves } from '../core/route';
-import { SIM_DT, step } from '../core/sim';
+import type { Move } from '../core/route';
+import { SIM_DT } from '../core/sim';
 import type { World } from '../core/world';
 import type { Run } from '../storage/playLog';
 import { EventBus, type GameEvent } from './events';
+import { Playback } from './playback';
 import { RunRecorder } from './runRecorder';
 
 /** Watches a replay as it goes. */
@@ -23,15 +22,14 @@ export interface Replay {
 }
 
 /**
- * Plays a logged attempt again from its route, in the order the game does (main.ts: `act` and
- * `simulate`), and compares how it went with the log. It differs when the rules or the level
- * have changed since the build that played it. Null when it has no route, or its code can't be read.
+ * Plays a logged attempt again from its route (playback.ts), and compares how it went with the
+ * log. It differs when the rules or the level have changed since the build that played it. Null
+ * when it has no route, or its code can't be read.
  */
 export function replayRun(logged: Run, watch: ReplayWatch = {}): Replay | null {
-  const spec = specFromText(logged.code);
-  const moves = logged.route && parseMoves(logged.route.moves);
-  if (!spec || !logged.route || !moves) return null;
-  const world = buildWorld(spec);
+  const playback = Playback.of(logged);
+  if (!playback) return null;
+  const { world, spec } = playback;
   let run: Run | null = null;
   const recorder = new RunRecorder((r) => {
     run = r;
@@ -39,38 +37,23 @@ export function replayRun(logged: Run, watch: ReplayWatch = {}): Replay | null {
   const bus = new EventBus();
   bus.on(recorder.handlers);
   bus.on({ won: () => recorder.end('won'), lost: (e) => recorder.end('lost', e.cause) });
-  const emit = (events: readonly GameEvent[]) => {
-    for (const e of events) {
-      watch.event?.(world, e);
-      bus.emit(e);
-    }
-  };
-  const differences: string[] = [];
-  let steps = 0;
-  const playTo = (n: number) => {
-    for (; steps < n && world.status === 'playing'; steps++) {
-      emit(step(world, SIM_DT));
-      recorder.step(SIM_DT);
-    }
-  };
 
-  recorder.start(world, spec, energyStarFor(world, spec), (logged.campaign ?? 0) - 1, new Date(logged.started));
+  recorder.start(world, spec, playback.energyGoal, (logged.campaign ?? 0) - 1, new Date(logged.started));
   watch.start?.(world);
-  for (const move of moves) {
-    playTo(move.step);
-    watch.move?.(world, move);
-    const result = applyIntent(world, move.intent);
-    recorder.action(move.intent, result);
-    if (result.ok) emit(result.events);
-    else {
-      differences.push(`at ${(move.step * SIM_DT).toFixed(1)} s, ${move.intent.type} was refused: ${result.reason}`);
-      break;
-    }
+  while (!playback.over) {
+    playback.advance({
+      move: watch.move,
+      moved: (intent, result) => recorder.action(intent, result),
+      event: (w, e) => {
+        watch.event?.(w, e);
+        bus.emit(e);
+      },
+      stepped: () => recorder.step(SIM_DT),
+    });
   }
-  if (!differences.length) playTo(logged.route.steps);
   recorder.end('quit');
   if (!run) return null;
-  return { run, differences: [...differences, ...compare(logged, run)] };
+  return { run, differences: [...(playback.refused ? [playback.refused] : []), ...compare(logged, run)] };
 }
 
 /** The numbers an exact replay gives again. */
